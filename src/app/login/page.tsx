@@ -1,7 +1,18 @@
-import { enviarLink, verificarCodigo } from "./actions";
+import { entrarComSenha, enviarCodigo, criarSenhaComCodigo } from "./actions";
 
-export default async function Login({ searchParams }: { searchParams: Promise<{ email?: string; erro?: string }> }) {
+const ERROS: Record<string, string> = {
+  senha: "E-mail ou senha incorretos. Se é seu primeiro acesso, crie sua senha abaixo.",
+  acesso: "Esse e-mail não está cadastrado na equipe. Peça para a administração cadastrar você.",
+  envio: "O e-mail não foi enviado agora. Espere alguns minutos e tente de novo.",
+  codigo: "Código errado ou vencido. Confira o e-mail mais recente ou peça outro.",
+  curta: "A senha precisa ter pelo menos 8 caracteres.",
+  diferente: "As duas senhas não são iguais.",
+  "senha-fraca": "Essa senha não foi aceita. Use uma mais forte, com letras e números.",
+};
+
+export default async function Login({ searchParams }: { searchParams: Promise<{ modo?: string; email?: string; e?: string; erro?: string }> }) {
   const sp = await searchParams;
+  const erro = sp.erro ? <p className="erro">{ERROS[sp.erro] || "Algo deu errado. Tente de novo."}</p> : null;
   return (
     <div className="entrada">
       <div className="lado">
@@ -10,32 +21,36 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
         <p className="muted" style={{ maxWidth: 360 }}>Produção, clientes e financeiro da agência.</p>
       </div>
       <div className="form-lado">
-        {sp.email ? (
-          <form action={verificarCodigo} className="card login">
-            <h2 style={{ fontSize: 22 }}>Digite o código</h2>
-            <p className="muted">Enviamos um código de 6 dígitos para <b style={{ color: "#fff" }}>{sp.email}</b>. Se preferir, toque no link do mesmo e-mail.</p>
-            <input type="hidden" name="email" value={sp.email} />
-            <label>
-              Código
-              <input name="codigo" inputMode="numeric" autoComplete="one-time-code" maxLength={8} required autoFocus
-                style={{ letterSpacing: 8, fontSize: 24, fontWeight: 700, textAlign: "center" }} />
-            </label>
-            {sp.erro === "codigo" && <p className="erro">Código errado ou vencido. Confira o e-mail mais recente ou peça outro.</p>}
+        {sp.modo !== "senha-nova" ? (
+          <form action={entrarComSenha} className="card login">
+            <h2 style={{ fontSize: 22 }}>Entrar na equipe</h2>
+            <label>E-mail<input name="email" type="email" required autoComplete="email" defaultValue={sp.e || ""} /></label>
+            <label>Senha<input name="senha" type="password" required autoComplete="current-password" /></label>
+            {erro}
             <button className="btn full">Entrar</button>
-            <a href="/login" className="muted" style={{ textAlign: "center" }}>Usar outro e-mail ou pedir novo código</a>
+            <a href="/login?modo=senha-nova" style={{ textAlign: "center", fontWeight: 600 }}>Primeiro acesso ou esqueci minha senha</a>
+            <a href="/entrar" className="muted" style={{ textAlign: "center" }}>Sou cliente</a>
+          </form>
+        ) : !sp.email ? (
+          <form action={enviarCodigo} className="card login">
+            <h2 style={{ fontSize: 22 }}>Criar senha</h2>
+            <p className="muted">Digite o e-mail cadastrado na Rhema. Você recebe um código para criar sua senha.</p>
+            <label>E-mail<input name="email" type="email" required autoComplete="email" /></label>
+            {erro}
+            <button className="btn full">Receber código</button>
+            <a href="/login" className="muted" style={{ textAlign: "center" }}>Voltar para entrar com senha</a>
           </form>
         ) : (
-          <form action={enviarLink} className="card login">
-            <h2 style={{ fontSize: 22 }}>Entrar na equipe</h2>
-            <p className="muted">Digite o e-mail cadastrado na Rhema. Você recebe um código para entrar, sem senha.</p>
-            <label>
-              E-mail
-              <input name="email" type="email" required autoComplete="email" />
-            </label>
-            {sp.erro === "acesso" && <p className="erro">Esse e-mail não tem acesso à equipe. Peça para a administração cadastrar você.</p>}
-            {sp.erro === "envio" && <p className="erro">O código não foi enviado agora. Espere alguns minutos e tente de novo.</p>}
-            <button className="btn full">Receber código</button>
-            <a href="/entrar" className="muted" style={{ textAlign: "center" }}>Sou cliente</a>
+          <form action={criarSenhaComCodigo} className="card login">
+            <h2 style={{ fontSize: 22 }}>Criar senha</h2>
+            <p className="muted">Enviamos um e-mail para <b style={{ color: "#fff" }}>{sp.email}</b>. Digite o código dele e escolha sua senha. Se o e-mail trouxer só um link, toque nele.</p>
+            <input type="hidden" name="email" value={sp.email} />
+            <label>Código<input name="codigo" inputMode="numeric" autoComplete="one-time-code" maxLength={8} required style={{ letterSpacing: 8, fontSize: 22, fontWeight: 700, textAlign: "center" }} /></label>
+            <label>Nova senha (mínimo 8 caracteres)<input name="senha" type="password" minLength={8} required autoComplete="new-password" /></label>
+            <label>Repita a senha<input name="senha2" type="password" minLength={8} required autoComplete="new-password" /></label>
+            {erro}
+            <button className="btn full">Criar senha e entrar</button>
+            <a href="/login?modo=senha-nova" className="muted" style={{ textAlign: "center" }}>Pedir outro código</a>
           </form>
         )}
       </div>

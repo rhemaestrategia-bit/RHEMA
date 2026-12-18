@@ -4,7 +4,7 @@ import { authClient, db } from "@/lib/db";
 import { getStaff } from "@/lib/session";
 import { baseUrl } from "@/lib/format";
 
-// Só envia o código para e-mails da equipe (perfil ativo ou convite).
+// Só e-mails da equipe (perfil ativo ou convite) recebem acesso.
 async function emailAutorizado(email: string) {
   const d = db();
   const { count } = await d.from("perfis").select("id", { count: "exact", head: true });
@@ -16,30 +16,61 @@ async function emailAutorizado(email: string) {
   return !!(p?.ativo || c);
 }
 
-export async function enviarLink(fd: FormData) {
-  const email = String(fd.get("email") || "").trim().toLowerCase();
-  if (!email) redirect("/login");
-  if (!(await emailAutorizado(email))) redirect("/login?erro=acesso");
-  const sb = await authClient();
-  const { error } = await sb.auth.signInWithOtp({
-    email,
-    options: { emailRedirectTo: `${await baseUrl()}/auth/callback`, shouldCreateUser: true },
-  });
-  if (error) redirect("/login?erro=envio");
-  redirect(`/login?email=${encodeURIComponent(email)}`);
-}
-
-export async function verificarCodigo(fd: FormData) {
-  const email = String(fd.get("email") || "").trim().toLowerCase();
-  const token = String(fd.get("codigo") || "").replace(/\D/g, "");
-  if (!email || token.length < 6) redirect(`/login?email=${encodeURIComponent(email)}&erro=codigo`);
-  const sb = await authClient();
-  const { error } = await sb.auth.verifyOtp({ email, token, type: "email" });
-  if (error) redirect(`/login?email=${encodeURIComponent(email)}&erro=codigo`);
+async function irParaArea() {
   const staff = await getStaff();
   if (!staff) {
+    const sb = await authClient();
     await sb.auth.signOut();
     redirect("/login?erro=acesso");
   }
   redirect(staff.papel === "admin" ? "/painel" : "/editor");
+}
+
+export async function entrarComSenha(fd: FormData) {
+  const email = String(fd.get("email") || "").trim().toLowerCase();
+  const senha = String(fd.get("senha") || "");
+  const sb = await authClient();
+  const { error } = await sb.auth.signInWithPassword({ email, password: senha });
+  if (error) redirect(`/login?erro=senha&e=${encodeURIComponent(email)}`);
+  await irParaArea();
+}
+
+// Primeiro acesso ou esqueci a senha: manda o e-mail com código e link
+export async function enviarCodigo(fd: FormData) {
+  const email = String(fd.get("email") || "").trim().toLowerCase();
+  if (!email) redirect("/login?modo=senha-nova");
+  if (!(await emailAutorizado(email))) redirect("/login?modo=senha-nova&erro=acesso");
+  const sb = await authClient();
+  const { error } = await sb.auth.signInWithOtp({
+    email,
+    options: { emailRedirectTo: `${await baseUrl()}/auth/callback?next=/nova-senha`, shouldCreateUser: true },
+  });
+  if (error) redirect("/login?modo=senha-nova&erro=envio");
+  redirect(`/login?modo=senha-nova&email=${encodeURIComponent(email)}`);
+}
+
+export async function criarSenhaComCodigo(fd: FormData) {
+  const email = String(fd.get("email") || "").trim().toLowerCase();
+  const token = String(fd.get("codigo") || "").replace(/\D/g, "");
+  const senha = String(fd.get("senha") || "");
+  const volta = `/login?modo=senha-nova&email=${encodeURIComponent(email)}`;
+  if (senha.length < 8) redirect(`${volta}&erro=curta`);
+  if (senha !== String(fd.get("senha2") || "")) redirect(`${volta}&erro=diferente`);
+  const sb = await authClient();
+  const { error } = await sb.auth.verifyOtp({ email, token, type: "email" });
+  if (error) redirect(`${volta}&erro=codigo`);
+  const { error: e2 } = await sb.auth.updateUser({ password: senha });
+  if (e2) redirect(`${volta}&erro=senha-fraca`);
+  await irParaArea();
+}
+
+// Usada pela página /nova-senha (quando a pessoa abre o link do e-mail)
+export async function definirSenha(fd: FormData) {
+  const senha = String(fd.get("senha") || "");
+  if (senha.length < 8) redirect("/nova-senha?erro=curta");
+  if (senha !== String(fd.get("senha2") || "")) redirect("/nova-senha?erro=diferente");
+  const sb = await authClient();
+  const { error } = await sb.auth.updateUser({ password: senha });
+  if (error) redirect("/nova-senha?erro=senha-fraca");
+  await irParaArea();
 }

@@ -9,7 +9,9 @@ export async function GET(req: Request) {
     const sb = await authClient();
     await sb.auth.exchangeCodeForSession(code);
   }
+  const next = url.searchParams.get("next");
   const staff = await getStaff();
+  if (staff && next === "/nova-senha") return NextResponse.redirect(new URL("/nova-senha", url.origin));
   if (!staff) {
     const sb = await authClient();
     await sb.auth.signOut();
