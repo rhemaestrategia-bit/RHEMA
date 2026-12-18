@@ -1,10 +1,15 @@
 import { db } from "@/lib/db";
-import { brl } from "@/lib/format";
+import { brl, baseUrl, waLink } from "@/lib/format";
+import CopyButton from "@/components/CopyButton";
 import Confirm from "@/components/Confirm";
-import { convidar, salvarPerfil, salvarValorEditor, apagar } from "../../actions";
+import { convidar, gerarLinkSenha, salvarPerfil, salvarValorEditor, apagar } from "../../actions";
 
-export default async function Equipe() {
+export default async function Equipe({ searchParams }: { searchParams: Promise<{ link?: string; para?: string; tel?: string }> }) {
+  const sp = await searchParams;
   const d = db();
+  const base = await baseUrl();
+  const linkSenha = sp.link ? `${base}/criar-senha/${sp.link}` : "";
+  const msgSenha = linkSenha ? `Oi, ${(sp.para || "").split(" ")[0]}! 💜 Este é o seu acesso à plataforma da Rhema.\n\nToque no link para criar sua senha (vale 48 horas e só funciona uma vez):\n${linkSenha}\n\nDepois, você entra sempre em ${base}/login com seu e-mail e a senha.` : "";
   const [{ data: perfis }, { data: convites }, { data: valores }] = await Promise.all([
     d.from("perfis").select("*").order("nome"),
     d.from("convites").select("*"),
@@ -20,9 +25,20 @@ export default async function Equipe() {
       </nav>
       <p className="muted">O valor a pagar de cada pessoa no mês aparece em "Cobranças e resultado", no bloco Pagamento da equipe.</p>
 
+      {linkSenha && (
+        <section className="card banner">
+          <h2>Link para criar senha pronto</h2>
+          <pre style={{ whiteSpace: "pre-wrap", fontFamily: "inherit", margin: "8px 0 12px" }}>{msgSenha}</pre>
+          <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+            <CopyButton text={msgSenha} label="Copiar mensagem" />
+            <a className="btn zap" target="_blank" href={waLink(sp.tel || "", msgSenha)}>Enviar no WhatsApp</a>
+          </div>
+        </section>
+      )}
+
       <section className="card">
         <h2>Convidar pessoa</h2>
-        <p className="muted">A pessoa entra em /login com este e-mail e recebe um link de acesso.</p>
+        <p className="muted">Convide e depois toque em "Gerar link de senha" para mandar o acesso pelo WhatsApp. Não depende de e-mail.</p>
         <form action={convidar} className="form">
           <label>E-mail<input name="email" type="email" required /></label>
           <label>Nome<input name="nome" /></label>
@@ -32,7 +48,9 @@ export default async function Equipe() {
         {(convites || []).map((c) => (
           <div key={c.email} className="row between">
             <span>{c.nome || c.email} · {c.email} <span className="tag warn">Convite pendente</span></span>
+            <div className="row" style={{ gap: 8 }}><form action={gerarLinkSenha}><input type="hidden" name="email" value={c.email} /><input type="hidden" name="nome" value={c.nome || ""} /><button className="btn sec sm">Gerar link de senha</button></form>
             <form action={apagar}><input type="hidden" name="tabela" value="convites" /><input type="hidden" name="id" value={c.email} /><input type="hidden" name="volta" value="/painel/financeiro/equipe" /><Confirm label="Cancelar" /></form>
+            </div>
           </div>
         ))}
       </section>
@@ -41,7 +59,7 @@ export default async function Equipe() {
         const vs = (valores || []).filter((v) => v.editor_id === p.id);
         return (
           <section key={p.id} className="card">
-            <div className="row between"><h2>{p.nome || p.email}</h2><span className="tag brand">{p.papel === "admin" ? "Admin" : "Editor"}</span></div>
+            <div className="row between"><h2>{p.nome || p.email}</h2><div className="row" style={{ gap: 8 }}><form action={gerarLinkSenha}><input type="hidden" name="email" value={p.email} /><input type="hidden" name="nome" value={p.nome || ""} /><button className="btn sec sm">Gerar link de senha</button></form><span className="tag brand">{p.papel === "admin" ? "Admin" : "Editor"}</span></div></div>
             <form action={salvarPerfil} className="form">
               <input type="hidden" name="id" value={p.id} />
               <label>Nome<input name="nome" defaultValue={p.nome || ""} /></label>

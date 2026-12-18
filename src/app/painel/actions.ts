@@ -385,6 +385,17 @@ export async function convidar(fd: FormData) {
   revalidatePath("/painel/financeiro/equipe");
 }
 
+export async function gerarLinkSenha(fd: FormData) {
+  await requireAdmin();
+  const email = s(fd, "email")!.toLowerCase();
+  const nome = s(fd, "nome") || "";
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  const token = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  await db().from("links_senha").insert({ token, email });
+  redirect(`/painel/financeiro/equipe?link=${token}&para=${encodeURIComponent(nome || email)}&tel=${encodeURIComponent(s(fd, "whatsapp") || "")}`);
+}
+
 export async function salvarPerfil(fd: FormData) {
   const eu = await requireAdmin();
   const id = s(fd, "id")!;

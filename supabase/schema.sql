@@ -362,3 +362,13 @@ values
   ('Reunião de apresentação', 'apresentacao', 'reuniao', 30, true, '{1,2,3,4,5}', '09:00', '18:00', 15, null, 12, true, 'Conheça a Rhema em 30 minutos')
 on conflict (slug) do nothing;
 alter table compromissos add column if not exists fim timestamptz;
+
+-- Links de uso único para criar senha (sem depender de e-mail)
+create table if not exists links_senha (
+  token text primary key,
+  email text not null,
+  criado_em timestamptz not null default now(),
+  expira_em timestamptz not null default now() + interval '48 hours',
+  usado_em timestamptz
+);
+alter table links_senha enable row level security;
