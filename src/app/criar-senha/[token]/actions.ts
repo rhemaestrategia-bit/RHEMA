@@ -22,7 +22,7 @@ export async function criarSenhaPorLink(fd: FormData) {
   if (!userId) {
     for (let page = 1; page <= 10 && !userId; page++) {
       const { data } = await d.auth.admin.listUsers({ page, perPage: 200 });
-      const u = data?.users?.find((x) => (x.email || "").toLowerCase() === email);
+      const u = (data?.users as any[] | undefined)?.find((x: any) => (x.email || "").toLowerCase() === email);
       if (u) userId = u.id;
       if (!data?.users?.length || data.users.length < 200) break;
     }
