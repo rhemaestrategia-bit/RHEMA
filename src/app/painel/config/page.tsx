@@ -1,11 +1,38 @@
 import { db } from "@/lib/db";
 import { salvarConfig } from "../actions";
+import { desconectarGoogle, salvarAgendaGoogle } from "../actions-google";
+import { googleConfigurado } from "@/lib/google";
 
-export default async function Config() {
+export default async function Config({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
+  const sp = await searchParams;
   const { data: c } = await db().from("config").select("*").eq("id", 1).maybeSingle();
+  const chaves = googleConfigurado();
   return (
     <>
       <h1>Configurações</h1>
+      <section className="card">
+        <h2>Google Agenda e Drive</h2>
+        {sp.google === "ok" && <p className="tag ok" style={{ alignSelf: "flex-start" }}>Conta Google conectada.</p>}
+        {sp.google === "erro" && <p className="erro">Não deu para conectar. Tente de novo; se repetir, confira as chaves do Google na Vercel.</p>}
+        {!chaves ? (
+          <p className="muted">Falta cadastrar as chaves do Google (GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET) na Vercel. Sem elas, a agenda e as pastas automáticas ficam desligadas.</p>
+        ) : c?.google_refresh_token ? (
+          <>
+            <p>Conectado como <b>{c.google_email || "conta Google"}</b>. Os agendamentos entram nessa agenda e as pastas são criadas no Drive dessa conta, em "Rhema · Clientes".</p>
+            <form action={salvarAgendaGoogle} className="form">
+              <label>Agenda usada (deixe "primary" para a principal)<input name="google_calendar_id" defaultValue={c.google_calendar_id || "primary"} /></label>
+              <button className="btn sec">Salvar</button>
+            </form>
+            <form action={desconectarGoogle}><button className="btn sec sm">Desconectar</button></form>
+          </>
+        ) : (
+          <>
+            <p className="muted">Conecte a conta Google da Rhema para os agendamentos entrarem direto na agenda e as pastas das peças serem criadas sozinhas no Drive.</p>
+            <a className="btn" href="/api/google/conectar" style={{ alignSelf: "flex-start" }}>Conectar conta Google</a>
+          </>
+        )}
+      </section>
+
       <section className="card">
         <h2>Pix e WhatsApp da Rhema</h2>
         <p className="muted">O cliente vê o QR Code e o "copia e cola" já com o valor da mensalidade, e manda o comprovante para este WhatsApp.</p>

@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { limitesMes, mesAtual, nomeMes, brl } from "@/lib/format";
 import { notificar } from "@/lib/notify";
+import { criarEvento, pastaDaTarefa } from "@/lib/google";
 
 const s = (fd: FormData, k: string) => {
   const v = fd.get(k);
@@ -186,7 +187,15 @@ export async function gerarTarefasMes(fd: FormData) {
       });
     }
   }
-  if (novas.length) await d.from("tarefas").insert(novas);
+  if (novas.length) {
+    const { data: criadas } = await d.from("tarefas").insert(novas).select("id,cliente_id,titulo,data_publicacao");
+    const cacheMes = new Map<string, string>();
+    for (const t of criadas || []) {
+      const url = await pastaDaTarefa(t, cacheMes);
+      if (url) await d.from("tarefas").update({ drive_url: url }).eq("id", t.id);
+      else break; // Drive não conectado
+    }
+  }
   revalidatePath(`/painel/clientes/${cliente_id}`);
   revalidatePath("/painel/producao");
 }
@@ -214,6 +223,10 @@ export async function criarTarefa(fd: FormData) {
     .select("id")
     .single();
   if (data) {
+    if (!s(fd, "drive_url")) {
+      const url = await pastaDaTarefa({ cliente_id: s(fd, "cliente_id")!, titulo: s(fd, "titulo")!, data_publicacao: s(fd, "data_publicacao") });
+      if (url) await db().from("tarefas").update({ drive_url: url }).eq("id", data.id);
+    }
     await evento(data.id, p.nome || p.email, "criada");
     await avisarTarefa(data.id, null, s(fd, "editor_id"));
   }
@@ -290,14 +303,21 @@ export async function criarCompromisso(fd: FormData) {
   const hora = s(fd, "hora") || "09:00";
   const cliente_id = s(fd, "cliente_id");
   await notificar({ cliente: cliente_id }, { titulo: "Novo compromisso na sua agenda", texto: `${s(fd, "titulo")} · ${data?.split("-").reverse().join("/")} às ${hora}`, url: "/app/agenda" });
+  const inicioISO = `${data}T${hora}:00-03:00`;
+  const durMin = s(fd, "tipo") === "gravacao" ? 120 : 60;
+  const fimISO = new Date(new Date(inicioISO).getTime() + durMin * 60000).toISOString();
+  const { data: cl } = cliente_id ? await db().from("clientes").select("nome,email").eq("id", cliente_id).single() : { data: null };
+  const ev = await criarEvento({ titulo: `Rhema · ${s(fd, "titulo")}${cl ? ` · ${cl.nome}` : ""}`, descricao: s(fd, "observacoes") || "", inicio: inicioISO, fim: fimISO, local: s(fd, "local"), convidados: fd.get("convidar") === "on" && cl?.email ? [cl.email] : [], meet: !s(fd, "local") && !s(fd, "link") && s(fd, "tipo") !== "gravacao" });
   await db().from("compromissos").insert({
+    fim: fimISO,
+    google_event_id: ev?.id || null,
     cliente_id,
     marca_id: s(fd, "marca_id"),
     tipo: s(fd, "tipo"),
     titulo: s(fd, "titulo"),
     inicio: `${data}T${hora}:00-03:00`,
     local: s(fd, "local"),
-    link: s(fd, "link"),
+    link: s(fd, "link") || ev?.meet || null,
     observacoes: s(fd, "observacoes"),
     preco_cliente: n(fd, "preco_cliente"),
   });

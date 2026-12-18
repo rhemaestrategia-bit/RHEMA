@@ -2,6 +2,10 @@ import { db } from "@/lib/db";
 import { dataBR, horaBR, hojeISO, waLink } from "@/lib/format";
 import Confirm from "@/components/Confirm";
 import { criarCompromisso, marcarRealizado, apagar } from "../actions";
+import { salvarTipoAgendamento } from "../actions-google";
+import CopyButton from "@/components/CopyButton";
+import { baseUrl, DIAS } from "@/lib/format";
+import { googleConectado } from "@/lib/google";
 
 const TIPOS: Record<string, string> = { gravacao: "Gravação", reuniao: "Reunião", call: "Call" };
 
@@ -10,6 +14,9 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
   const d = db();
   let q = d.from("compromissos").select("*,cliente:clientes(nome,whatsapp),marca:marcas(nome)").order("inicio", { ascending: !sp.antigos });
   q = sp.antigos ? q.lt("inicio", hojeISO()).limit(50) : q.gte("inicio", hojeISO());
+  const base = await baseUrl();
+  const google = await googleConectado();
+  const { data: tipos } = await d.from("tipos_agendamento").select("*").order("criado_em");
   const [{ data: comps }, { data: clientes }, { data: marcas }] = await Promise.all([
     q,
     d.from("clientes").select("id,nome").neq("status", "encerrado").order("nome"),
@@ -22,7 +29,43 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
         <h1>Agenda</h1>
         <a href={sp.antigos ? "/painel/agenda" : "/painel/agenda?antigos=1"} className="btn sec">{sp.antigos ? "Ver próximos" : "Ver anteriores"}</a>
       </div>
-      <p className="muted">O agendamento automático pelo link (ligado ao Google Agenda) entra na próxima etapa. Por enquanto, registre aqui: o compromisso aparece no app do cliente.</p>
+      {!google && <p className="tag warn" style={{ alignSelf: "flex-start" }}>Google Agenda ainda não conectado: os links funcionam, mas sem conferir sua agenda e sem criar o evento. Conecte em Configurações.</p>}
+
+      <section className="card">
+        <h2>Links de agendamento</h2>
+        <p className="muted">Mande pelo WhatsApp. A pessoa escolhe um horário livre, e o evento entra na sua agenda e na dela. Para clientes, use o botão "Agendar" na ficha do cliente: o link já vai com o nome dele.</p>
+        {(tipos || []).map((t) => (
+          <div key={t.id} className="linha-item" style={{ flexWrap: "wrap" }}>
+            <div className="stack" style={{ gap: 2 }}>
+              <b>{t.nome}{!t.ativo && <span className="tag" style={{ marginLeft: 8 }}>Desligado</span>}</b>
+              <span className="muted">{t.duracao_min} min, {t.online ? "online" : "presencial"}, {t.dias.map((x: number) => DIAS[x].slice(0, 3).toLowerCase()).join(", ")} das {t.hora_ini} às {t.hora_fim}{t.limite_dia ? `, até ${t.limite_dia} por dia` : ""}{t.para_leads ? ", aberto para novos contatos" : ", só clientes"}</span>
+            </div>
+            <div className="row" style={{ gap: 6 }}>
+              {t.para_leads && <CopyButton text={`${base}/agendar/${t.slug}`} label="Copiar link" className="btn sec sm" />}
+              <details>
+                <summary className="btn sec sm" style={{ listStyle: "none" }}>Editar</summary>
+                <form action={salvarTipoAgendamento} className="form" style={{ marginTop: 10, minWidth: 320 }}>
+                  <input type="hidden" name="id" value={t.id} />
+                  <label>Nome<input name="nome" defaultValue={t.nome} /></label>
+                  <label>Tipo<select name="tipo" defaultValue={t.tipo}><option value="reuniao">Reunião</option><option value="gravacao">Gravação</option><option value="call">Call</option></select></label>
+                  <label>Duração (min)<input name="duracao_min" type="number" defaultValue={t.duracao_min} /></label>
+                  <label>Intervalo entre horários (min)<input name="intervalo_min" type="number" defaultValue={t.intervalo_min} /></label>
+                  <label>Das<input type="time" name="hora_ini" defaultValue={t.hora_ini} /></label>
+                  <label>Até<input type="time" name="hora_fim" defaultValue={t.hora_fim} /></label>
+                  <label>Limite por dia<input name="limite_dia" type="number" defaultValue={t.limite_dia ?? ""} placeholder="sem limite" /></label>
+                  <label>Antecedência mínima (horas)<input name="antecedencia_horas" type="number" defaultValue={t.antecedencia_horas} /></label>
+                  <div className="wide row" style={{ gap: 12 }}>{DIAS.map((dn, i) => <label key={i} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><input type="checkbox" name="dias" value={i} defaultChecked={t.dias.includes(i)} />{dn.slice(0, 3)}</label>)}</div>
+                  <label style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><input type="checkbox" name="online" defaultChecked={t.online} /> Online (Google Meet)</label>
+                  <label style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><input type="checkbox" name="para_leads" defaultChecked={t.para_leads} /> Aberto para novos contatos</label>
+                  <label style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><input type="hidden" name="ativo" value="off" /><input type="checkbox" name="ativo" value="on" defaultChecked={t.ativo} /> Ligado</label>
+                  <label className="wide">Descrição<input name="descricao" defaultValue={t.descricao || ""} /></label>
+                  <button className="btn sec">Salvar</button>
+                </form>
+              </details>
+            </div>
+          </div>
+        ))}
+      </section>
 
       <section className="card">
         <div className="tablebox">
@@ -64,6 +107,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
           <label>Link (Meet)<input name="link" /></label>
           <label>Preço p/ cliente (gravação por demanda)<input name="preco_cliente" inputMode="decimal" /></label>
           <label className="wide">Observações<textarea name="observacoes" rows={2} /></label>
+          <label style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><input type="checkbox" name="convidar" defaultChecked /> Mandar convite para o e-mail do cliente</label>
           <button className="btn">Salvar</button>
         </form>
       </section>

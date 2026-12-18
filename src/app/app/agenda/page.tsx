@@ -7,6 +7,7 @@ export default async function AgendaCliente() {
   const d = db();
   const ini = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
   const fim = new Date(Date.now() + 45 * 864e5).toISOString().slice(0, 10);
+  const { data: tiposAg } = await d.from("tipos_agendamento").select("nome,slug").eq("ativo", true).eq("para_leads", false).order("criado_em");
   const [{ data: tarefas }, { data: comps }] = await Promise.all([
     d.from("tarefas").select("titulo,etapa,data_publicacao,formato,redes,token_aprovacao,marca:marcas(nome)").eq("cliente_id", c.id).gte("data_publicacao", ini).lte("data_publicacao", fim),
     d.from("compromissos").select("*,marca:marcas(nome)").eq("cliente_id", c.id).gte("inicio", ini).lte("inicio", fim + "T23:59:59"),
@@ -37,6 +38,12 @@ export default async function AgendaCliente() {
   return (
     <>
       <h1>Agenda</h1>
+      {(tiposAg || []).length > 0 && (
+        <section className="card">
+          <h2>Agendar com a Rhema</h2>
+          <div className="row">{tiposAg!.map((t) => <a key={t.slug} className="btn sec sm" href={`/agendar/${t.slug}?c=${c.id}`}>{t.nome}</a>)}</div>
+        </section>
+      )}
       <div className="row" style={{ gap: 6 }}>
         <span className="tag muted">Em produção</span><span className="tag warn">Aguardando você</span><span className="tag brand">Aprovado</span><span className="tag ok">Publicado</span>
       </div>

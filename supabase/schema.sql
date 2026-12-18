@@ -316,3 +316,49 @@ begin
     execute format('alter table %I enable row level security', t);
   end loop;
 end $$;
+
+-- =====================================================================
+-- Fase 2 — Google Agenda e Drive
+-- =====================================================================
+alter table config add column if not exists google_email text;
+alter table config add column if not exists google_refresh_token text;
+alter table config add column if not exists google_calendar_id text default 'primary';
+alter table config add column if not exists drive_raiz_id text;
+
+alter table clientes add column if not exists drive_pasta_id text;
+alter table compromissos add column if not exists google_event_id text;
+alter table compromissos add column if not exists contato_nome text;
+alter table compromissos add column if not exists contato_email text;
+alter table compromissos add column if not exists contato_telefone text;
+alter table compromissos add column if not exists tipo_agendamento_id uuid;
+
+-- Tipos de agendamento (o "Calendly" da Rhema)
+create table if not exists tipos_agendamento (
+  id uuid primary key default gen_random_uuid(),
+  nome text not null,
+  slug text not null unique,
+  tipo text not null default 'reuniao' check (tipo in ('gravacao','reuniao','call')),
+  duracao_min int not null default 30,
+  online boolean not null default true,
+  dias int[] not null default '{1,2,3,4,5}',
+  hora_ini text not null default '09:00',
+  hora_fim text not null default '18:00',
+  intervalo_min int not null default 0,
+  limite_dia int,
+  antecedencia_horas int not null default 24,
+  para_leads boolean not null default false,
+  preco_cliente numeric(10,2),
+  descricao text,
+  ativo boolean not null default true,
+  criado_em timestamptz default now()
+);
+alter table tipos_agendamento enable row level security;
+
+insert into tipos_agendamento (nome, slug, tipo, duracao_min, online, dias, hora_ini, hora_fim, intervalo_min, limite_dia, antecedencia_horas, para_leads, descricao)
+values
+  ('Reunião', 'reuniao', 'reuniao', 60, true, '{1,2,3,4,5}', '09:00', '18:00', 15, null, 24, false, 'Reunião online com a Rhema'),
+  ('Gravação', 'gravacao', 'gravacao', 120, false, '{2,4}', '08:00', '17:00', 60, 3, 48, false, 'Gravação presencial de conteúdo'),
+  ('Call de atendimento', 'call-atendimento', 'call', 45, true, '{1,2,3,4,5}', '10:00', '18:00', 15, null, 24, false, 'Call quinzenal de atendimento de leads'),
+  ('Reunião de apresentação', 'apresentacao', 'reuniao', 30, true, '{1,2,3,4,5}', '09:00', '18:00', 15, null, 12, true, 'Conheça a Rhema em 30 minutos')
+on conflict (slug) do nothing;
+alter table compromissos add column if not exists fim timestamptz;

@@ -29,6 +29,7 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
   const contaEntregues = (ct: any, formato: string) =>
     (entregues || []).filter((t) => (t.formato || "").toLowerCase() === formato.toLowerCase() && (!ct.inicio || t.data_publicacao >= ct.inicio) && (!ct.fim || t.data_publicacao <= ct.fim)).length;
   if (!c) notFound();
+  const { data: tiposAg } = await d.from("tipos_agendamento").select("nome,slug").eq("ativo", true).order("criado_em");
   const base = await baseUrl();
   const volta = `/painel/clientes/${id}`;
   const boasVindas = `Olá, ${c.nome}! Bem-vindo(a) à Rhema 💜\nPor aqui você acompanha seus conteúdos, aprova posts e vê seu financeiro.\nAcesse: ${base}/acesso/${c.codigo_acesso}\nSeu código: ${c.codigo_acesso}`;
@@ -80,6 +81,23 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
           <label className="wide">Observações internas<textarea name="observacoes" rows={2} defaultValue={c.observacoes || ""} /></label>
           <button className="btn">Salvar</button>
         </form>
+      </section>
+
+      <section className="card">
+        <h2>Agendar com {c.nome}</h2>
+        <p className="muted">O link já vai com o nome do cliente. Ele escolhe o horário e o evento entra na sua agenda e na dele.</p>
+        <div className="row">
+          {(tiposAg || []).map((t) => {
+            const link = `${base}/agendar/${t.slug}?c=${c.id}`;
+            return (
+              <div key={t.slug} className="row" style={{ gap: 6, background: "var(--ameixa-2)", padding: 6, borderRadius: 999 }}>
+                <span style={{ padding: "0 8px", fontWeight: 600 }}>{t.nome}</span>
+                <a className="btn zap sm" target="_blank" href={waLink(c.whatsapp, `Oi! Escolha o melhor horário para ${t.nome.toLowerCase()} com a Rhema: ${link}`)}>WhatsApp</a>
+                <CopyButton text={link} label="Copiar" className="btn sec sm" />
+              </div>
+            );
+          })}
+        </div>
       </section>
 
       <section className="card">
