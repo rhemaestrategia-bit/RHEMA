@@ -7,6 +7,7 @@ const MENU = [
   ["/painel/producao", "Produção"],
   ["/painel/clientes", "Clientes e contratos"],
   ["/painel/agenda", "Agenda"],
+  ["/painel/crm", "CRM e metas"],
   ["/painel/financeiro", "Financeiro"],
   ["/painel/financeiro/equipe", "Equipe e pagamentos", "sub"],
   ["/painel/catalogo", "Catálogo de serviços"],

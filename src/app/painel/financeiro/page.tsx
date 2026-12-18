@@ -1,6 +1,10 @@
 import { db } from "@/lib/db";
 import { brl, dataBR, hojeISO, limitesMes, mesAtual, nomeMes, waLink } from "@/lib/format";
 import { gerarCobrancasMes, cobrarFechamento, statusCobranca } from "../actions";
+import { salvarDespesa, repetirFixas, pagarDespesa, movimentarCaixinha, apagarGestao } from "../actions-gestao";
+import Confirm from "@/components/Confirm";
+
+const CATEGORIAS = ["Parceiros/Freelancers", "Equipamentos", "Ferramentas", "Taxa do cartão", "Comissão de venda", "Combustível e/ou Comida", "Impostos", "Pró-labore", "Outros"];
 
 export default async function Financeiro({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
   const sp = await searchParams;
@@ -16,6 +20,25 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
     d.from("perfis").select("*").eq("ativo", true).order("nome"),
     d.from("valores_editor").select("*"),
   ]);
+  const ano = mes.slice(0, 4);
+  const [{ data: despesas }, { data: caixinhas }, { data: movs }, { data: cobrAno }, { data: conf }] = await Promise.all([
+    d.from("despesas").select("*").gte("data", ini).lt("data", prox).order("data"),
+    d.from("caixinhas").select("*").order("criado_em"),
+    d.from("caixinha_movimentos").select("*").order("data", { ascending: false }),
+    d.from("cobrancas").select("competencia,valor,status").gte("competencia", `${ano}-01-01`).lte("competencia", `${ano}-12-31`),
+    d.from("config").select("meta_anual").eq("id", 1).single(),
+  ]);
+  const saidas = (despesas || []).reduce((a, x) => a + Number(x.valor), 0);
+  const saidasPagas = (despesas || []).filter((x) => x.pago).reduce((a, x) => a + Number(x.valor), 0);
+  const porMes = Array.from({ length: 12 }, (_, i) => {
+    const m = `${ano}-${String(i + 1).padStart(2, "0")}`;
+    const linhas = (cobrAno || []).filter((c) => c.competencia.startsWith(m));
+    return { m, pago: linhas.filter((c) => c.status === "pago").reduce((a, c) => a + Number(c.valor), 0), previsto: linhas.reduce((a, c) => a + Number(c.valor), 0) };
+  });
+  const recebidoAno = porMes.reduce((a, x) => a + x.pago, 0);
+  const mesesComValor = porMes.filter((x) => x.pago > 0).length || 1;
+  const maxMes = Math.max(1, ...porMes.map((x) => x.previsto));
+  const metaAnual = Number(conf?.meta_anual || 0);
 
   const recebido = (cobr || []).filter((c) => c.status === "pago").reduce((a, c) => a + Number(c.valor), 0);
   const aberto = (cobr || []).filter((c) => c.status === "aberto").reduce((a, c) => a + Number(c.valor), 0);
@@ -43,8 +66,8 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
       <div className="grid">
         <div className="card"><span className="muted">Recebido</span><span className="big">{brl(recebido)}</span></div>
         <div className="card"><span className="muted">A receber</span><span className="big">{brl(aberto)}</span></div>
-        <div className="card"><span className="muted">Custo da equipe</span><span className="big">{brl(custoEquipe)}</span></div>
-        <div className="card"><span className="muted">Fica para a Rhema (previsto)</span><span className="big">{brl(recebido + aberto - custoEquipe)}</span></div>
+        <div className="card"><span className="muted">Saídas (equipe + despesas)</span><span className="big">{brl(custoEquipe + saidas)}</span><span className="muted">Equipe {brl(custoEquipe)} · Despesas {brl(saidas)}</span></div>
+        <div className="card"><span className="muted">Fica para a Rhema (previsto)</span><span className="big">{brl(recebido + aberto - custoEquipe - saidas)}</span></div>
       </div>
 
       <section className="card">
@@ -121,6 +144,84 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
           </details>
         ))}
         {!pagamentos.length && <p className="muted">Nenhuma peça aprovada neste mês.</p>}
+      </section>
+      <section className="card">
+        <div className="row between">
+          <h2>Faturamento de {ano}</h2>
+          <span className="muted">Recebido {brl(recebidoAno)} · média {brl(recebidoAno / mesesComValor)}/mês{metaAnual ? ` · meta ${brl(metaAnual)} (${Math.round((recebidoAno / metaAnual) * 100)}%)` : ""}</span>
+        </div>
+        <div className="row" style={{ alignItems: "flex-end", gap: 6, height: 140 }}>
+          {porMes.map((x) => (
+            <a key={x.m} href={`/painel/financeiro?mes=${x.m}`} title={`${nomeMes(x.m)}: recebido ${brl(x.pago)} de ${brl(x.previsto)}`} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 4, textDecoration: "none" }}>
+              <div style={{ width: "100%", height: 110, display: "flex", alignItems: "flex-end", background: "var(--roxo-esc)", borderRadius: 6, overflow: "hidden" }}>
+                <div style={{ width: "100%", height: `${(x.pago / maxMes) * 100}%`, background: x.m === mes ? "#fff" : "var(--destaque)" }} />
+              </div>
+              <span className="muted" style={{ fontSize: 11 }}>{nomeMes(x.m).slice(0, 3)}</span>
+            </a>
+          ))}
+        </div>
+        {!metaAnual && <p className="muted">Defina a meta anual em <a href="/painel/config">Configurações</a>.</p>}
+      </section>
+
+      <section className="card">
+        <div className="row between">
+          <h2>Saídas do mês</h2>
+          <form action={repetirFixas}><input type="hidden" name="mes" value={mes} /><button className="btn sec sm">Copiar despesas fixas do mês anterior</button></form>
+        </div>
+        <div className="tablebox">
+          <table>
+            <thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Valor</th><th>Situação</th><th></th></tr></thead>
+            <tbody>
+              {(despesas || []).map((x) => (
+                <tr key={x.id}>
+                  <td>{dataBR(x.data, { day: "2-digit", month: "2-digit" })}</td>
+                  <td>{x.descricao}{x.fixa && <span className="tag" style={{ marginLeft: 6 }}>Fixa</span>}</td>
+                  <td>{x.categoria}</td><td>{brl(x.valor)}</td>
+                  <td><form action={pagarDespesa}><input type="hidden" name="id" value={x.id} /><input type="hidden" name="pago" value={x.pago ? "0" : "1"} /><button className={`tag ${x.pago ? "ok" : "warn"}`} style={{ border: 0, cursor: "pointer" }}>{x.pago ? "Pago" : "A pagar"}</button></form></td>
+                  <td><form action={apagarGestao}><input type="hidden" name="tabela" value="despesas" /><input type="hidden" name="id" value={x.id} /><input type="hidden" name="volta" value="/painel/financeiro" /><Confirm /></form></td>
+                </tr>
+              ))}
+              {!despesas?.length && <tr><td colSpan={6} className="muted">Nenhuma saída lançada neste mês.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        {CATEGORIAS.filter((c) => (despesas || []).some((x) => x.categoria === c)).length > 0 && (
+          <div className="row">{CATEGORIAS.map((c) => { const v = (despesas || []).filter((x) => x.categoria === c).reduce((a, x) => a + Number(x.valor), 0); return v ? <span key={c} className="tag">{c}: {brl(v)}</span> : null; })}</div>
+        )}
+        <form action={salvarDespesa} className="form">
+          <label>Descrição<input name="descricao" required placeholder="Canva, freela de edição..." /></label>
+          <label>Categoria<select name="categoria">{CATEGORIAS.map((c) => <option key={c}>{c}</option>)}</select></label>
+          <label>Valor (R$)<input name="valor" inputMode="decimal" required /></label>
+          <label>Data<input type="date" name="data" defaultValue={mes === hoje.slice(0, 7) ? hoje : `${mes}-01`} /></label>
+          <label style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><input type="checkbox" name="fixa" style={{ width: "auto" }} /> Despesa fixa (todo mês)</label>
+          <button className="btn">Lançar saída</button>
+        </form>
+        <p className="muted">Pagamentos de editores entram automaticamente no bloco "Pagamento da equipe". Saldo previsto do mês: {brl(recebido + aberto - custoEquipe - saidas)} · já pago em despesas: {brl(saidasPagas)}.</p>
+      </section>
+
+      <section className="card">
+        <h2>Caixinhas</h2>
+        <div className="grid">
+          {(caixinhas || []).map((cx) => {
+            const ms = (movs || []).filter((m) => m.caixinha_id === cx.id);
+            const saldo = ms.reduce((a, m) => a + Number(m.valor), 0);
+            return (
+              <div key={cx.id} className="card" style={{ background: "var(--cartao-2)" }}>
+                <span className="muted">{cx.nome}</span>
+                <span className="big">{brl(saldo)}</span>
+                <form action={movimentarCaixinha} className="stack" style={{ gap: 6 }}>
+                  <input type="hidden" name="caixinha_id" value={cx.id} />
+                  <input name="valor" inputMode="decimal" placeholder="Valor" required />
+                  <div className="row" style={{ gap: 6 }}>
+                    <button className="btn sm" name="tipo" value="guardar">Guardar</button>
+                    <button className="btn sec sm" name="tipo" value="usar">Usar</button>
+                  </div>
+                </form>
+                {ms.slice(0, 3).map((m) => <span key={m.id} className="muted">{dataBR(m.data, { day: "2-digit", month: "2-digit" })} · {Number(m.valor) > 0 ? "+" : ""}{brl(m.valor)}{m.descricao ? ` · ${m.descricao}` : ""}</span>)}
+              </div>
+            );
+          })}
+        </div>
       </section>
     </>
   );

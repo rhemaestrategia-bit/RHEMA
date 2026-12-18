@@ -3,17 +3,21 @@ import { baseUrl, dataBR, ETAPAS, hojeISO, waLink } from "@/lib/format";
 import CopyButton from "@/components/CopyButton";
 import { criarTarefa, moverTarefa, atribuirEditor } from "../actions";
 
-export default async function Producao({ searchParams }: { searchParams: Promise<{ cliente?: string; editor?: string; tudo?: string }> }) {
+export default async function Producao({ searchParams }: { searchParams: Promise<{ cliente?: string; editor?: string; tudo?: string; f?: string }> }) {
   const sp = await searchParams;
   const d = db();
   const hoje = hojeISO();
   const base = await baseUrl();
   let q = d
     .from("tarefas")
-    .select("*,cliente:clientes(id,nome,whatsapp),marca:marcas(nome)")
+    .select("*,cliente:clientes(id,nome,whatsapp,cor),marca:marcas(nome)")
     .order("prazo", { ascending: true, nullsFirst: false });
   if (sp.cliente) q = q.eq("cliente_id", sp.cliente);
   if (sp.editor) q = q.eq("editor_id", sp.editor);
+  if (sp.f === "editar") q = q.in("etapa", ["edicao", "ajuste"]);
+  if (sp.f === "aprovacao") q = q.eq("etapa", "aprovacao");
+  if (sp.f === "revisar") q = q.eq("etapa", "revisao");
+  if (sp.f === "atrasados") q = q.lt("prazo", hoje).not("etapa", "in", "(aprovacao,agendado,publicado)");
   if (!sp.tudo) {
     // publicados só dos últimos 15 dias
     const corte = new Date(Date.now() - 15 * 864e5).toISOString().slice(0, 10);
@@ -41,9 +45,17 @@ export default async function Producao({ searchParams }: { searchParams: Promise
             <option value="">Todos os editores</option>
             {(editores || []).map((e) => <option key={e.id} value={e.id}>{e.nome || e.email}</option>)}
           </select>
+          {sp.f && <input type="hidden" name="f" value={sp.f} />}
           <button className="btn sec">Filtrar</button>
         </form>
       </div>
+
+      <nav className="subtabs">
+        {[["", "Tudo"], ["editar", "Para editar"], ["revisar", "Para revisar"], ["aprovacao", "Aguardando aprovação"], ["atrasados", "Atrasados"]].map(([k, nome]) => {
+          const qs = new URLSearchParams({ ...(sp.cliente ? { cliente: sp.cliente } : {}), ...(sp.editor ? { editor: sp.editor } : {}), ...(k ? { f: k } : {}) }).toString();
+          return <a key={k} href={`/painel/producao${qs ? `?${qs}` : ""}`} className={(sp.f || "") === k ? "on" : ""}>{nome}</a>;
+        })}
+      </nav>
 
       <div className="etapas">
         {ETAPAS.map((et) => {
@@ -56,7 +68,7 @@ export default async function Producao({ searchParams }: { searchParams: Promise
                 const link = `${base}/aprovar/${t.token_aprovacao}`;
                 return (
                   <div key={t.id} className={`pcard ${atrasada ? "late" : ""}`}>
-                    <span className="muted">{t.cliente?.nome}{t.marca && t.marca.nome !== t.cliente?.nome ? ` › ${t.marca.nome}` : ""}</span>
+                    <span className="muted row" style={{ gap: 6 }}><span style={{ width: 9, height: 9, borderRadius: 99, background: t.cliente?.cor || "#7c4dbe", display: "inline-block" }} />{t.cliente?.nome}{t.marca && t.marca.nome !== t.cliente?.nome ? ` › ${t.marca.nome}` : ""}</span>
                     <a href={`/painel/tarefas/${t.id}`}><b>{t.titulo}</b></a>
                     <span className="muted">
                       {t.data_publicacao && <>Publica {dataBR(t.data_publicacao, { day: "2-digit", month: "2-digit" })} · </>}

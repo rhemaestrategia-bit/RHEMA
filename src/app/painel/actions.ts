@@ -13,7 +13,9 @@ const s = (fd: FormData, k: string) => {
 };
 const n = (fd: FormData, k: string) => {
   const v = s(fd, k);
-  return v == null ? null : Number(v.replace(",", "."));
+  if (v == null) return null;
+  const num = v.includes(",") ? Number(v.replace(/\./g, "").replace(",", ".")) : Number(v);
+  return Number.isFinite(num) ? num : 0;
 };
 
 async function evento(tarefaId: string, autor: string, tipo: string, mensagem?: string | null) {
@@ -69,6 +71,11 @@ export async function salvarCliente(fd: FormData) {
       dia_vencimento: n(fd, "dia_vencimento") ?? 10,
       drive_url: s(fd, "drive_url"),
       observacoes: s(fd, "observacoes"),
+      contato_nome: s(fd, "contato_nome"),
+      endereco: s(fd, "endereco"),
+      cor: s(fd, "cor") || "#7c4dbe",
+      modalidade: s(fd, "modalidade") || "recorrente",
+      etapa_inicial: s(fd, "etapa_inicial") || "roteiro",
     })
     .eq("id", id);
   revalidatePath(`/painel/clientes/${id}`);
@@ -115,6 +122,7 @@ export async function criarGrade(fd: FormData) {
     cliente_id,
     marca_id: s(fd, "marca_id"),
     dia_semana: n(fd, "dia_semana"),
+    dia_edicao: n(fd, "dia_edicao"),
     formato: s(fd, "formato"),
     redes: s(fd, "redes"),
   });
@@ -144,6 +152,7 @@ export async function gerarTarefasMes(fd: FormData) {
   const { ini, prox, dias } = limitesMes(mes);
   const d = db();
   const { data: grade } = await d.from("grade_semanal").select("*").eq("cliente_id", cliente_id);
+  const { data: cli } = await d.from("clientes").select("etapa_inicial").eq("id", cliente_id).single();
   if (!grade?.length) return;
   const { data: existentes } = await d
     .from("tarefas")
@@ -159,8 +168,12 @@ export async function gerarTarefasMes(fd: FormData) {
     const ds = new Date(data + "T12:00:00Z").getUTCDay();
     for (const g of grade.filter((x) => x.dia_semana === ds)) {
       if (ja.has(chave(data, g.formato, g.marca_id))) continue;
+      // prazo da edição: o dia de editar mais próximo antes da publicação (ou 2 dias antes)
       const prazo = new Date(data + "T12:00:00Z");
-      prazo.setUTCDate(prazo.getUTCDate() - 2);
+      if (g.dia_edicao != null) {
+        do prazo.setUTCDate(prazo.getUTCDate() - 1);
+        while (prazo.getUTCDay() !== g.dia_edicao);
+      } else prazo.setUTCDate(prazo.getUTCDate() - 2);
       novas.push({
         cliente_id,
         marca_id: g.marca_id,
@@ -169,6 +182,7 @@ export async function gerarTarefasMes(fd: FormData) {
         redes: g.redes,
         data_publicacao: data,
         prazo: prazo.toISOString().slice(0, 10),
+        etapa: cli?.etapa_inicial || "roteiro",
       });
     }
   }
@@ -358,6 +372,8 @@ export async function salvarPerfil(fd: FormData) {
     nome: s(fd, "nome"),
     tipo_pagamento: s(fd, "tipo_pagamento"),
     valor_fixo: n(fd, "valor_fixo") ?? 0,
+    funcao: s(fd, "funcao"),
+    capacidade_semanal: n(fd, "capacidade_semanal"),
   };
   if (id !== eu.id) {
     upd.papel = s(fd, "papel");
@@ -385,7 +401,7 @@ export async function salvarConfig(fd: FormData) {
   await requireAdmin();
   await db()
     .from("config")
-    .update({ nome_agencia: s(fd, "nome_agencia") || "Rhema", chave_pix: s(fd, "chave_pix"), pix_tipo: s(fd, "pix_tipo") || "cnpj", pix_nome: s(fd, "pix_nome"), pix_cidade: s(fd, "pix_cidade"), whatsapp_agencia: s(fd, "whatsapp_agencia"), atualizado_em: new Date().toISOString() })
+    .update({ nome_agencia: s(fd, "nome_agencia") || "Rhema", chave_pix: s(fd, "chave_pix"), pix_tipo: s(fd, "pix_tipo") || "cnpj", pix_nome: s(fd, "pix_nome"), pix_cidade: s(fd, "pix_cidade"), whatsapp_agencia: s(fd, "whatsapp_agencia"), meta_clientes: n(fd, "meta_clientes") ?? 30, meta_anual: n(fd, "meta_anual"), atualizado_em: new Date().toISOString() })
     .eq("id", 1);
   revalidatePath("/painel/config");
 }

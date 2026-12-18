@@ -3,7 +3,11 @@ import { db } from "@/lib/db";
 import { baseUrl, brl, dataBR, DIAS, horaBR, limitesMes, mesAtual, nomeMes, waLink, etapaNome, FINALIZADAS } from "@/lib/format";
 import CopyButton from "@/components/CopyButton";
 import Confirm from "@/components/Confirm";
-import { salvarCliente, novoCodigo, criarMarca, salvarMarca, criarGrade, criarItemContrato, gerarTarefasMes, apagar } from "../../actions";
+import { salvarCliente, novoCodigo, criarMarca, salvarMarca, criarGrade, gerarTarefasMes, apagar } from "../../actions";
+import { salvarContrato, salvarEntregavel, apagarGestao } from "../../actions-gestao";
+import { ETAPAS } from "@/lib/format";
+
+const STATUS_CONTRATO: Record<string, string> = { rascunho: "Rascunho", ativo: "Ativo", assinado: "Assinado", concluido: "Concluído", cancelado: "Cancelado" };
 
 export default async function Cliente({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -20,20 +24,23 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
     d.from("compromissos").select("*").eq("cliente_id", id).order("inicio", { ascending: false }).limit(10),
     d.from("cobrancas").select("*").eq("cliente_id", id).order("competencia", { ascending: false }).limit(12),
   ]);
+  const { data: contratos } = await d.from("contratos").select("*,entregaveis:contrato_entregaveis(*)").eq("cliente_id", id).order("inicio", { ascending: false, nullsFirst: false });
+  const { data: entregues } = await d.from("tarefas").select("formato,data_publicacao").eq("cliente_id", id).in("etapa", ["agendado", "publicado"]);
+  const contaEntregues = (ct: any, formato: string) =>
+    (entregues || []).filter((t) => (t.formato || "").toLowerCase() === formato.toLowerCase() && (!ct.inicio || t.data_publicacao >= ct.inicio) && (!ct.fim || t.data_publicacao <= ct.fim)).length;
   if (!c) notFound();
   const base = await baseUrl();
   const volta = `/painel/clientes/${id}`;
   const boasVindas = `Olá, ${c.nome}! Bem-vindo(a) à Rhema 💜\nPor aqui você acompanha seus conteúdos, aprova posts e vê seu financeiro.\nAcesse: ${base}/acesso/${c.codigo_acesso}\nSeu código: ${c.codigo_acesso}`;
   const ts = (tarefas || []).filter((t) => !t.extra);
   const feitas = ts.filter((t) => FINALIZADAS.includes(t.etapa)).length;
-  const totalContrato = (itens || []).reduce((a, i) => a + Number(i.preco) * (i.quantidade_mes || 1), 0);
 
   return (
     <>
       <div className="row between">
         <div>
           <a href="/painel/clientes" className="muted">← Clientes</a>
-          <h1>{c.nome}</h1>
+          <h1 className="row" style={{ gap: 10 }}><span style={{ width: 14, height: 14, borderRadius: 99, background: c.cor || "#7c4dbe", display: "inline-block" }} />{c.nome}</h1>
         </div>
         <div className="row">
           <span className="tag brand">Código: {c.codigo_acesso}</span>
@@ -55,11 +62,20 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
               <option value="onboarding">Onboarding</option><option value="ativo">Ativo</option><option value="pausado">Pausado</option><option value="encerrado">Encerrado</option>
             </select>
           </label>
+          <label>Modalidade
+            <select name="modalidade" defaultValue={c.modalidade || "recorrente"}><option value="recorrente">Recorrente</option><option value="avulso">Avulso</option></select>
+          </label>
+          <label>Contato responsável<input name="contato_nome" defaultValue={c.contato_nome || ""} /></label>
           <label>WhatsApp<input name="whatsapp" defaultValue={c.whatsapp || ""} /></label>
           <label>E-mail<input name="email" type="email" defaultValue={c.email || ""} /></label>
           <label>Plano<input name="plano_nome" defaultValue={c.plano_nome || ""} /></label>
           <label>Valor mensal (R$)<input name="valor_mensal" inputMode="decimal" defaultValue={c.valor_mensal ?? ""} /></label>
           <label>Dia de vencimento<input name="dia_vencimento" type="number" min={1} max={28} defaultValue={c.dia_vencimento ?? 10} /></label>
+          <label>Cor no calendário<input type="color" name="cor" defaultValue={c.cor || "#7c4dbe"} style={{ height: 44, padding: 4 }} /></label>
+          <label>Etapa inicial das tarefas
+            <select name="etapa_inicial" defaultValue={c.etapa_inicial || "roteiro"}>{ETAPAS.filter((e) => ["roteiro", "gravacao", "edicao"].includes(e.id)).map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}</select>
+          </label>
+          <label className="wide">Endereço<input name="endereco" defaultValue={c.endereco || ""} /></label>
           <label className="wide">Pasta do cliente no Drive<input name="drive_url" defaultValue={c.drive_url || ""} placeholder="https://drive.google.com/..." /></label>
           <label className="wide">Observações internas<textarea name="observacoes" rows={2} defaultValue={c.observacoes || ""} /></label>
           <button className="btn">Salvar</button>
@@ -67,29 +83,69 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
       </section>
 
       <section className="card">
-        <div className="row between"><h2>Serviços contratados</h2>{totalContrato > 0 && <span className="muted">Soma dos itens: {brl(totalContrato)}/mês</span>}</div>
-        <table>
-          <thead><tr><th>Serviço</th><th>Qtd. por mês</th><th>Preço</th><th></th></tr></thead>
-          <tbody>
-            {(itens || []).map((i) => (
-              <tr key={i.id}>
-                <td>{i.descricao}</td><td>{i.quantidade_mes}</td><td>{brl(i.preco)}</td>
-                <td><form action={apagar}><input type="hidden" name="tabela" value="contrato_itens" /><input type="hidden" name="id" value={i.id} /><input type="hidden" name="volta" value={volta} /><Confirm /></form></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <form action={criarItemContrato} className="form">
-          <input type="hidden" name="cliente_id" value={c.id} />
-          <label>Serviço do catálogo
-            <select name="servico_id" defaultValue=""><option value="">— outro —</option>{(servicos || []).map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}</select>
-          </label>
-          <label>Descrição (se outro)<input name="descricao" /></label>
-          <label>Qtd. por mês<input name="quantidade_mes" type="number" min={1} defaultValue={1} /></label>
-          <label>Preço (vazio = do catálogo)<input name="preco" inputMode="decimal" /></label>
-          <button className="btn sec">Adicionar</button>
-        </form>
-        {(servicos || []).length === 0 && <p className="muted">Dica: cadastre seus serviços em <a href="/painel/catalogo">Catálogo</a>.</p>}
+        <h2>Contratos</h2>
+        {(contratos || []).map((ct: any) => {
+          const hoje = new Date().toISOString().slice(0, 10);
+          const vencido = ct.fim && ct.fim < hoje && ["ativo", "assinado"].includes(ct.status);
+          return (
+            <div key={ct.id} className="stack" style={{ gap: 10, paddingBottom: 14, borderBottom: "1px solid var(--linha)" }}>
+              <div className="row between">
+                <b>{ct.titulo}</b>
+                <span className={`tag ${vencido ? "erro" : ["ativo", "assinado"].includes(ct.status) ? "ok" : ""}`}>{vencido ? "Vencido" : STATUS_CONTRATO[ct.status]}</span>
+              </div>
+              <span className="muted">{brl(ct.valor)}{ct.forma_pagamento ? ` · ${ct.forma_pagamento}` : ""} · {ct.inicio ? dataBR(ct.inicio) : "sem início"} — {ct.fim ? dataBR(ct.fim) : "sem término"}{ct.drive_url && <> · <a href={ct.drive_url} target="_blank">abrir no Drive</a></>}</span>
+              {(ct.entregaveis || []).map((e: any) => {
+                const feitos = e.entregues_antes + contaEntregues(ct, e.formato);
+                const pct = e.quantidade ? Math.min(100, Math.round((feitos / e.quantidade) * 100)) : 0;
+                return (
+                  <div key={e.id} className="stack" style={{ gap: 4 }}>
+                    <div className="row between"><span>{e.formato}: <b>{feitos} de {e.quantidade}</b> entregues</span>
+                      <form action={apagarGestao}><input type="hidden" name="tabela" value="contrato_entregaveis" /><input type="hidden" name="id" value={e.id} /><input type="hidden" name="volta" value={volta} /><Confirm label="Remover" /></form>
+                    </div>
+                    <div className="bar"><div style={{ width: `${pct}%` }} /></div>
+                  </div>
+                );
+              })}
+              <details>
+                <summary className="muted" style={{ cursor: "pointer" }}>Editar contrato e entregáveis</summary>
+                <form action={salvarContrato} className="form" style={{ marginTop: 10 }}>
+                  <input type="hidden" name="id" value={ct.id} /><input type="hidden" name="cliente_id" value={c.id} />
+                  <label>Título<input name="titulo" defaultValue={ct.titulo} /></label>
+                  <label>Valor (R$)<input name="valor" inputMode="decimal" defaultValue={ct.valor ?? ""} /></label>
+                  <label>Forma de pagamento<input name="forma_pagamento" defaultValue={ct.forma_pagamento || ""} /></label>
+                  <label>Início<input type="date" name="inicio" defaultValue={ct.inicio || ""} /></label>
+                  <label>Fim<input type="date" name="fim" defaultValue={ct.fim || ""} /></label>
+                  <label>Status<select name="status" defaultValue={ct.status}>{Object.entries(STATUS_CONTRATO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+                  <label className="wide">Link do contrato no Drive<input name="drive_url" defaultValue={ct.drive_url || ""} /></label>
+                  <button className="btn sec">Salvar contrato</button>
+                </form>
+                <form action={salvarEntregavel} className="form" style={{ marginTop: 10 }}>
+                  <input type="hidden" name="contrato_id" value={ct.id} /><input type="hidden" name="cliente_id" value={c.id} />
+                  <label>Formato (igual ao da grade)<input name="formato" placeholder="Vídeo" required /></label>
+                  <label>Quantidade no contrato<input name="quantidade" type="number" min={0} required /></label>
+                  <label>Já entregues antes da plataforma<input name="entregues_antes" type="number" min={0} defaultValue={0} /></label>
+                  <button className="btn sec">Adicionar entregável</button>
+                </form>
+                <form action={apagarGestao} style={{ marginTop: 10 }}><input type="hidden" name="tabela" value="contratos" /><input type="hidden" name="id" value={ct.id} /><input type="hidden" name="volta" value={volta} /><Confirm label="Apagar contrato" msg="Apagar este contrato?" /></form>
+              </details>
+            </div>
+          );
+        })}
+        {!contratos?.length && <p className="muted">Nenhum contrato cadastrado.</p>}
+        <details>
+          <summary className="btn sec sm" style={{ listStyle: "none", display: "inline-flex" }}>+ Novo contrato</summary>
+          <form action={salvarContrato} className="form" style={{ marginTop: 10 }}>
+            <input type="hidden" name="cliente_id" value={c.id} />
+            <label>Título<input name="titulo" required placeholder="Contrato 6 meses" /></label>
+            <label>Valor mensal (R$)<input name="valor" inputMode="decimal" /></label>
+            <label>Forma de pagamento<input name="forma_pagamento" defaultValue="Pix" /></label>
+            <label>Início<input type="date" name="inicio" /></label>
+            <label>Fim<input type="date" name="fim" /></label>
+            <label>Status<select name="status" defaultValue="ativo">{Object.entries(STATUS_CONTRATO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+            <label className="wide">Link do contrato no Drive<input name="drive_url" /></label>
+            <button className="btn">Criar contrato</button>
+          </form>
+        </details>
       </section>
 
       <section className="card">
@@ -115,11 +171,11 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
         <h2>Grade semanal</h2>
         <p className="muted">Defina uma vez. Todo mês, gere as tarefas a partir dela.</p>
         <table>
-          <thead><tr><th>Dia</th><th>Formato</th><th>Redes</th><th>Marca</th><th></th></tr></thead>
+          <thead><tr><th>Publica</th><th>Edita</th><th>Formato</th><th>Redes</th><th>Marca</th><th></th></tr></thead>
           <tbody>
             {(grade || []).map((g: any) => (
               <tr key={g.id}>
-                <td>{DIAS[g.dia_semana]}</td><td>{g.formato}</td><td>{g.redes}</td><td>{g.marca?.nome || "—"}</td>
+                <td>{DIAS[g.dia_semana]}</td><td>{g.dia_edicao != null ? DIAS[g.dia_edicao] : "2 dias antes"}</td><td>{g.formato}</td><td>{g.redes}</td><td>{g.marca?.nome || "—"}</td>
                 <td><form action={apagar}><input type="hidden" name="tabela" value="grade_semanal" /><input type="hidden" name="id" value={g.id} /><input type="hidden" name="volta" value={volta} /><Confirm /></form></td>
               </tr>
             ))}
@@ -127,7 +183,8 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
         </table>
         <form action={criarGrade} className="form">
           <input type="hidden" name="cliente_id" value={c.id} />
-          <label>Dia<select name="dia_semana">{DIAS.map((dn, i) => <option key={i} value={i}>{dn}</option>)}</select></label>
+          <label>Dia de publicar<select name="dia_semana">{DIAS.map((dn, i) => <option key={i} value={i}>{dn}</option>)}</select></label>
+          <label>Dia de editar<select name="dia_edicao" defaultValue=""><option value="">2 dias antes</option>{DIAS.map((dn, i) => <option key={i} value={i}>{dn}</option>)}</select></label>
           <label>Formato<input name="formato" placeholder="Vídeo, Foto, Carrossel..." required /></label>
           <label>Redes<input name="redes" placeholder="Instagram + TikTok" /></label>
           <label>Marca<select name="marca_id" defaultValue={marcas?.[0]?.id || ""}>{(marcas || []).map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}</select></label>

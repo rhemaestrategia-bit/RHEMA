@@ -214,3 +214,105 @@ create index if not exists notificacoes_cliente_idx on notificacoes(cliente_id, 
 
 alter table push_inscricoes enable row level security;
 alter table notificacoes enable row level security;
+
+-- =====================================================================
+-- Fase 1.1 — o que veio da plataforma antiga
+-- =====================================================================
+
+-- Cliente: mais dados de contato, cor e modalidade
+alter table clientes add column if not exists contato_nome text;
+alter table clientes add column if not exists endereco text;
+alter table clientes add column if not exists cor text default '#7c4dbe';
+alter table clientes add column if not exists modalidade text default 'recorrente';
+alter table clientes add column if not exists etapa_inicial text default 'roteiro';
+
+-- Grade: dia de editar separado do dia de publicar
+alter table grade_semanal add column if not exists dia_edicao int check (dia_edicao between 0 and 6);
+
+-- Equipe: função e capacidade semanal
+alter table perfis add column if not exists funcao text;
+alter table perfis add column if not exists capacidade_semanal int;
+
+-- Metas
+alter table config add column if not exists meta_clientes int default 30;
+alter table config add column if not exists meta_anual numeric(12,2);
+
+-- Contratos com vigência e decisão de renovação
+create table if not exists contratos (
+  id uuid primary key default gen_random_uuid(),
+  cliente_id uuid not null references clientes(id) on delete cascade,
+  titulo text not null,
+  valor numeric(10,2) default 0,
+  forma_pagamento text,
+  inicio date,
+  fim date,
+  status text not null default 'ativo' check (status in ('rascunho','ativo','assinado','concluido','cancelado')),
+  drive_url text,
+  renovacao text check (renovacao in ('renovar','finalizar','indefinido')),
+  criado_em timestamptz default now()
+);
+create index if not exists contratos_cliente_idx on contratos(cliente_id);
+
+-- Entregáveis do contrato: meta por formato + o que já foi entregue antes da plataforma
+create table if not exists contrato_entregaveis (
+  id uuid primary key default gen_random_uuid(),
+  contrato_id uuid not null references contratos(id) on delete cascade,
+  formato text not null,
+  quantidade int not null default 0,
+  entregues_antes int not null default 0
+);
+
+-- CRM
+create table if not exists leads (
+  id uuid primary key default gen_random_uuid(),
+  nome text not null,
+  empresa text,
+  telefone text,
+  email text,
+  origem text,
+  modalidade text default 'recorrente',
+  valor numeric(10,2) default 0,
+  etapa text not null default 'novo' check (etapa in ('novo','contato','reuniao','proposta','negociacao','ganho','perdido')),
+  vendedor text,
+  proximo_contato date,
+  observacoes text,
+  cliente_id uuid references clientes(id) on delete set null,
+  criado_em timestamptz default now(),
+  atualizado_em timestamptz default now()
+);
+
+-- Saídas (despesas)
+create table if not exists despesas (
+  id uuid primary key default gen_random_uuid(),
+  descricao text not null,
+  categoria text not null default 'Outros',
+  valor numeric(10,2) not null default 0,
+  data date not null default current_date,
+  fixa boolean not null default false,
+  pago boolean not null default true,
+  criado_em timestamptz default now()
+);
+
+-- Caixinhas
+create table if not exists caixinhas (
+  id uuid primary key default gen_random_uuid(),
+  nome text not null unique,
+  criado_em timestamptz default now()
+);
+create table if not exists caixinha_movimentos (
+  id uuid primary key default gen_random_uuid(),
+  caixinha_id uuid not null references caixinhas(id) on delete cascade,
+  valor numeric(10,2) not null,
+  descricao text,
+  data date not null default current_date
+);
+insert into caixinhas (nome) values ('Caixa'), ('Imposto'), ('Transporte/Comida'), ('Outros') on conflict do nothing;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['contratos','contrato_entregaveis','leads','despesas','caixinhas','caixinha_movimentos']
+  loop
+    execute format('alter table %I enable row level security', t);
+  end loop;
+end $$;

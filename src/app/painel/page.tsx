@@ -4,6 +4,7 @@ import CopyButton from "@/components/CopyButton";
 import AtivarNotificacoes from "@/components/Notificacoes";
 import Avisos from "@/components/Avisos";
 import { requireAdmin } from "@/lib/session";
+import { decidirRenovacao, registrarContato } from "./actions-gestao";
 
 export default async function MinhaSemana() {
   const eu = await requireAdmin();
@@ -21,6 +22,12 @@ export default async function MinhaSemana() {
     d.from("clientes").select("id", { count: "exact", head: true }).eq("status", "ativo"),
   ]);
 
+  const em30 = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+  const [{ data: vencendo }, { data: leadsAbertos }] = await Promise.all([
+    d.from("contratos").select("id,titulo,fim,renovacao,cliente:clientes(id,nome,status)").in("status", ["ativo", "assinado"]).lte("fim", em30).order("fim"),
+    d.from("leads").select("id,nome,empresa,atualizado_em").not("etapa", "in", "(ganho,perdido)").lt("atualizado_em", new Date(Date.now() - 14 * 864e5).toISOString()).order("atualizado_em").limit(8),
+  ]);
+  const contratosAlerta = (vencendo || []).filter((c: any) => c.renovacao !== "renovar" && c.cliente?.status !== "encerrado");
   const ts = tarefas || [];
   const aprovacao = ts.filter((t) => t.etapa === "aprovacao");
   const revisao = ts.filter((t) => t.etapa === "revisao");
@@ -53,6 +60,42 @@ export default async function MinhaSemana() {
         <div className="card"><span className="muted">Entregas atrasadas</span><span className="big" style={{ color: atrasadas.length ? "var(--erro)" : undefined }}>{atrasadas.length}</span></div>
         <div className="card"><span className="muted">A receber no mês</span><span className="big">{brl(aReceber)}</span><span className="muted">{ativos || 0} clientes ativos</span></div>
       </div>
+
+      {(contratosAlerta.length > 0 || (leadsAbertos || []).length > 0) && (
+        <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))" }}>
+          {contratosAlerta.length > 0 && (
+            <section className="card">
+              <h2>Contratos para decidir</h2>
+              {contratosAlerta.map((c: any) => {
+                const venc = c.fim < hoje;
+                const dd = Math.abs(Math.round((new Date(c.fim + "T12:00:00").getTime() - new Date(hoje + "T12:00:00").getTime()) / 864e5));
+                return (
+                  <div key={c.id} className="stack" style={{ gap: 6, paddingBottom: 10, borderBottom: "1px solid var(--linha)" }}>
+                    <div className="row between"><a href={`/painel/clientes/${c.cliente?.id}`}><b>{c.cliente?.nome}</b> · {c.titulo}</a><span className={`tag ${venc ? "erro" : "warn"}`}>{venc ? `Vencido há ${dd} dia(s)` : `Vence em ${dd} dia(s)`}</span></div>
+                    <form action={decidirRenovacao} className="row" style={{ gap: 6 }}>
+                      <input type="hidden" name="id" value={c.id} />
+                      <button className="btn sm" name="renovacao" value="renovar">Renovar</button>
+                      <button className="btn sec sm" name="renovacao" value="finalizar">Finalizado</button>
+                      <button className={`btn sec sm`} name="renovacao" value="indefinido">{c.renovacao === "indefinido" ? "Ainda não sei ✓" : "Ainda não sei"}</button>
+                    </form>
+                  </div>
+                );
+              })}
+            </section>
+          )}
+          {(leadsAbertos || []).length > 0 && (
+            <section className="card">
+              <div className="row between"><h2>Leads parados</h2><a href="/painel/crm" className="btn sec sm">Abrir CRM</a></div>
+              {leadsAbertos!.map((l) => (
+                <div key={l.id} className="row between">
+                  <span>{l.nome}{l.empresa && l.empresa !== l.nome ? ` · ${l.empresa}` : ""} <span className="tag warn">{Math.floor((Date.now() - new Date(l.atualizado_em).getTime()) / 864e5)} dias</span></span>
+                  <form action={registrarContato}><input type="hidden" name="id" value={l.id} /><button className="btn sec sm">Fiz contato</button></form>
+                </div>
+              ))}
+            </section>
+          )}
+        </div>
+      )}
 
       <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))" }}>
         <section className="card">

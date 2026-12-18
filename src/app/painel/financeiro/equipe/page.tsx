@@ -45,6 +45,8 @@ export default async function Equipe() {
             <form action={salvarPerfil} className="form">
               <input type="hidden" name="id" value={p.id} />
               <label>Nome<input name="nome" defaultValue={p.nome || ""} /></label>
+              <label>Função<input name="funcao" defaultValue={p.funcao || ""} placeholder="Editor de vídeo" /></label>
+              <label>Capacidade (peças por semana)<input name="capacidade_semanal" type="number" defaultValue={p.capacidade_semanal ?? ""} /></label>
               <label>Papel<select name="papel" defaultValue={p.papel}><option value="editor">Editor</option><option value="admin">Admin</option></select></label>
               <label>Pagamento<select name="tipo_pagamento" defaultValue={p.tipo_pagamento}><option value="peca">Por peça</option><option value="fixo">Fixo mensal</option></select></label>
               <label>Valor fixo mensal (R$)<input name="valor_fixo" inputMode="decimal" defaultValue={p.valor_fixo ?? 0} /></label>
