@@ -32,7 +32,9 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
   const { data: tiposAg } = await d.from("tipos_agendamento").select("nome,slug").eq("ativo", true).order("criado_em");
   const base = await baseUrl();
   const volta = `/painel/clientes/${id}`;
-  const boasVindas = `Olá, ${c.nome}! Bem-vindo(a) à Rhema 💜\nPor aqui você acompanha seus conteúdos, aprova posts e vê seu financeiro.\nAcesse: ${base}/acesso/${c.codigo_acesso}\nSeu código: ${c.codigo_acesso}`;
+  const linkAcesso = `${base}/acesso/${c.codigo_acesso}`;
+  const primeiroNome = (c.contato_nome || c.nome || "").split(" ")[0];
+  const boasVindas = `Olá, ${primeiroNome}! 💜 Este é o seu acesso ao app da Rhema.\n\nAbra o link: ${linkAcesso}\nSeu código: ${c.codigo_acesso}\n\nPor lá você acompanha seus conteúdos, aprova os posts, vê a agenda e o financeiro. Depois de entrar, adicione o app à tela inicial do celular.`;
   const ts = (tarefas || []).filter((t) => !t.extra);
   const feitas = ts.filter((t) => FINALIZADAS.includes(t.etapa)).length;
 
@@ -49,6 +51,21 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
           <form action={novoCodigo}><input type="hidden" name="id" value={c.id} /><Confirm label="Novo código" msg="O código atual vai parar de funcionar. Continuar?" /></form>
         </div>
       </div>
+
+      <section className="card">
+        <h2>Acesso do cliente</h2>
+        <p className="muted">O cliente entra só com este link ou com o código. Não precisa de e-mail nem senha.</p>
+        <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+          <span className="tag brand" style={{ fontSize: 18, letterSpacing: 2 }}>{c.codigo_acesso}</span>
+          <code style={{ wordBreak: "break-all" }}>{linkAcesso}</code>
+        </div>
+        <pre style={{ whiteSpace: "pre-wrap", fontFamily: "inherit", opacity: 0.85, margin: "12px 0" }}>{boasVindas}</pre>
+        <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+          <CopyButton text={boasVindas} label="Copiar mensagem" />
+          <CopyButton text={linkAcesso} label="Copiar link" className="btn sec sm" />
+          <a className="btn zap" target="_blank" href={waLink(c.whatsapp, boasVindas)}>Enviar no WhatsApp</a>
+        </div>
+      </section>
 
       <section className="card">
         <h2>Dados e contrato</h2>
