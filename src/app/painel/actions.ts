@@ -1,0 +1,391 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { db } from "@/lib/db";
+import { requireAdmin } from "@/lib/session";
+import { limitesMes, mesAtual, nomeMes, brl } from "@/lib/format";
+import { notificar } from "@/lib/notify";
+
+const s = (fd: FormData, k: string) => {
+  const v = fd.get(k);
+  const t = v == null ? "" : String(v).trim();
+  return t === "" ? null : t;
+};
+const n = (fd: FormData, k: string) => {
+  const v = s(fd, k);
+  return v == null ? null : Number(v.replace(",", "."));
+};
+
+async function evento(tarefaId: string, autor: string, tipo: string, mensagem?: string | null) {
+  await db().from("tarefa_eventos").insert({ tarefa_id: tarefaId, autor, tipo, mensagem: mensagem || null });
+}
+
+// Avisos automáticos quando uma tarefa muda de etapa ou de editor
+async function avisarTarefa(id: string, etapaNova?: string | null, editorNovo?: string | null) {
+  const { data: t } = await db().from("tarefas").select("titulo,cliente_id,token_aprovacao,editor_id").eq("id", id).single();
+  if (!t) return;
+  if (etapaNova === "aprovacao")
+    await notificar({ cliente: t.cliente_id }, { titulo: "Post esperando sua aprovação", texto: t.titulo, url: `/aprovar/${t.token_aprovacao}` });
+  if (etapaNova === "publicado") await notificar({ cliente: t.cliente_id }, { titulo: "Post publicado ✨", texto: t.titulo, url: "/app/agenda" });
+  if (editorNovo) await notificar({ perfis: [editorNovo] }, { titulo: "Nova tarefa para você", texto: t.titulo, url: "/editor" });
+}
+
+// ---------- Clientes ----------
+export async function criarCliente(fd: FormData) {
+  await requireAdmin();
+  const tipo = s(fd, "tipo") || "social";
+  const { data, error } = await db()
+    .from("clientes")
+    .insert({
+      nome: s(fd, "nome"),
+      tipo,
+      whatsapp: s(fd, "whatsapp"),
+      email: s(fd, "email"),
+      plano_nome: s(fd, "plano_nome"),
+      valor_mensal: n(fd, "valor_mensal") ?? 0,
+      dia_vencimento: n(fd, "dia_vencimento") ?? 10,
+    })
+    .select("id,nome")
+    .single();
+  if (error) throw new Error(error.message);
+  // Cliente comum já nasce com uma marca de mesmo nome
+  if (tipo === "social") await db().from("marcas").insert({ cliente_id: data.id, nome: data.nome });
+  redirect(`/painel/clientes/${data.id}`);
+}
+
+export async function salvarCliente(fd: FormData) {
+  await requireAdmin();
+  const id = s(fd, "id")!;
+  await db()
+    .from("clientes")
+    .update({
+      nome: s(fd, "nome"),
+      tipo: s(fd, "tipo"),
+      whatsapp: s(fd, "whatsapp"),
+      email: s(fd, "email"),
+      status: s(fd, "status"),
+      plano_nome: s(fd, "plano_nome"),
+      valor_mensal: n(fd, "valor_mensal") ?? 0,
+      dia_vencimento: n(fd, "dia_vencimento") ?? 10,
+      drive_url: s(fd, "drive_url"),
+      observacoes: s(fd, "observacoes"),
+    })
+    .eq("id", id);
+  revalidatePath(`/painel/clientes/${id}`);
+}
+
+export async function novoCodigo(fd: FormData) {
+  await requireAdmin();
+  const id = s(fd, "id")!;
+  const codigo = Math.random().toString(36).slice(2, 8).toUpperCase();
+  await db().from("clientes").update({ codigo_acesso: codigo }).eq("id", id);
+  revalidatePath(`/painel/clientes/${id}`);
+}
+
+export async function criarMarca(fd: FormData) {
+  await requireAdmin();
+  const cliente_id = s(fd, "cliente_id")!;
+  await db().from("marcas").insert({ cliente_id, nome: s(fd, "nome"), drive_url: s(fd, "drive_url"), ficha: s(fd, "ficha") });
+  revalidatePath(`/painel/clientes/${cliente_id}`);
+}
+
+export async function salvarMarca(fd: FormData) {
+  await requireAdmin();
+  const id = s(fd, "id")!;
+  const cliente_id = s(fd, "cliente_id")!;
+  await db().from("marcas").update({ nome: s(fd, "nome"), drive_url: s(fd, "drive_url"), ficha: s(fd, "ficha") }).eq("id", id);
+  revalidatePath(`/painel/clientes/${cliente_id}`);
+}
+
+export async function apagar(fd: FormData) {
+  await requireAdmin();
+  const tabela = s(fd, "tabela")!;
+  const permitidas = ["marcas", "grade_semanal", "contrato_itens", "compromissos", "servicos", "convites", "valores_editor", "tarefas", "cobrancas"];
+  if (!permitidas.includes(tabela)) return;
+  await db().from(tabela).delete().eq(tabela === "convites" ? "email" : "id", s(fd, "id"));
+  const volta = s(fd, "volta");
+  if (tabela === "tarefas") redirect(volta || "/painel/producao");
+  if (volta) revalidatePath(volta);
+}
+
+export async function criarGrade(fd: FormData) {
+  await requireAdmin();
+  const cliente_id = s(fd, "cliente_id")!;
+  await db().from("grade_semanal").insert({
+    cliente_id,
+    marca_id: s(fd, "marca_id"),
+    dia_semana: n(fd, "dia_semana"),
+    formato: s(fd, "formato"),
+    redes: s(fd, "redes"),
+  });
+  revalidatePath(`/painel/clientes/${cliente_id}`);
+}
+
+export async function criarItemContrato(fd: FormData) {
+  await requireAdmin();
+  const cliente_id = s(fd, "cliente_id")!;
+  const servico_id = s(fd, "servico_id");
+  let preco = n(fd, "preco");
+  let descricao = s(fd, "descricao");
+  if (servico_id) {
+    const { data: sv } = await db().from("servicos").select("nome,preco").eq("id", servico_id).single();
+    if (preco == null) preco = sv?.preco ?? 0;
+    if (!descricao) descricao = sv?.nome ?? null;
+  }
+  await db().from("contrato_itens").insert({ cliente_id, servico_id, descricao, quantidade_mes: n(fd, "quantidade_mes") ?? 1, preco: preco ?? 0 });
+  revalidatePath(`/painel/clientes/${cliente_id}`);
+}
+
+// Gera as tarefas do mês a partir da grade semanal (sem duplicar)
+export async function gerarTarefasMes(fd: FormData) {
+  await requireAdmin();
+  const cliente_id = s(fd, "cliente_id")!;
+  const mes = s(fd, "mes") || mesAtual();
+  const { ini, prox, dias } = limitesMes(mes);
+  const d = db();
+  const { data: grade } = await d.from("grade_semanal").select("*").eq("cliente_id", cliente_id);
+  if (!grade?.length) return;
+  const { data: existentes } = await d
+    .from("tarefas")
+    .select("data_publicacao,formato,marca_id")
+    .eq("cliente_id", cliente_id)
+    .gte("data_publicacao", ini)
+    .lt("data_publicacao", prox);
+  const chave = (dt: string, f: string, m: string | null) => `${dt}|${f}|${m || ""}`;
+  const ja = new Set((existentes || []).map((t) => chave(t.data_publicacao, t.formato, t.marca_id)));
+  const novas: any[] = [];
+  for (let dia = 1; dia <= dias; dia++) {
+    const data = `${mes}-${String(dia).padStart(2, "0")}`;
+    const ds = new Date(data + "T12:00:00Z").getUTCDay();
+    for (const g of grade.filter((x) => x.dia_semana === ds)) {
+      if (ja.has(chave(data, g.formato, g.marca_id))) continue;
+      const prazo = new Date(data + "T12:00:00Z");
+      prazo.setUTCDate(prazo.getUTCDate() - 2);
+      novas.push({
+        cliente_id,
+        marca_id: g.marca_id,
+        titulo: `${g.formato} · ${data.slice(8, 10)}/${data.slice(5, 7)}`,
+        formato: g.formato,
+        redes: g.redes,
+        data_publicacao: data,
+        prazo: prazo.toISOString().slice(0, 10),
+      });
+    }
+  }
+  if (novas.length) await d.from("tarefas").insert(novas);
+  revalidatePath(`/painel/clientes/${cliente_id}`);
+  revalidatePath("/painel/producao");
+}
+
+// ---------- Tarefas ----------
+export async function criarTarefa(fd: FormData) {
+  const p = await requireAdmin();
+  const { data } = await db()
+    .from("tarefas")
+    .insert({
+      cliente_id: s(fd, "cliente_id"),
+      marca_id: s(fd, "marca_id"),
+      servico_id: s(fd, "servico_id"),
+      titulo: s(fd, "titulo"),
+      formato: s(fd, "formato"),
+      redes: s(fd, "redes"),
+      data_publicacao: s(fd, "data_publicacao"),
+      prazo: s(fd, "prazo"),
+      editor_id: s(fd, "editor_id"),
+      briefing: s(fd, "briefing"),
+      drive_url: s(fd, "drive_url"),
+      extra: fd.get("extra") === "on",
+      preco_cliente: n(fd, "preco_cliente"),
+    })
+    .select("id")
+    .single();
+  if (data) {
+    await evento(data.id, p.nome || p.email, "criada");
+    await avisarTarefa(data.id, null, s(fd, "editor_id"));
+  }
+  revalidatePath("/painel/producao");
+}
+
+export async function salvarTarefa(fd: FormData) {
+  const p = await requireAdmin();
+  const id = s(fd, "id")!;
+  const d = db();
+  const { data: antes } = await d.from("tarefas").select("etapa,editor_id").eq("id", id).single();
+  const etapa = s(fd, "etapa");
+  await d
+    .from("tarefas")
+    .update({
+      titulo: s(fd, "titulo"),
+      marca_id: s(fd, "marca_id"),
+      servico_id: s(fd, "servico_id"),
+      formato: s(fd, "formato"),
+      redes: s(fd, "redes"),
+      data_publicacao: s(fd, "data_publicacao"),
+      prazo: s(fd, "prazo"),
+      editor_id: s(fd, "editor_id"),
+      etapa,
+      briefing: s(fd, "briefing"),
+      legenda: s(fd, "legenda"),
+      drive_url: s(fd, "drive_url"),
+      arquivo_url: s(fd, "arquivo_url"),
+      extra: fd.get("extra") === "on",
+      preco_cliente: n(fd, "preco_cliente"),
+    })
+    .eq("id", id);
+  if (antes && etapa && antes.etapa !== etapa) await evento(id, p.nome || p.email, "etapa", `→ ${etapa}`);
+  const ed = s(fd, "editor_id");
+  await avisarTarefa(id, antes?.etapa !== etapa ? etapa : null, ed && ed !== antes?.editor_id ? ed : null);
+  const nota = s(fd, "nota");
+  if (nota) await evento(id, p.nome || p.email, "comentario", nota);
+  revalidatePath(`/painel/tarefas/${id}`);
+  revalidatePath("/painel/producao");
+}
+
+export async function moverTarefa(fd: FormData) {
+  const p = await requireAdmin();
+  const id = s(fd, "id")!;
+  const etapa = s(fd, "etapa")!;
+  const upd: any = { etapa };
+  if (etapa === "publicado" || etapa === "agendado") {
+    const { data } = await db().from("tarefas").select("aprovado_em").eq("id", id).single();
+    if (!data?.aprovado_em) {
+      upd.aprovado_em = new Date().toISOString();
+      upd.aprovado_por = "Rhema";
+    }
+  }
+  await db().from("tarefas").update(upd).eq("id", id);
+  await evento(id, p.nome || p.email, "etapa", `→ ${etapa}`);
+  await avisarTarefa(id, etapa);
+  revalidatePath("/painel/producao");
+  revalidatePath("/painel");
+}
+
+export async function atribuirEditor(fd: FormData) {
+  const p = await requireAdmin();
+  const id = s(fd, "id")!;
+  await db().from("tarefas").update({ editor_id: s(fd, "editor_id") }).eq("id", id);
+  await evento(id, p.nome || p.email, "editor", "editor alterado");
+  await avisarTarefa(id, null, s(fd, "editor_id"));
+  revalidatePath("/painel/producao");
+}
+
+// ---------- Agenda ----------
+export async function criarCompromisso(fd: FormData) {
+  await requireAdmin();
+  const data = s(fd, "data");
+  const hora = s(fd, "hora") || "09:00";
+  const cliente_id = s(fd, "cliente_id");
+  await notificar({ cliente: cliente_id }, { titulo: "Novo compromisso na sua agenda", texto: `${s(fd, "titulo")} · ${data?.split("-").reverse().join("/")} às ${hora}`, url: "/app/agenda" });
+  await db().from("compromissos").insert({
+    cliente_id,
+    marca_id: s(fd, "marca_id"),
+    tipo: s(fd, "tipo"),
+    titulo: s(fd, "titulo"),
+    inicio: `${data}T${hora}:00-03:00`,
+    local: s(fd, "local"),
+    link: s(fd, "link"),
+    observacoes: s(fd, "observacoes"),
+    preco_cliente: n(fd, "preco_cliente"),
+  });
+  revalidatePath("/painel/agenda");
+  revalidatePath("/painel");
+}
+
+export async function marcarRealizado(fd: FormData) {
+  await requireAdmin();
+  await db().from("compromissos").update({ realizado: s(fd, "valor") === "1" }).eq("id", s(fd, "id"));
+  revalidatePath("/painel/agenda");
+}
+
+// ---------- Financeiro ----------
+export async function gerarCobrancasMes(fd: FormData) {
+  await requireAdmin();
+  const mes = s(fd, "mes") || mesAtual();
+  const d = db();
+  const { data: cls } = await d.from("clientes").select("*").in("status", ["ativo", "onboarding"]).eq("tipo", "social").gt("valor_mensal", 0);
+  const linhas = (cls || []).map((c) => ({
+    cliente_id: c.id,
+    competencia: `${mes}-01`,
+    descricao: c.plano_nome || "Mensalidade",
+    valor: c.valor_mensal,
+    vencimento: `${mes}-${String(c.dia_vencimento || 10).padStart(2, "0")}`,
+  }));
+  if (linhas.length) {
+    const { data: novas } = await d.from("cobrancas").upsert(linhas, { onConflict: "cliente_id,competencia", ignoreDuplicates: true }).select("cliente_id,valor");
+    for (const c of novas || [])
+      await notificar({ cliente: c.cliente_id }, { titulo: `Mensalidade de ${nomeMes(mes)} disponível`, texto: `${brl(c.valor)} · o Pix está no app`, url: "/app/financeiro" });
+  }
+  revalidatePath("/painel/financeiro");
+}
+
+export async function cobrarFechamento(fd: FormData) {
+  await requireAdmin();
+  const mes = s(fd, "mes") || mesAtual();
+  await db().from("cobrancas").upsert(
+    {
+      cliente_id: s(fd, "cliente_id"),
+      competencia: `${mes}-01`,
+      descricao: "Fechamento por demanda",
+      valor: n(fd, "valor") ?? 0,
+      vencimento: s(fd, "vencimento"),
+    },
+    { onConflict: "cliente_id,competencia" }
+  );
+  revalidatePath("/painel/financeiro");
+}
+
+export async function statusCobranca(fd: FormData) {
+  await requireAdmin();
+  const pago = s(fd, "status") === "pago";
+  await db()
+    .from("cobrancas")
+    .update({ status: pago ? "pago" : "aberto", pago_em: pago ? new Date().toISOString().slice(0, 10) : null })
+    .eq("id", s(fd, "id"));
+  revalidatePath("/painel/financeiro");
+}
+
+// ---------- Equipe, catálogo, configuração ----------
+export async function convidar(fd: FormData) {
+  await requireAdmin();
+  await db().from("convites").upsert({ email: s(fd, "email")!.toLowerCase(), nome: s(fd, "nome"), papel: s(fd, "papel") || "editor" });
+  revalidatePath("/painel/financeiro/equipe");
+}
+
+export async function salvarPerfil(fd: FormData) {
+  const eu = await requireAdmin();
+  const id = s(fd, "id")!;
+  const upd: any = {
+    nome: s(fd, "nome"),
+    tipo_pagamento: s(fd, "tipo_pagamento"),
+    valor_fixo: n(fd, "valor_fixo") ?? 0,
+  };
+  if (id !== eu.id) {
+    upd.papel = s(fd, "papel");
+    upd.ativo = fd.get("ativo") === "on";
+  }
+  await db().from("perfis").update(upd).eq("id", id);
+  revalidatePath("/painel/financeiro/equipe");
+}
+
+export async function salvarValorEditor(fd: FormData) {
+  await requireAdmin();
+  await db()
+    .from("valores_editor")
+    .upsert({ editor_id: s(fd, "editor_id"), formato: s(fd, "formato"), valor: n(fd, "valor") ?? 0 }, { onConflict: "editor_id,formato" });
+  revalidatePath("/painel/financeiro/equipe");
+}
+
+export async function criarServico(fd: FormData) {
+  await requireAdmin();
+  await db().from("servicos").insert({ nome: s(fd, "nome"), tipo: s(fd, "tipo"), unidade: s(fd, "unidade"), preco: n(fd, "preco") ?? 0 });
+  revalidatePath("/painel/catalogo");
+}
+
+export async function salvarConfig(fd: FormData) {
+  await requireAdmin();
+  await db()
+    .from("config")
+    .update({ nome_agencia: s(fd, "nome_agencia") || "Rhema", chave_pix: s(fd, "chave_pix"), pix_tipo: s(fd, "pix_tipo") || "cnpj", pix_nome: s(fd, "pix_nome"), pix_cidade: s(fd, "pix_cidade"), whatsapp_agencia: s(fd, "whatsapp_agencia"), atualizado_em: new Date().toISOString() })
+    .eq("id", 1);
+  revalidatePath("/painel/config");
+}

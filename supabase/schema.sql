@@ -1,0 +1,216 @@
+-- Rhema · Plataforma da agência · Fase 1
+-- Cole este arquivo inteiro no Supabase > SQL Editor e clique em "Run".
+-- Todo o acesso aos dados passa pelo servidor do app (chave de serviço).
+-- O RLS fica ligado sem políticas públicas: ninguém lê nada direto do navegador.
+
+create extension if not exists pgcrypto;
+
+-- Configuração da agência (uma linha só)
+create table if not exists config (
+  id int primary key default 1 check (id = 1),
+  nome_agencia text not null default 'Rhema',
+  chave_pix text,
+  pix_tipo text not null default 'cnpj' check (pix_tipo in ('celular','cpf','cnpj','email','aleatoria')),
+  pix_nome text,
+  pix_cidade text default 'Sao Paulo',
+  whatsapp_agencia text,
+  atualizado_em timestamptz default now()
+);
+insert into config (id) values (1) on conflict do nothing;
+
+-- Equipe (admin e editores). id = usuário do Supabase Auth
+create table if not exists perfis (
+  id uuid primary key references auth.users(id) on delete cascade,
+  email text not null unique,
+  nome text,
+  papel text not null default 'editor' check (papel in ('admin','editor')),
+  tipo_pagamento text not null default 'peca' check (tipo_pagamento in ('peca','fixo')),
+  valor_fixo numeric(10,2) default 0,
+  ativo boolean not null default true,
+  criado_em timestamptz default now()
+);
+
+-- Convites: o e-mail cadastrado aqui vira perfil no primeiro login
+create table if not exists convites (
+  email text primary key,
+  nome text,
+  papel text not null default 'editor' check (papel in ('admin','editor')),
+  criado_em timestamptz default now()
+);
+
+-- Valor por peça de cada editor, por formato
+create table if not exists valores_editor (
+  id uuid primary key default gen_random_uuid(),
+  editor_id uuid not null references perfis(id) on delete cascade,
+  formato text not null,
+  valor numeric(10,2) not null default 0,
+  unique (editor_id, formato)
+);
+
+-- Catálogo de serviços
+create table if not exists servicos (
+  id uuid primary key default gen_random_uuid(),
+  nome text not null,
+  tipo text not null default 'entrega' check (tipo in ('entrega','compromisso','continuo')),
+  unidade text not null default 'mes' check (unidade in ('mes','peca','gravacao')),
+  preco numeric(10,2) default 0,
+  ativo boolean not null default true,
+  criado_em timestamptz default now()
+);
+
+-- Clientes (quem contrata e paga)
+create table if not exists clientes (
+  id uuid primary key default gen_random_uuid(),
+  nome text not null,
+  tipo text not null default 'social' check (tipo in ('social','parceira')),
+  whatsapp text,
+  email text,
+  codigo_acesso text unique not null default upper(substr(encode(gen_random_bytes(6),'hex'),1,6)),
+  status text not null default 'onboarding' check (status in ('onboarding','ativo','pausado','encerrado')),
+  plano_nome text,
+  valor_mensal numeric(10,2) default 0,
+  dia_vencimento int default 10 check (dia_vencimento between 1 and 28),
+  drive_url text,
+  inicio date default current_date,
+  observacoes text,
+  criado_em timestamptz default now()
+);
+
+-- Marcas (de quem é o conteúdo). Parceira: uma por escola
+create table if not exists marcas (
+  id uuid primary key default gen_random_uuid(),
+  cliente_id uuid not null references clientes(id) on delete cascade,
+  nome text not null,
+  drive_url text,
+  ficha text,
+  criado_em timestamptz default now()
+);
+
+-- Itens do contrato (serviços contratados)
+create table if not exists contrato_itens (
+  id uuid primary key default gen_random_uuid(),
+  cliente_id uuid not null references clientes(id) on delete cascade,
+  servico_id uuid references servicos(id) on delete set null,
+  descricao text,
+  quantidade_mes int default 1,
+  preco numeric(10,2) default 0
+);
+
+-- Grade semanal (0 = domingo ... 6 = sábado)
+create table if not exists grade_semanal (
+  id uuid primary key default gen_random_uuid(),
+  cliente_id uuid not null references clientes(id) on delete cascade,
+  marca_id uuid references marcas(id) on delete cascade,
+  dia_semana int not null check (dia_semana between 0 and 6),
+  formato text not null,
+  redes text
+);
+
+-- Tarefas / peças
+create table if not exists tarefas (
+  id uuid primary key default gen_random_uuid(),
+  cliente_id uuid not null references clientes(id) on delete cascade,
+  marca_id uuid references marcas(id) on delete set null,
+  servico_id uuid references servicos(id) on delete set null,
+  titulo text not null,
+  formato text,
+  redes text,
+  data_publicacao date,
+  prazo date,
+  editor_id uuid references perfis(id) on delete set null,
+  etapa text not null default 'roteiro' check (etapa in ('roteiro','gravacao','edicao','revisao','aprovacao','ajuste','agendado','publicado')),
+  briefing text,
+  legenda text,
+  drive_url text,
+  arquivo_url text,
+  extra boolean not null default false,
+  preco_cliente numeric(10,2),
+  token_aprovacao text unique not null default encode(gen_random_bytes(16),'hex'),
+  aprovado_em timestamptz,
+  aprovado_por text,
+  criado_em timestamptz default now()
+);
+create index if not exists tarefas_cliente_idx on tarefas(cliente_id);
+create index if not exists tarefas_editor_idx on tarefas(editor_id);
+create index if not exists tarefas_etapa_idx on tarefas(etapa);
+
+-- Histórico de cada tarefa
+create table if not exists tarefa_eventos (
+  id uuid primary key default gen_random_uuid(),
+  tarefa_id uuid not null references tarefas(id) on delete cascade,
+  autor text,
+  tipo text not null,
+  mensagem text,
+  criado_em timestamptz default now()
+);
+
+-- Compromissos (gravação, reunião, call)
+create table if not exists compromissos (
+  id uuid primary key default gen_random_uuid(),
+  cliente_id uuid references clientes(id) on delete cascade,
+  marca_id uuid references marcas(id) on delete set null,
+  tipo text not null default 'reuniao' check (tipo in ('gravacao','reuniao','call')),
+  titulo text not null,
+  inicio timestamptz not null,
+  local text,
+  link text,
+  observacoes text,
+  realizado boolean not null default false,
+  preco_cliente numeric(10,2),
+  criado_em timestamptz default now()
+);
+
+-- Cobranças mensais
+create table if not exists cobrancas (
+  id uuid primary key default gen_random_uuid(),
+  cliente_id uuid not null references clientes(id) on delete cascade,
+  competencia date not null,
+  descricao text,
+  valor numeric(10,2) not null default 0,
+  vencimento date,
+  status text not null default 'aberto' check (status in ('aberto','pago')),
+  pago_em date,
+  unique (cliente_id, competencia)
+);
+
+-- Liga o RLS em tudo, sem políticas públicas
+do $$
+declare t text;
+begin
+  foreach t in array array['config','perfis','convites','valores_editor','servicos','clientes','marcas','contrato_itens','grade_semanal','tarefas','tarefa_eventos','compromissos','cobrancas']
+  loop
+    execute format('alter table %I enable row level security', t);
+  end loop;
+end $$;
+
+-- ---------- Notificações ----------
+alter table config add column if not exists vapid_publica text;
+alter table config add column if not exists vapid_privada text;
+
+-- Celulares/computadores que ativaram as notificações
+create table if not exists push_inscricoes (
+  id uuid primary key default gen_random_uuid(),
+  endpoint text not null unique,
+  p256dh text not null,
+  auth text not null,
+  perfil_id uuid references perfis(id) on delete cascade,
+  cliente_id uuid references clientes(id) on delete cascade,
+  criado_em timestamptz default now()
+);
+
+-- Avisos dentro do app (o sininho)
+create table if not exists notificacoes (
+  id uuid primary key default gen_random_uuid(),
+  perfil_id uuid references perfis(id) on delete cascade,
+  cliente_id uuid references clientes(id) on delete cascade,
+  titulo text not null,
+  texto text,
+  url text,
+  lida boolean not null default false,
+  criado_em timestamptz default now()
+);
+create index if not exists notificacoes_perfil_idx on notificacoes(perfil_id, lida);
+create index if not exists notificacoes_cliente_idx on notificacoes(cliente_id, lida);
+
+alter table push_inscricoes enable row level security;
+alter table notificacoes enable row level security;
