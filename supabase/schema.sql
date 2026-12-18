@@ -391,3 +391,9 @@ create table if not exists metricas (
   unique (cliente_id, competencia)
 );
 alter table metricas enable row level security;
+
+-- Cobranças: várias por mês (mensalidade, avulso, fechamento)
+alter table cobrancas drop constraint if exists cobrancas_cliente_id_competencia_key;
+alter table cobrancas add column if not exists tipo text not null default 'mensalidade';
+alter table cobrancas add column if not exists chave text unique;
+alter table cobrancas add column if not exists origem text;

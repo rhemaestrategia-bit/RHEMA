@@ -386,7 +386,10 @@ export async function gerarCobrancasMes(fd: FormData) {
   const mes = s(fd, "mes") || mesAtual();
   const d = db();
   const { data: cls } = await d.from("clientes").select("*").in("status", ["ativo", "onboarding"]).eq("tipo", "social").gt("valor_mensal", 0);
-  const linhas = (cls || []).map((c) => ({
+  const { data: jaTem } = await d.from("cobrancas").select("cliente_id").eq("tipo", "mensalidade").eq("competencia", `${mes}-01`);
+  const linhas = (cls || []).filter((c) => !(jaTem || []).some((j) => j.cliente_id === c.id)).map((c) => ({
+    chave: `mensal:${c.id}:${mes}`,
+    tipo: "mensalidade",
     cliente_id: c.id,
     competencia: `${mes}-01`,
     descricao: c.plano_nome || "Mensalidade",
@@ -394,7 +397,7 @@ export async function gerarCobrancasMes(fd: FormData) {
     vencimento: `${mes}-${String(c.dia_vencimento || 10).padStart(2, "0")}`,
   }));
   if (linhas.length) {
-    const { data: novas } = await d.from("cobrancas").upsert(linhas, { onConflict: "cliente_id,competencia", ignoreDuplicates: true }).select("cliente_id,valor");
+    const { data: novas } = await d.from("cobrancas").upsert(linhas, { onConflict: "chave", ignoreDuplicates: true }).select("cliente_id,valor");
     for (const c of novas || [])
       await notificar({ cliente: c.cliente_id }, { titulo: `Mensalidade de ${nomeMes(mes)} disponível`, texto: `${brl(c.valor)} · o Pix está no app`, url: "/app/financeiro" });
   }
@@ -406,13 +409,15 @@ export async function cobrarFechamento(fd: FormData) {
   const mes = s(fd, "mes") || mesAtual();
   await db().from("cobrancas").upsert(
     {
+      chave: `fechamento:${s(fd, "cliente_id")}:${mes}`,
+      tipo: "fechamento",
       cliente_id: s(fd, "cliente_id"),
       competencia: `${mes}-01`,
       descricao: "Fechamento por demanda",
       valor: n(fd, "valor") ?? 0,
       vencimento: s(fd, "vencimento"),
     },
-    { onConflict: "cliente_id,competencia" }
+    { onConflict: "chave" }
   );
   revalidatePath("/painel/financeiro");
 }
