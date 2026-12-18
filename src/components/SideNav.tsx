@@ -1,8 +1,9 @@
 "use client";
 import { usePathname } from "next/navigation";
-import { CalendarDays, Clapperboard, Users, CalendarClock, Target, Wallet, Settings, LogOut, BarChart3 } from "lucide-react";
+import { LayoutDashboard, CalendarDays, Clapperboard, Users, CalendarClock, Target, Wallet, Settings, LogOut, BarChart3 } from "lucide-react";
 
 const ITENS = [
+  { href: "/painel/geral", nome: "Visão geral", Icon: LayoutDashboard },
   { href: "/painel", nome: "Minha semana", Icon: CalendarDays },
   { href: "/painel/producao", nome: "Produção", Icon: Clapperboard },
   { href: "/painel/agenda", nome: "Agenda", Icon: CalendarClock },

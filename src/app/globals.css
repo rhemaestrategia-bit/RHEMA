@@ -288,3 +288,24 @@ dialog.janela .jb { padding: 20px; }
 .pcard { background: var(--ameixa-2); border-radius: var(--r-md); padding: 12px; display: flex; flex-direction: column; gap: 7px; font-size: 13px; box-shadow: inset 3px 0 0 var(--cor, var(--lavanda)); }
 .pcard.late { box-shadow: inset 3px 0 0 var(--ambar), inset 0 0 0 1px var(--ambar-fundo); }
 .pcard select { padding: 7px 9px; font-size: 12px; flex: 1; }
+.icone-btn.perigo:hover { background: var(--rosa-fundo); color: var(--rosa); }
+.icone-btn.zap { background: #1fa855; }
+.icone-btn.zap:hover { background: #178a45; }
+.icone-btn.sm { width: 30px; height: 30px; }
+.icone-btn.sm svg { width: 15px; height: 15px; }
+.acoes { display: flex; gap: 6px; align-items: center; }
+.escondido { display: none !important; }
+
+/* Peça: etapas e grade */
+.etapas-linha { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+.etapas-linha form { flex: 1 0 auto; }
+.passo { --e: var(--lavanda); width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px 12px 8px 8px; border-radius: 999px; border: 1px solid var(--linha); background: rgba(32, 14, 58, .7); color: var(--suave); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.passo:hover { border-color: var(--e); color: #fff; }
+.passo .bola { width: 22px; height: 22px; border-radius: 99px; display: grid; place-items: center; font-size: 11px; font-weight: 800; background: rgba(255,255,255,.08); color: var(--suave); flex: none; }
+.passo.feito .bola { background: color-mix(in srgb, var(--e) 30%, transparent); color: var(--e); }
+.passo.atual { background: color-mix(in srgb, var(--e) 22%, var(--ameixa)); border-color: var(--e); color: #fff; }
+.passo.atual .bola { background: var(--e); color: #1a0b30; }
+.tarefa-grade { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+@media (max-width: 980px) { .tarefa-grade { grid-template-columns: 1fr; } }
+.linha-tempo { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.linha-tempo li { display: flex; flex-direction: column; gap: 2px; padding-left: 16px; border-left: 2px solid var(--e, var(--linha-forte)); font-size: 13px; }

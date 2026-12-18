@@ -289,6 +289,7 @@ export async function moverTarefa(fd: FormData) {
   await avisarTarefa(id, etapa);
   revalidatePath("/painel/producao");
   revalidatePath("/painel");
+  revalidatePath(`/painel/tarefas/${id}`);
 }
 
 /** Usado pelo quadro de produção ao arrastar um card. */
@@ -316,6 +317,15 @@ export async function enviarLogo(fd: FormData) {
   await d.from("clientes").update({ logo_url: url }).eq("id", id);
   revalidatePath("/painel", "layout");
   redirect(`/painel/clientes/${id}?aba=acesso`);
+}
+
+export async function apagarCliente(fd: FormData) {
+  await requireAdmin();
+  const id = s(fd, "id")!;
+  // Apaga o cliente e tudo dele (tarefas, contratos, cobranças, grade, métricas). Leads ficam, só perdem o vínculo.
+  await db().from("clientes").delete().eq("id", id);
+  revalidatePath("/painel", "layout");
+  redirect("/painel/clientes");
 }
 
 export async function removerLogo(fd: FormData) {

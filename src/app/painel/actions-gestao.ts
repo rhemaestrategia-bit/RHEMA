@@ -64,6 +64,14 @@ export async function apagarGestao(fd: FormData) {
   await db().from(tabela).delete().eq("id", s(fd, "id"));
   const volta = s(fd, "volta");
   if (volta) revalidatePath(volta);
+  if (s(fd, "ir")) redirect(s(fd, "ir")!);
+}
+
+export async function moverLeadEtapa(id: string, etapa: string) {
+  const fd = new FormData();
+  fd.set("id", id);
+  fd.set("etapa", etapa);
+  await moverLead(fd);
 }
 
 // ---------- CRM ----------

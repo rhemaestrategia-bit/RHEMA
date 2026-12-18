@@ -1,0 +1,153 @@
+import { db } from "@/lib/db";
+import { brl, hojeISO, limitesMes, mesAtual, nomeMes, ETAPAS, FINALIZADAS, corCliente, dataBR } from "@/lib/format";
+import Avatar from "@/components/Avatar";
+import { Users, FileSignature, Repeat, Handshake, AlertTriangle, Wallet, Clapperboard, UserCog } from "lucide-react";
+
+const CRM = [["novo", "Novo", "#5ecbff"], ["contato", "Contato", "#a78bfa"], ["reuniao", "Reunião", "#e879f9"], ["proposta", "Proposta", "#ffc857"], ["negociacao", "Negociação", "#ff9f6b"], ["ganho", "Fechado", "#7ee2b8"], ["perdido", "Perdido", "#8a7aa8"]] as const;
+const STATUS = [["ativo", "Ativos", "#7ee2b8"], ["onboarding", "Começando", "#a78bfa"], ["pausado", "Pausados", "#ffc857"], ["encerrado", "Encerrados", "#6b5a8a"]] as const;
+
+function Pilha({ itens, fmt }: { itens: { nome: string; v: number; cor: string; href?: string }[]; fmt?: (n: number) => string }) {
+  const tot = itens.reduce((a, x) => a + x.v, 0) || 1;
+  return (
+    <div className="stack" style={{ gap: 12 }}>
+      <div className="empilhada">{itens.filter((x) => x.v).map((x) => <i key={x.nome} style={{ width: `${(x.v / tot) * 100}%`, background: x.cor }} title={`${x.nome}: ${x.v}`} />)}</div>
+      <div className="legenda">{itens.map((x) => <a key={x.nome} href={x.href} style={{ color: "inherit" }}><i style={{ background: x.cor }} />{x.nome} <b style={{ color: "#fff" }}>{fmt ? fmt(x.v) : x.v}</b></a>)}</div>
+    </div>
+  );
+}
+
+export default async function VisaoGeral() {
+  const d = db();
+  const hoje = hojeISO();
+  const mes = mesAtual();
+  const { ini, prox } = limitesMes(mes);
+  const ano = mes.slice(0, 4);
+  const em30 = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+  const [{ data: clientes }, { data: contratos }, { data: leads }, { data: tarefas }, { data: cobr }, { data: perfis }, { data: conf }] = await Promise.all([
+    d.from("clientes").select("id,nome,cor,logo_url,status,tipo,valor_mensal"),
+    d.from("contratos").select("id,cliente_id,status,inicio,fim,valor,criado_em,titulo"),
+    d.from("leads").select("id,etapa,valor,atualizado_em"),
+    d.from("tarefas").select("id,titulo,etapa,prazo,editor_id,data_publicacao,aprovado_em,cliente:clientes(id,nome,cor,logo_url)").or(`etapa.neq.publicado,data_publicacao.gte.${ini}`),
+    d.from("cobrancas").select("valor,status,vencimento,competencia").gte("competencia", `${ano}-01-01`),
+    d.from("perfis").select("id,nome,email,papel,capacidade_semanal").eq("ativo", true),
+    d.from("config").select("meta_clientes").eq("id", 1).single(),
+  ]);
+  const cs = clientes || [];
+  const ativos = cs.filter((c) => c.status === "ativo");
+  const mrr = ativos.filter((c) => c.tipo !== "parceira").reduce((a, c) => a + Number(c.valor_mensal || 0), 0);
+  const cts = contratos || [];
+  const vigentes = cts.filter((c) => ["ativo", "assinado"].includes(c.status));
+  const fechadosAno = cts.filter((c) => (c.inicio || c.criado_em || "").startsWith(ano) && c.status !== "cancelado" && c.status !== "rascunho").length;
+  const vencendo = vigentes.filter((c) => c.fim && c.fim <= em30).sort((a, b) => a.fim.localeCompare(b.fim));
+  const semContrato = ativos.filter((c) => !vigentes.some((v) => v.cliente_id === c.id));
+  const ls = leads || [];
+  const emContato = ls.filter((l) => !["ganho", "perdido"].includes(l.etapa));
+  const ts = tarefas || [];
+  const abertas = ts.filter((t) => !FINALIZADAS.includes(t.etapa));
+  const atrasadas = abertas.filter((t) => t.prazo && t.prazo < hoje && t.etapa !== "aprovacao");
+  const cb = cobr || [];
+  const doMes = cb.filter((c) => c.competencia >= ini && c.competencia < prox);
+  const vencidas = cb.filter((c) => c.status === "aberto" && c.vencimento && c.vencimento < hoje);
+  const meta = conf?.meta_clientes || 30;
+
+  return (
+    <>
+      <div className="titulo"><div><p className="data">{nomeMes(mes)}</p><h1>Visão geral</h1></div></div>
+
+      <div className="kpis">
+        <a href="/painel/clientes" className="kpi menta"><span className="rot"><Users />Clientes ativos</span><span className="big">{ativos.length}<span className="apagado" style={{ fontSize: 18 }}> / {meta}</span></span><div className="bar"><div style={{ width: `${Math.min(100, (ativos.length / meta) * 100)}%` }} /></div></a>
+        <a href="/painel/clientes" className="kpi"><span className="rot"><FileSignature />Contratos</span><span className="big">{vigentes.length}</span><span className="sub">vigentes · {fechadosAno} fechados em {ano}</span></a>
+        <div className="kpi ceu"><span className="rot"><Repeat />Recorrente por mês</span><span className="big">{brl(mrr)}</span><span className="sub">mensalidades dos ativos</span></div>
+        <a href="/painel/crm" className="kpi ambar"><span className="rot"><Handshake />Em contato no CRM</span><span className="big">{emContato.length}</span><span className="sub">{brl(emContato.reduce((a, l) => a + Number(l.valor || 0), 0))} em jogo</span></a>
+        <a href="/painel/producao?f=atrasados" className={`kpi ${atrasadas.length ? "rosa" : "menta"}`}><span className="rot"><AlertTriangle />Atrasos</span><span className="big">{atrasadas.length}</span><span className="sub">{atrasadas.length ? "peças fora do prazo" : "tudo em dia"}</span></a>
+        <a href="/painel/financeiro?aba=cobrancas" className={`kpi ${vencidas.length ? "rosa" : "pessego"}`}><span className="rot"><Wallet />Cobranças vencidas</span><span className="big">{vencidas.length}</span><span className="sub">{brl(vencidas.reduce((a, c) => a + Number(c.valor), 0))}</span></a>
+      </div>
+
+      <div className="duas">
+        <section className="card">
+          <div className="card-cab"><h2>Clientes</h2><span className="apagado">{cs.length} no total</span></div>
+          <Pilha itens={STATUS.map(([k, n, cor]) => ({ nome: n, v: cs.filter((c) => c.status === k).length, cor, href: "/painel/clientes" }))} />
+          {semContrato.length > 0 && (
+            <div className="stack" style={{ gap: 8 }}>
+              <span className="apagado">Ativos sem contrato vigente</span>
+              <div className="row" style={{ gap: 6 }}>{semContrato.map((c) => <a key={c.id} href={`/painel/clientes/${c.id}?aba=contratos`} className="chip" style={{ ["--c" as any]: corCliente(c) }}><Avatar c={c} size={22} />{c.nome}</a>)}</div>
+            </div>
+          )}
+        </section>
+
+        <section className="card">
+          <div className="card-cab"><h2>Funil de vendas</h2><a href="/painel/crm" className="apagado">abrir CRM</a></div>
+          <div className="stack" style={{ gap: 8 }}>
+            {CRM.map(([k, n, cor]) => {
+              const v = ls.filter((l) => l.etapa === k).length;
+              const max = Math.max(1, ...CRM.map(([kk]) => ls.filter((l) => l.etapa === kk).length));
+              return (
+                <div key={k} className="row" style={{ gap: 10, flexWrap: "nowrap" }}>
+                  <span className="muted" style={{ width: 90, flex: "none" }}>{n}</span>
+                  <div className="bar" style={{ flex: 1, height: 12 }}><div style={{ width: `${(v / max) * 100}%`, background: cor }} /></div>
+                  <b style={{ width: 28, textAlign: "right" }}>{v}</b>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="card">
+          <div className="card-cab"><h2><Clapperboard size={16} style={{ verticalAlign: -2, marginRight: 6 }} />Produção agora</h2><a href="/painel/producao" className="apagado">abrir quadro</a></div>
+          <Pilha itens={ETAPAS.map((e) => ({ nome: e.nome, v: ts.filter((t) => t.etapa === e.id && (e.id !== "publicado" || (t.data_publicacao || "") >= ini)).length, cor: e.cor, href: "/painel/producao" }))} />
+          {atrasadas.slice(0, 5).map((t: any) => (
+            <a key={t.id} href={`/painel/tarefas/${t.id}`} className="linha-item" style={{ color: "#fff" }}>
+              <span className="cli"><Avatar c={t.cliente} size={24} /><span>{t.titulo}</span></span>
+              <span className="tag erro">prazo {dataBR(t.prazo, { day: "2-digit", month: "2-digit" })}</span>
+            </a>
+          ))}
+        </section>
+
+        <section className="card">
+          <div className="card-cab"><h2>Contratos</h2></div>
+          {vencendo.length ? vencendo.map((c) => {
+            const cli = cs.find((x) => x.id === c.cliente_id);
+            const venc = c.fim < hoje;
+            return (
+              <a key={c.id} href={`/painel/clientes/${c.cliente_id}?aba=contratos`} className="linha-item" style={{ color: "#fff" }}>
+                <span className="cli"><Avatar c={cli} size={24} /><span>{cli?.nome}</span></span>
+                <span className={`tag ${venc ? "erro" : "warn"}`}>{venc ? "venceu" : "vence"} {dataBR(c.fim, { day: "2-digit", month: "2-digit" })}</span>
+              </a>
+            );
+          }) : <div className="vazio-box">Nenhum contrato vencendo nos próximos 30 dias.</div>}
+          <div className="legenda"><span><i style={{ background: "#7ee2b8" }} />Vigentes <b style={{ color: "#fff" }}>{vigentes.length}</b></span><span><i style={{ background: "#ffc857" }} />Vencendo <b style={{ color: "#fff" }}>{vencendo.length}</b></span><span><i style={{ background: "#a78bfa" }} />Rascunhos <b style={{ color: "#fff" }}>{cts.filter((c) => c.status === "rascunho").length}</b></span></div>
+        </section>
+
+        <section className="card">
+          <div className="card-cab"><h2><UserCog size={16} style={{ verticalAlign: -2, marginRight: 6 }} />Equipe</h2><a href="/painel/financeiro?aba=equipe" className="apagado">pagamentos</a></div>
+          {(perfis || []).map((p) => {
+            const minhas = abertas.filter((t) => t.editor_id === p.id);
+            const atr = minhas.filter((t) => t.prazo && t.prazo < hoje && t.etapa !== "aprovacao").length;
+            const entregues = ts.filter((t) => t.editor_id === p.id && t.aprovado_em && t.aprovado_em >= ini).length;
+            const cap = p.capacidade_semanal || 0;
+            return (
+              <div key={p.id} className="linha-item">
+                <span className="cli"><span className="avatar ini" style={{ width: 28, height: 28, fontSize: 11, ["--c" as any]: "#c9a6f5" }}>{(p.nome || p.email).slice(0, 2).toUpperCase()}</span><span>{p.nome || p.email.split("@")[0]}</span></span>
+                <span className="row" style={{ gap: 6 }}>
+                  <span className="tag brand" title="Peças com a pessoa agora">{minhas.length}{cap ? `/${cap}` : ""} em mãos</span>
+                  {atr > 0 && <span className="tag erro">{atr} atrasada{atr > 1 ? "s" : ""}</span>}
+                  <span className="tag ok" title="Aprovadas no mês">{entregues} no mês</span>
+                </span>
+              </div>
+            );
+          })}
+          {!perfis?.length && <div className="vazio-box">Ninguém na equipe ainda.</div>}
+        </section>
+
+        <section className="card">
+          <div className="card-cab"><h2>Dinheiro do mês</h2><a href="/painel/financeiro" className="apagado">abrir financeiro</a></div>
+          <Pilha itens={[
+            { nome: "Recebido", v: doMes.filter((c) => c.status === "pago").reduce((a, c) => a + Number(c.valor), 0), cor: "#7ee2b8" },
+            { nome: "A receber", v: doMes.filter((c) => c.status === "aberto" && !(c.vencimento && c.vencimento < hoje)).reduce((a, c) => a + Number(c.valor), 0), cor: "#ffc857" },
+            { nome: "Vencido", v: doMes.filter((c) => c.status === "aberto" && c.vencimento && c.vencimento < hoje).reduce((a, c) => a + Number(c.valor), 0), cor: "#ff7a9c" },
+          ]} fmt={brl} />
+        </section>
+      </div>
+    </>
+  );
+}

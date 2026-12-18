@@ -1,20 +1,47 @@
 import { db } from "@/lib/db";
-import { brl, waLink } from "@/lib/format";
+import { brl, waLink, iniciais } from "@/lib/format";
 import Confirm from "@/components/Confirm";
-import { salvarLead, moverLead, converterLead, registrarContato, apagarGestao } from "../actions-gestao";
+import Janela from "@/components/Janela";
+import Quadro, { type Card } from "@/components/Quadro";
+import { Plus, Target, Handshake, Percent, Timer, MessageCircle, Check, UserPlus } from "lucide-react";
+import { salvarLead, converterLead, registrarContato, apagarGestao, moverLeadEtapa } from "../actions-gestao";
 
 const ETAPAS_CRM = [
-  { id: "novo", nome: "Novo lead" },
-  { id: "contato", nome: "Contato feito" },
-  { id: "reuniao", nome: "Reunião marcada" },
-  { id: "proposta", nome: "Proposta enviada" },
-  { id: "negociacao", nome: "Negociação" },
-  { id: "ganho", nome: "Fechado (ganho)" },
-  { id: "perdido", nome: "Perdido" },
-];
+  { id: "novo", nome: "Novo lead", cor: "#5ecbff" },
+  { id: "contato", nome: "Contato feito", cor: "#a78bfa" },
+  { id: "reuniao", nome: "Reunião", cor: "#e879f9" },
+  { id: "proposta", nome: "Proposta", cor: "#ffc857" },
+  { id: "negociacao", nome: "Negociação", cor: "#ff9f6b" },
+  { id: "ganho", nome: "Fechado", cor: "#7ee2b8" },
+  { id: "perdido", nome: "Perdido", cor: "#8a7aa8" },
+] as const;
 const PARADO_DIAS = 14;
 
-export default async function CRM({ searchParams }: { searchParams: Promise<{ vendedor?: string }> }) {
+function CamposLead({ l, vendedores }: { l?: any; vendedores: string[] }) {
+  return (
+    <>
+      <label>Nome<input name="nome" required defaultValue={l?.nome || ""} /></label>
+      <label>Empresa<input name="empresa" defaultValue={l?.empresa || ""} /></label>
+      <label>WhatsApp<input name="telefone" defaultValue={l?.telefone || ""} /></label>
+      <label>Valor (R$)<input name="valor" inputMode="decimal" defaultValue={l?.valor ?? ""} /></label>
+      <label>Etapa<select name="etapa" defaultValue={l?.etapa || "novo"}>{ETAPAS_CRM.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}</select></label>
+      <label>Vendedor<input name="vendedor" list="vendedores" defaultValue={l?.vendedor || ""} /></label>
+      <datalist id="vendedores">{vendedores.map((v) => <option key={v} value={v} />)}</datalist>
+      <details className="mais">
+        <summary>+ Mais detalhes</summary>
+        <div className="form">
+          <label>E-mail<input name="email" type="email" defaultValue={l?.email || ""} /></label>
+          <label>Modalidade<select name="modalidade" defaultValue={l?.modalidade || "recorrente"}><option value="recorrente">Recorrente</option><option value="avulso">Avulso</option></select></label>
+          <label>Origem<input name="origem" defaultValue={l?.origem || ""} placeholder="Anúncio, indicação..." /></label>
+          <label>Próximo contato<input type="date" name="proximo_contato" defaultValue={l?.proximo_contato || ""} /></label>
+          <label className="wide">Observações<textarea name="observacoes" rows={2} defaultValue={l?.observacoes || ""} /></label>
+        </div>
+      </details>
+    </>
+  );
+}
+
+export default async function CRM({ searchParams }: { searchParams: Promise<{ vendedor?: string; lead?: string }> }) {
   const sp = await searchParams;
   const d = db();
   const [{ data: todos }, { data: conf }, { count: ativos }, { data: equipe }] = await Promise.all([
@@ -27,125 +54,68 @@ export default async function CRM({ searchParams }: { searchParams: Promise<{ ve
   const vendedores = [...new Set([...(todos || []).map((l) => l.vendedor).filter(Boolean), ...(equipe || []).map((e) => e.nome).filter(Boolean)])] as string[];
   const dias = (iso: string) => Math.floor((Date.now() - new Date(iso).getTime()) / 864e5);
   const meta = conf?.meta_clientes || 30;
-  const falta = Math.max(0, meta - (ativos || 0));
-  const mesesAteFim = Math.max(1, 12 - new Date().getMonth());
   const ganhos = (todos || []).filter((l) => l.etapa === "ganho").length;
   const fechados = (todos || []).filter((l) => ["ganho", "perdido"].includes(l.etapa)).length;
-  const conversao = fechados ? Math.round((ganhos / fechados) * 100) : 0;
   const emAberto = (todos || []).filter((l) => !["ganho", "perdido"].includes(l.etapa));
+  const parados = emAberto.filter((l) => dias(l.atualizado_em) > PARADO_DIAS).length;
+  const aberto = (todos || []).find((l) => l.id === sp.lead);
+  const cards: Card[] = leads.map((l) => {
+    const parado = !["ganho", "perdido"].includes(l.etapa) && dias(l.atualizado_em) > PARADO_DIAS;
+    const cor = ETAPAS_CRM.find((e) => e.id === l.etapa)?.cor || "#c9a6f5";
+    return {
+      id: l.id, etapa: l.etapa, titulo: l.empresa && l.empresa !== l.nome ? l.empresa : l.nome, href: `/painel/crm?lead=${l.id}${sp.vendedor ? `&vendedor=${encodeURIComponent(sp.vendedor)}` : ""}`,
+      topo: l.empresa && l.empresa !== l.nome ? l.nome : undefined, cor, ini: iniciais(l.nome), pessoa: l.vendedor, alerta: parado,
+      tags: [Number(l.valor) ? { txt: brl(l.valor) } : null, parado ? { txt: `${dias(l.atualizado_em)}d parado`, cls: "warn" } : null].filter(Boolean) as { txt: string; cls?: string }[],
+    };
+  });
+  const voltaCrm = `/painel/crm${sp.vendedor ? `?vendedor=${encodeURIComponent(sp.vendedor)}` : ""}`;
 
   return (
     <>
-      <div className="row between">
-        <h1>CRM · Funil de vendas</h1>
-        <form className="row">
-          <select name="vendedor" defaultValue={sp.vendedor || ""} style={{ width: 200 }}>
-            <option value="">Todos os vendedores</option>
-            {vendedores.map((v) => <option key={v} value={v}>{v}</option>)}
-          </select>
-          <button className="btn sec">Filtrar</button>
-        </form>
+      <div className="titulo">
+        <h1>CRM</h1>
+        <Janela titulo="Novo lead" botao={<><Plus />Novo lead</>}>
+          <form action={salvarLead} className="form">
+            <CamposLead vendedores={vendedores} />
+            <button className="btn wide">Adicionar</button>
+          </form>
+        </Janela>
       </div>
 
-      <div className="grid">
-        <div className="card">
-          <span className="muted">Meta: {meta} clientes ativos</span>
-          <span className="big">{ativos || 0} / {meta}</span>
-          <div className="bar"><div style={{ width: `${Math.min(100, ((ativos || 0) / meta) * 100)}%` }} /></div>
-          <span className="muted">Faltam {falta} · ~{Math.ceil(falta / mesesAteFim)} por mês</span>
-        </div>
-        <div className="card"><span className="muted">Em negociação</span><span className="big">{emAberto.length}</span><span className="muted">{brl(emAberto.reduce((a, l) => a + Number(l.valor || 0), 0))} em propostas</span></div>
-        <div className="card"><span className="muted">Taxa de conversão</span><span className="big">{conversao}%</span><span className="muted">{ganhos} ganhos de {fechados} decididos</span></div>
-        <div className="card"><span className="muted">Leads parados há +{PARADO_DIAS} dias</span><span className="big" style={{ color: emAberto.some((l) => dias(l.atualizado_em) > PARADO_DIAS) ? "var(--warn)" : undefined }}>{emAberto.filter((l) => dias(l.atualizado_em) > PARADO_DIAS).length}</span></div>
+      <div className="kpis">
+        <div className="kpi menta"><span className="rot"><Target />Meta de clientes</span><span className="big">{ativos || 0}<span className="apagado" style={{ fontSize: 18 }}> / {meta}</span></span><div className="bar"><div style={{ width: `${Math.min(100, ((ativos || 0) / meta) * 100)}%` }} /></div></div>
+        <div className="kpi ambar"><span className="rot"><Handshake />Em negociação</span><span className="big">{emAberto.length}</span><span className="sub">{brl(emAberto.reduce((a, l) => a + Number(l.valor || 0), 0))}</span></div>
+        <div className="kpi ceu"><span className="rot"><Percent />Conversão</span><span className="big">{fechados ? Math.round((ganhos / fechados) * 100) : 0}%</span><span className="sub">{ganhos} de {fechados}</span></div>
+        <div className={`kpi ${parados ? "rosa" : ""}`}><span className="rot"><Timer />Parados +{PARADO_DIAS}d</span><span className="big">{parados}</span></div>
       </div>
 
       {vendedores.length > 0 && (
-        <section className="card">
-          <h2>Desempenho por vendedor</h2>
-          <div className="tablebox">
-            <table>
-              <thead><tr><th>Vendedor</th><th>Leads</th><th>Em aberto</th><th>Ganhos</th><th>Conversão</th><th>Valor ganho</th></tr></thead>
-              <tbody>
-                {vendedores.map((v) => {
-                  const ls = (todos || []).filter((l) => l.vendedor === v);
-                  const g = ls.filter((l) => l.etapa === "ganho");
-                  const dec = ls.filter((l) => ["ganho", "perdido"].includes(l.etapa)).length;
-                  return <tr key={v}><td><b>{v}</b></td><td>{ls.length}</td><td>{ls.length - dec}</td><td>{g.length}</td><td>{dec ? Math.round((g.length / dec) * 100) : 0}%</td><td>{brl(g.reduce((a, l) => a + Number(l.valor || 0), 0))}</td></tr>;
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
+        <nav className="chips">
+          <a href="/painel/crm" className={`chip sem-av ${!sp.vendedor ? "on" : ""}`}>Todos</a>
+          {vendedores.map((v) => <a key={v} href={`/painel/crm?vendedor=${encodeURIComponent(v)}`} className={`chip sem-av ${sp.vendedor === v ? "on" : ""}`}>{v} · {(todos || []).filter((l) => l.vendedor === v && l.etapa === "ganho").length}✓</a>)}
+        </nav>
       )}
 
-      <div className="etapas">
-        {ETAPAS_CRM.map((et) => {
-          const lista = leads.filter((l) => l.etapa === et.id);
-          return (
-            <div key={et.id} className="col">
-              <h3><span>{et.nome}</span><span className="muted">{lista.length}</span></h3>
-              {lista.map((l) => {
-                const parado = !["ganho", "perdido"].includes(l.etapa) && dias(l.atualizado_em) > PARADO_DIAS;
-                return (
-                  <div key={l.id} className={`pcard ${parado ? "late" : ""}`}>
-                    <b>{l.nome}</b>
-                    {l.empresa && l.empresa !== l.nome && <span className="muted">{l.empresa}</span>}
-                    <span>{brl(l.valor)} · {l.modalidade === "avulso" ? "Avulso" : "Recorrente"}</span>
-                    {l.vendedor && <span className="muted">👤 {l.vendedor}</span>}
-                    {parado && <span className="tag warn">Parado há {dias(l.atualizado_em)} dias</span>}
-                    <form action={moverLead} className="row" style={{ gap: 6 }}>
-                      <input type="hidden" name="id" value={l.id} />
-                      <select name="etapa" defaultValue={l.etapa}>{ETAPAS_CRM.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}</select>
-                      <button className="btn sm">Mover</button>
-                    </form>
-                    <div className="row" style={{ gap: 6 }}>
-                      {l.telefone && <a className="btn zap sm" target="_blank" href={waLink(l.telefone, `Oi, ${l.nome.split(" ")[0]}! Aqui é da Rhema 💜`)}>WhatsApp</a>}
-                      {!["ganho", "perdido"].includes(l.etapa) && <form action={registrarContato}><input type="hidden" name="id" value={l.id} /><button className="btn sec sm">Fiz contato</button></form>}
-                      {l.etapa === "ganho" && (l.cliente_id ? <a className="btn sec sm" href={`/painel/clientes/${l.cliente_id}`}>Ver cliente</a> : <form action={converterLead}><input type="hidden" name="id" value={l.id} /><button className="btn sm">Converter em cliente</button></form>)}
-                    </div>
-                    <details>
-                      <summary className="muted" style={{ cursor: "pointer" }}>Editar</summary>
-                      <form action={salvarLead} className="stack" style={{ gap: 8, marginTop: 8 }}>
-                        <input type="hidden" name="id" value={l.id} /><input type="hidden" name="etapa" value={l.etapa} />
-                        <input name="nome" defaultValue={l.nome} placeholder="Nome" />
-                        <input name="empresa" defaultValue={l.empresa || ""} placeholder="Empresa" />
-                        <input name="telefone" defaultValue={l.telefone || ""} placeholder="WhatsApp" />
-                        <input name="email" defaultValue={l.email || ""} placeholder="E-mail" />
-                        <input name="valor" defaultValue={l.valor ?? ""} placeholder="Valor" inputMode="decimal" />
-                        <select name="modalidade" defaultValue={l.modalidade}><option value="recorrente">Recorrente</option><option value="avulso">Avulso</option></select>
-                        <input name="vendedor" defaultValue={l.vendedor || ""} placeholder="Vendedor" />
-                        <input name="origem" defaultValue={l.origem || ""} placeholder="Origem (anúncio, indicação...)" />
-                        <input type="date" name="proximo_contato" defaultValue={l.proximo_contato || ""} />
-                        <textarea name="observacoes" rows={2} defaultValue={l.observacoes || ""} placeholder="Observações" />
-                        <button className="btn sec sm">Salvar</button>
-                      </form>
-                      <form action={apagarGestao} style={{ marginTop: 6 }}><input type="hidden" name="tabela" value="leads" /><input type="hidden" name="id" value={l.id} /><input type="hidden" name="volta" value="/painel/crm" /><Confirm label="Apagar lead" /></form>
-                    </details>
-                  </div>
-                );
-              })}
-            </div>
-          );
-        })}
-      </div>
+      <Quadro cards={cards} etapas={ETAPAS_CRM} mover={moverLeadEtapa} />
 
-      <section className="card" id="novo">
-        <h2>Novo lead</h2>
-        <form action={salvarLead} className="form">
-          <label>Nome<input name="nome" required /></label>
-          <label>Empresa<input name="empresa" /></label>
-          <label>WhatsApp<input name="telefone" /></label>
-          <label>E-mail<input name="email" type="email" /></label>
-          <label>Valor (R$)<input name="valor" inputMode="decimal" /></label>
-          <label>Modalidade<select name="modalidade"><option value="recorrente">Recorrente</option><option value="avulso">Avulso</option></select></label>
-          <label>Origem<input name="origem" placeholder="Anúncio, indicação, Instagram..." /></label>
-          <label>Vendedor<input name="vendedor" list="vendedores" /></label>
-          <datalist id="vendedores">{vendedores.map((v) => <option key={v} value={v} />)}</datalist>
-          <label>Etapa<select name="etapa">{ETAPAS_CRM.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}</select></label>
-          <label>Próximo contato<input type="date" name="proximo_contato" /></label>
-          <button className="btn">Adicionar lead</button>
-        </form>
-      </section>
+      {aberto && (
+        <Janela titulo={aberto.nome} abrir botao="" className="escondido" aoFechar={voltaCrm}>
+          <div className="stack">
+            <div className="acoes">
+              {aberto.telefone && <a className="icone-btn zap" title="WhatsApp" aria-label="WhatsApp" target="_blank" href={waLink(aberto.telefone, `Oi, ${aberto.nome.split(" ")[0]}! Aqui é da Rhema 💜`)}><MessageCircle /></a>}
+              {!["ganho", "perdido"].includes(aberto.etapa) && <form action={registrarContato}><input type="hidden" name="id" value={aberto.id} /><button className="icone-btn" title="Fiz contato hoje" aria-label="Fiz contato hoje"><Check /></button></form>}
+              {aberto.etapa === "ganho" && (aberto.cliente_id ? <a className="btn sec sm" href={`/painel/clientes/${aberto.cliente_id}`}>Ver cliente</a> : <form action={converterLead}><input type="hidden" name="id" value={aberto.id} /><button className="btn sm"><UserPlus />Virar cliente</button></form>)}
+              <span style={{ flex: 1 }} />
+              <form action={apagarGestao}><input type="hidden" name="tabela" value="leads" /><input type="hidden" name="id" value={aberto.id} /><input type="hidden" name="volta" value="/painel/crm" /><input type="hidden" name="ir" value={voltaCrm} /><Confirm msg="Apagar este lead?" /></form>
+            </div>
+            <form action={salvarLead} className="form">
+              <input type="hidden" name="id" value={aberto.id} /><input type="hidden" name="volta" value={voltaCrm} />
+              <CamposLead l={aberto} vendedores={vendedores} />
+              <button className="btn wide">Salvar</button>
+            </form>
+          </div>
+        </Janela>
+      )}
     </>
   );
 }

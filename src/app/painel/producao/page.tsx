@@ -4,7 +4,7 @@ import Quadro, { type Card } from "@/components/Quadro";
 import Janela from "@/components/Janela";
 import Avatar from "@/components/Avatar";
 import { Plus } from "lucide-react";
-import { criarTarefa } from "../actions";
+import { criarTarefa, moverEtapa } from "../actions";
 
 const FILTROS: [string, string][] = [["", "Tudo"], ["editar", "Para editar"], ["revisar", "Para revisar"], ["aprovacao", "Com o cliente"], ["atrasados", "Atrasados"]];
 
@@ -30,12 +30,16 @@ export default async function Producao({ searchParams }: { searchParams: Promise
     d.from("servicos").select("id,nome,preco").eq("ativo", true).order("nome"),
   ]);
   const edNome = (id: string | null) => { const e = (editores || []).find((x) => x.id === id); return e ? e.nome || e.email.split("@")[0] : null; };
-  const cards: Card[] = (tarefas || []).map((t: any) => ({
-    id: t.id, titulo: t.titulo, etapa: t.etapa, formato: t.formato, extra: t.extra,
-    cliente: t.cliente?.nome || "", clienteCor: corCliente(t.cliente), clienteLogo: t.cliente?.logo_url, clienteIni: iniciais(t.cliente?.nome),
-    data: t.data_publicacao, prazo: t.prazo, editor: edNome(t.editor_id),
-    atrasada: !!(t.prazo && t.prazo < hoje && !["aprovacao", "agendado", "publicado"].includes(t.etapa)),
-  }));
+  const dm = (iso?: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : "");
+  const cards: Card[] = (tarefas || []).map((t: any) => {
+    const atrasada = !!(t.prazo && t.prazo < hoje && !["aprovacao", "agendado", "publicado"].includes(t.etapa));
+    return {
+      id: t.id, titulo: t.titulo, etapa: t.etapa, href: `/painel/tarefas/${t.id}`,
+      topo: t.cliente?.nome || "", cor: corCliente(t.cliente), logo: t.cliente?.logo_url, ini: iniciais(t.cliente?.nome),
+      pessoa: edNome(t.editor_id), alerta: atrasada,
+      tags: [t.formato && { txt: t.formato }, t.data_publicacao && { txt: dm(t.data_publicacao) }, atrasada && { txt: "Atrasada", cls: "erro" }, t.extra && { txt: "Extra", cls: "warn" }].filter(Boolean) as { txt: string; cls?: string }[],
+    };
+  });
   const url = (o: Record<string, string | undefined>) => {
     const qs = new URLSearchParams(Object.entries({ cliente: sp.cliente, f: sp.f, ...o }).filter(([, v]) => v) as [string, string][]).toString();
     return `/painel/producao${qs ? `?${qs}` : ""}`;
@@ -45,7 +49,7 @@ export default async function Producao({ searchParams }: { searchParams: Promise
     <>
       <div className="titulo">
         <h1>Produção</h1>
-        <Janela titulo="Nova peça" abrir={!!sp.nova} botao={<><Plus />Nova peça</>}>
+        <Janela titulo="Nova peça" abrir={!!sp.nova} aoFechar={sp.nova ? "/painel/producao" : undefined} botao={<><Plus />Nova peça</>}>
           <form action={criarTarefa} className="form">
             <label>Cliente
               <select name="cliente_id" required defaultValue={sp.cliente || ""}>
@@ -95,7 +99,7 @@ export default async function Producao({ searchParams }: { searchParams: Promise
         </nav>
       </div>
 
-      <Quadro cards={cards} etapas={ETAPAS} />
+      <Quadro cards={cards} etapas={ETAPAS} mover={moverEtapa} />
       <a href={sp.tudo ? url({ tudo: undefined }) : url({ tudo: "1" })} className="apagado">{sp.tudo ? "Esconder publicados antigos" : "Mostrar publicados antigos"}</a>
     </>
   );
