@@ -2,15 +2,66 @@ import { db } from "@/lib/db";
 import { salvarConfig } from "../actions";
 import { desconectarGoogle, salvarAgendaGoogle } from "../actions-google";
 import { googleConfigurado } from "@/lib/google";
+import { contasDeAnuncio, paginas } from "@/lib/meta";
+import { salvarLigacoesMeta, desconectarMeta } from "../actions-meta";
+import Avatar from "@/components/Avatar";
 
-export default async function Config({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
+export default async function Config({ searchParams }: { searchParams: Promise<{ google?: string; meta?: string }> }) {
   const sp = await searchParams;
   const { data: c } = await db().from("config").select("*").eq("id", 1).maybeSingle();
   const chaves = googleConfigurado();
+  let contas: any[] = [], pags: any[] = [], erroMeta = "";
+  if (c?.meta_token) {
+    try { [contas, pags] = await Promise.all([contasDeAnuncio(), paginas()]); } catch (e: any) { erroMeta = e.message; }
+  }
+  const { data: clientesMeta } = await db().from("clientes").select("id,nome,cor,logo_url,meta_ad_account,meta_page_id,instagram_id").neq("status", "encerrado").order("nome");
   return (
     <>
       <h1>Configurações</h1>
       <nav className="subtabs"><a href="/painel/config" className="on">Geral</a><a href="/painel/catalogo" className="">Catálogo de serviços</a></nav>
+      <section className="card" id="meta">
+        <div className="card-cab"><h2>Meta · Facebook e Instagram</h2>{c?.meta_token && <span className="tag ok">Conectado</span>}</div>
+        {sp.meta === "ok" && <p className="tag ok" style={{ alignSelf: "flex-start" }}>Meta conectado.</p>}
+        {sp.meta === "salvo" && <p className="tag ok" style={{ alignSelf: "flex-start" }}>Ligações salvas.</p>}
+        {sp.meta === "erro" && <p className="erro">Não deu para conectar. Tente de novo.</p>}
+        {sp.meta === "sem-chave" && <p className="erro">Falta a chave secreta do app (META_APP_SECRET) na Vercel.</p>}
+        {!c?.meta_token ? (
+          <>
+            <p className="muted">Conecte com o Facebook que administra o portfólio <b>Raphaela | Marketing</b>. Na tela do Facebook, marque todas as páginas, contas de anúncio e Instagram dos clientes.</p>
+            <a className="btn" href="/api/meta/conectar" style={{ alignSelf: "flex-start" }}>Conectar Meta</a>
+          </>
+        ) : (
+          <>
+            {erroMeta && <p className="erro">O Meta respondeu: {erroMeta}</p>}
+            <p className="muted">{contas.length} contas de anúncio e {pags.length} páginas encontradas. Ligue cada cliente às contas dele. Os números de anúncio atualizam sozinhos todo dia{c.meta_sincronizado_em ? ` (última vez: ${new Date(c.meta_sincronizado_em).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })})` : ""}.</p>
+            <form action={salvarLigacoesMeta} className="stack" style={{ gap: 0 }}>
+              {(clientesMeta || []).map((cl) => (
+                <div key={cl.id} className="linha-item" style={{ flexWrap: "wrap" }}>
+                  <input type="hidden" name="cliente" value={cl.id} />
+                  <span className="cli" style={{ minWidth: 180 }}><Avatar c={cl} size={26} /><span>{cl.nome}</span></span>
+                  <span className="row" style={{ flex: 1, justifyContent: "flex-end", flexWrap: "nowrap", minWidth: 280 }}>
+                    <select name={`ad_${cl.id}`} defaultValue={cl.meta_ad_account || ""} style={{ maxWidth: 240 }}>
+                      <option value="">Sem conta de anúncio</option>
+                      {contas.map((a) => <option key={a.account_id} value={a.account_id}>{a.name}</option>)}
+                    </select>
+                    <select name={`pg_${cl.id}`} defaultValue={cl.meta_page_id ? `${cl.meta_page_id}|${cl.instagram_id || ""}` : ""} style={{ maxWidth: 240 }}>
+                      <option value="">Sem página / Instagram</option>
+                      {pags.map((p) => <option key={p.id} value={`${p.id}|${p.instagram_business_account?.id || ""}`}>{p.name}{p.instagram_business_account?.username ? ` · @${p.instagram_business_account.username}` : ""}</option>)}
+                    </select>
+                  </span>
+                </div>
+              ))}
+              <div className="row" style={{ marginTop: 14 }}>
+                <button className="btn">Salvar ligações</button>
+                <a className="btn sec" href="/api/meta/sincronizar?volta=/painel/metricas">Atualizar números agora</a>
+                <a className="btn sec" href="/api/meta/conectar">Reconectar</a>
+              </div>
+            </form>
+            <form action={desconectarMeta}><button className="btn sec sm">Desconectar</button></form>
+          </>
+        )}
+      </section>
+
       <section className="card">
         <h2>Google Agenda e Drive</h2>
         {sp.google === "ok" && <p className="tag ok" style={{ alignSelf: "flex-start" }}>Conta Google conectada.</p>}

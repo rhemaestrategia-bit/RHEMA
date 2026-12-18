@@ -408,3 +408,11 @@ alter table cobrancas add column if not exists nf_emitida_em date;
 alter table config add column if not exists cnpj text;
 alter table config add column if not exists codigo_servico text;
 alter table config add column if not exists descricao_servico text;
+
+-- Meta (Facebook/Instagram)
+alter table config add column if not exists meta_token text;
+alter table config add column if not exists meta_conectado_em timestamptz;
+alter table config add column if not exists meta_sincronizado_em timestamptz;
+alter table clientes add column if not exists meta_ad_account text;
+alter table clientes add column if not exists meta_page_id text;
+alter table clientes add column if not exists instagram_id text;

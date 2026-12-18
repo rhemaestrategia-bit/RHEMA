@@ -33,6 +33,7 @@ export default async function Metricas({ searchParams }: { searchParams: Promise
           {sp.cliente && <input type="hidden" name="cliente" value={sp.cliente} />}
           <input type="month" name="mes" defaultValue={mes} style={{ width: 170 }} />
           <button className="btn sec">Ver</button>
+          <a className="btn sec" href={`/api/meta/sincronizar?mes=${mes}&volta=${encodeURIComponent(url({}))}`} title="Puxa investimento, alcance, cliques e leads das contas de anúncio ligadas">Atualizar do Meta</a>
         </form>
       </div>
       <nav className="chips" aria-label="Escolher cliente">
