@@ -164,7 +164,8 @@ tbody tr:hover td { background: rgba(255,255,255,.025); }
   .main { padding: 18px 14px 70px; }
 }
 .titulo { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
-.titulo .data { color: var(--lavanda); font-weight: 600; font-size: 13px; margin-bottom: 4px; text-transform: capitalize; }
+.titulo .data { color: var(--lavanda); font-weight: 600; font-size: 13px; margin-bottom: 4px; }
+.titulo .data::first-letter { text-transform: uppercase; }
 
 .subtabs { display: flex; gap: 4px; flex-wrap: wrap; background: rgba(12, 4, 24, .5); border: 1px solid var(--linha); padding: 4px; border-radius: 999px; width: fit-content; max-width: 100%; overflow-x: auto; }
 .subtabs a { padding: 7px 15px; border-radius: 999px; color: var(--suave); font-size: 13px; font-weight: 600; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
