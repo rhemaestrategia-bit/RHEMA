@@ -3,13 +3,16 @@ import { db } from "@/lib/db";
 import { baseUrl, brl, dataBR, DIAS, horaBR, limitesMes, mesAtual, nomeMes, waLink, etapaNome, FINALIZADAS } from "@/lib/format";
 import CopyButton from "@/components/CopyButton";
 import Confirm from "@/components/Confirm";
-import { salvarCliente, novoCodigo, criarMarca, salvarMarca, criarGrade, gerarTarefasMes, apagar } from "../../actions";
+import Avatar from "@/components/Avatar";
+import { salvarCliente, novoCodigo, enviarLogo, removerLogo, criarMarca, salvarMarca, criarGrade, gerarTarefasMes, apagar } from "../../actions";
 import { salvarContrato, salvarEntregavel, apagarGestao } from "../../actions-gestao";
 import { ETAPAS } from "@/lib/format";
 
 const STATUS_CONTRATO: Record<string, string> = { rascunho: "Rascunho", ativo: "Ativo", assinado: "Assinado", concluido: "Concluído", cancelado: "Cancelado" };
 
-export default async function Cliente({ params }: { params: Promise<{ id: string }> }) {
+export default async function Cliente({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; erro?: string }> }) {
+  const sp = await searchParams;
+  const aba = sp.aba || (sp.erro ? "acesso" : "visao");
   const { id } = await params;
   const d = db();
   const mes = mesAtual();
@@ -31,7 +34,7 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
   if (!c) notFound();
   const { data: tiposAg } = await d.from("tipos_agendamento").select("nome,slug").eq("ativo", true).order("criado_em");
   const base = await baseUrl();
-  const volta = `/painel/clientes/${id}`;
+  const volta = `/painel/clientes/${id}?aba=${aba}`;
   const linkAcesso = `${base}/acesso/${c.codigo_acesso}`;
   const primeiroNome = (c.contato_nome || c.nome || "").split(" ")[0];
   const boasVindas = `Olá, ${primeiroNome}! 💜 Este é o seu acesso ao app da Rhema.\n\nAbra o link: ${linkAcesso}\nSeu código: ${c.codigo_acesso}\n\nPor lá você acompanha seus conteúdos, aprova os posts, vê a agenda e o financeiro. Depois de entrar, adicione o app à tela inicial do celular.`;
@@ -40,83 +43,120 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
 
   return (
     <>
-      <div className="row between">
-        <div>
-          <a href="/painel/clientes" className="muted">← Clientes</a>
-          <h1 className="row" style={{ gap: 10 }}><span style={{ width: 14, height: 14, borderRadius: 99, background: c.cor || "#7c4dbe", display: "inline-block" }} />{c.nome}</h1>
+      <div className="card-cab">
+        <div className="cli" style={{ gap: 16 }}>
+          <Avatar c={c} size={64} />
+          <div className="stack" style={{ gap: 4 }}>
+            <a href="/painel/clientes" className="apagado">← Clientes</a>
+            <h1>{c.nome}</h1>
+            <span className="row" style={{ gap: 6 }}><span className="tag">{c.tipo === "parceira" ? "Parceira · por demanda" : `Social media · ${brl(c.valor_mensal)}/mês`}</span>{ts.length > 0 && <span className="tag brand">{feitas} de {ts.length} entregas no mês</span>}</span>
+          </div>
         </div>
         <div className="row">
-          <span className="tag brand">Código: {c.codigo_acesso}</span>
-          <a className="btn zap" target="_blank" href={waLink(c.whatsapp, boasVindas)}>Enviar acesso no WhatsApp</a>
-          <form action={novoCodigo}><input type="hidden" name="id" value={c.id} /><Confirm label="Novo código" msg="O código atual vai parar de funcionar. Continuar?" /></form>
+          <a className="btn sec" href={`/painel/producao?cliente=${c.id}`}>Ver produção</a>
+          <a className="btn sec" href={`/painel/metricas?cliente=${c.id}`}>Métricas</a>
+          <a className="btn zap" target="_blank" href={waLink(c.whatsapp, boasVindas)}>Enviar acesso</a>
         </div>
       </div>
+      <nav className="subtabs">
+        {([["visao", "Mês atual"], ["conteudo", "Grade e marcas"], ["contratos", "Contratos e dados"], ["acesso", "Acesso e agenda"]] as const).map(([k, n]) => <a key={k} href={`/painel/clientes/${c.id}?aba=${k}`} className={aba === k ? "on" : ""}>{n}</a>)}
+      </nav>
 
+      {aba === "visao" && (
+        <>
       <section className="card">
-        <h2>Acesso do cliente</h2>
-        <p className="muted">O cliente entra só com este link ou com o código. Não precisa de e-mail nem senha.</p>
-        <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
-          <span className="tag brand" style={{ fontSize: 18, letterSpacing: 2 }}>{c.codigo_acesso}</span>
-          <code style={{ wordBreak: "break-all" }}>{linkAcesso}</code>
+        <div className="row between">
+          <h2>Tarefas de {nomeMes(mes)} {ts.length > 0 && <span className="muted">· {feitas} de {ts.length} entregues</span>}</h2>
+          <form action={gerarTarefasMes} className="row">
+            <input type="hidden" name="cliente_id" value={c.id} />
+            <input type="month" name="mes" defaultValue={mes} style={{ width: 170 }} />
+            <button className="btn">Gerar tarefas pela grade</button>
+          </form>
         </div>
-        <pre style={{ whiteSpace: "pre-wrap", fontFamily: "inherit", opacity: 0.85, margin: "12px 0" }}>{boasVindas}</pre>
-        <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
-          <CopyButton text={boasVindas} label="Copiar mensagem" />
-          <CopyButton text={linkAcesso} label="Copiar link" className="btn sec sm" />
-          <a className="btn zap" target="_blank" href={waLink(c.whatsapp, boasVindas)}>Enviar no WhatsApp</a>
+        <div className="tablebox">
+          <table>
+            <thead><tr><th>Data</th><th>Peça</th><th>Etapa</th><th>Aprovação</th></tr></thead>
+            <tbody>
+              {(tarefas || []).map((t: any) => (
+                <tr key={t.id}>
+                  <td>{dataBR(t.data_publicacao, { weekday: "short", day: "2-digit", month: "2-digit" })}</td>
+                  <td><a href={`/painel/tarefas/${t.id}`}>{t.titulo}</a>{t.extra && <span className="tag warn" style={{ marginLeft: 6 }}>Extra</span>}</td>
+                  <td>{etapaNome(t.etapa)}</td>
+                  <td>{t.aprovado_em ? `${dataBR(t.aprovado_em)} · ${t.aprovado_por || ""}` : <span className="muted">{t.etapa === "aprovacao" ? "Esperando o cliente" : "—"}</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </section>
+      <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))" }}>
+        <section className="card">
+          <div className="row between"><h2>Compromissos</h2><a href="/painel/agenda" className="btn sec sm">+ Agendar</a></div>
+          {(comps || []).map((x) => (
+            <div key={x.id} className="row between"><span>{dataBR(x.inicio)} {horaBR(x.inicio)} · {x.titulo}</span>{x.realizado && <span className="tag ok">Realizado</span>}</div>
+          ))}
+          {!comps?.length && <p className="muted">Nenhum compromisso.</p>}
+        </section>
+        <section className="card">
+          <div className="row between"><h2>Cobranças</h2><a href="/painel/financeiro" className="btn sec sm">Financeiro</a></div>
+          {(cobr || []).map((x) => (
+            <div key={x.id} className="row between"><span>{nomeMes(x.competencia.slice(0, 7))} · {brl(x.valor)}</span><span className={`tag ${x.status === "pago" ? "ok" : "warn"}`}>{x.status === "pago" ? "Pago" : "Em aberto"}</span></div>
+          ))}
+          {!cobr?.length && <p className="muted">Nenhuma cobrança.</p>}
+        </section>
+      </div>
+        </>
+      )}
 
+      {aba === "conteudo" && (
+        <>
       <section className="card">
-        <h2>Dados e contrato</h2>
-        <form action={salvarCliente} className="form">
-          <input type="hidden" name="id" value={c.id} />
-          <label>Nome<input name="nome" defaultValue={c.nome} required /></label>
-          <label>Tipo
-            <select name="tipo" defaultValue={c.tipo}><option value="social">Social media (mensal)</option><option value="parceira">Agência parceira (por demanda)</option></select>
-          </label>
-          <label>Status
-            <select name="status" defaultValue={c.status}>
-              <option value="onboarding">Onboarding</option><option value="ativo">Ativo</option><option value="pausado">Pausado</option><option value="encerrado">Encerrado</option>
-            </select>
-          </label>
-          <label>Modalidade
-            <select name="modalidade" defaultValue={c.modalidade || "recorrente"}><option value="recorrente">Recorrente</option><option value="avulso">Avulso</option></select>
-          </label>
-          <label>Contato responsável<input name="contato_nome" defaultValue={c.contato_nome || ""} /></label>
-          <label>WhatsApp<input name="whatsapp" defaultValue={c.whatsapp || ""} /></label>
-          <label>E-mail<input name="email" type="email" defaultValue={c.email || ""} /></label>
-          <label>Plano<input name="plano_nome" defaultValue={c.plano_nome || ""} /></label>
-          <label>Valor mensal (R$)<input name="valor_mensal" inputMode="decimal" defaultValue={c.valor_mensal ?? ""} /></label>
-          <label>Dia de vencimento<input name="dia_vencimento" type="number" min={1} max={28} defaultValue={c.dia_vencimento ?? 10} /></label>
-          <label>Cor no calendário<input type="color" name="cor" defaultValue={c.cor || "#7c4dbe"} style={{ height: 44, padding: 4 }} /></label>
-          <label>Etapa inicial das tarefas
-            <select name="etapa_inicial" defaultValue={c.etapa_inicial || "roteiro"}>{ETAPAS.filter((e) => ["roteiro", "gravacao", "edicao"].includes(e.id)).map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}</select>
-          </label>
-          <label className="wide">Endereço<input name="endereco" defaultValue={c.endereco || ""} /></label>
-          <label className="wide">Pasta do cliente no Drive<input name="drive_url" defaultValue={c.drive_url || ""} placeholder="https://drive.google.com/..." /></label>
-          <label className="wide">Observações internas<textarea name="observacoes" rows={2} defaultValue={c.observacoes || ""} /></label>
-          <button className="btn">Salvar</button>
+        <h2>Grade semanal</h2>
+        <p className="muted">Defina uma vez. Todo mês, gere as tarefas a partir dela.</p>
+        <table>
+          <thead><tr><th>Publica</th><th>Edita</th><th>Formato</th><th>Redes</th><th>Marca</th><th></th></tr></thead>
+          <tbody>
+            {(grade || []).map((g: any) => (
+              <tr key={g.id}>
+                <td>{DIAS[g.dia_semana]}</td><td>{g.dia_edicao != null ? DIAS[g.dia_edicao] : "2 dias antes"}</td><td>{g.formato}</td><td>{g.redes}</td><td>{g.marca?.nome || "—"}</td>
+                <td><form action={apagar}><input type="hidden" name="tabela" value="grade_semanal" /><input type="hidden" name="id" value={g.id} /><input type="hidden" name="volta" value={volta} /><Confirm /></form></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <form action={criarGrade} className="form">
+          <input type="hidden" name="cliente_id" value={c.id} />
+          <label>Dia de publicar<select name="dia_semana">{DIAS.map((dn, i) => <option key={i} value={i}>{dn}</option>)}</select></label>
+          <label>Dia de editar<select name="dia_edicao" defaultValue=""><option value="">2 dias antes</option>{DIAS.map((dn, i) => <option key={i} value={i}>{dn}</option>)}</select></label>
+          <label>Formato<input name="formato" placeholder="Vídeo, Foto, Carrossel..." required /></label>
+          <label>Redes<input name="redes" placeholder="Instagram + TikTok" /></label>
+          <label>Marca<select name="marca_id" defaultValue={marcas?.[0]?.id || ""}>{(marcas || []).map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}</select></label>
+          <button className="btn sec">Adicionar</button>
         </form>
       </section>
-
       <section className="card">
-        <h2>Agendar com {c.nome}</h2>
-        <p className="muted">O link já vai com o nome do cliente. Ele escolhe o horário e o evento entra na sua agenda e na dele.</p>
-        <div className="row">
-          {(tiposAg || []).map((t) => {
-            const link = `${base}/agendar/${t.slug}?c=${c.id}`;
-            return (
-              <div key={t.slug} className="row" style={{ gap: 6, background: "var(--ameixa-2)", padding: 6, borderRadius: 999 }}>
-                <span style={{ padding: "0 8px", fontWeight: 600 }}>{t.nome}</span>
-                <a className="btn zap sm" target="_blank" href={waLink(c.whatsapp, `Oi! Escolha o melhor horário para ${t.nome.toLowerCase()} com a Rhema: ${link}`)}>WhatsApp</a>
-                <CopyButton text={link} label="Copiar" className="btn sec sm" />
-              </div>
-            );
-          })}
-        </div>
+        <h2>{c.tipo === "parceira" ? "Escolas (marcas)" : "Marcas"}</h2>
+        {(marcas || []).map((m) => (
+          <form key={m.id} action={salvarMarca} className="form" style={{ borderBottom: "1px solid var(--linha)", paddingBottom: 12 }}>
+            <input type="hidden" name="id" value={m.id} /><input type="hidden" name="cliente_id" value={c.id} />
+            <label>Nome<input name="nome" defaultValue={m.nome} /></label>
+            <label>Pasta no Drive<input name="drive_url" defaultValue={m.drive_url || ""} /></label>
+            <label className="wide">Ficha da marca (tom, cores, fontes, o que não pode) — o editor vê<textarea name="ficha" rows={2} defaultValue={m.ficha || ""} /></label>
+            <button className="btn sec sm">Salvar</button>
+          </form>
+        ))}
+        <form action={criarMarca} className="form">
+          <input type="hidden" name="cliente_id" value={c.id} />
+          <label>{c.tipo === "parceira" ? "Nova escola" : "Nova marca"}<input name="nome" required /></label>
+          <label>Pasta no Drive<input name="drive_url" /></label>
+          <button className="btn sec">Adicionar</button>
+        </form>
       </section>
+        </>
+      )}
 
+      {aba === "contratos" && (
+        <>
       <section className="card">
         <h2>Contratos</h2>
         {(contratos || []).map((ct: any) => {
@@ -182,93 +222,89 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
           </form>
         </details>
       </section>
-
       <section className="card">
-        <h2>{c.tipo === "parceira" ? "Escolas (marcas)" : "Marcas"}</h2>
-        {(marcas || []).map((m) => (
-          <form key={m.id} action={salvarMarca} className="form" style={{ borderBottom: "1px solid var(--linha)", paddingBottom: 12 }}>
-            <input type="hidden" name="id" value={m.id} /><input type="hidden" name="cliente_id" value={c.id} />
-            <label>Nome<input name="nome" defaultValue={m.nome} /></label>
-            <label>Pasta no Drive<input name="drive_url" defaultValue={m.drive_url || ""} /></label>
-            <label className="wide">Ficha da marca (tom, cores, fontes, o que não pode) — o editor vê<textarea name="ficha" rows={2} defaultValue={m.ficha || ""} /></label>
-            <button className="btn sec sm">Salvar</button>
-          </form>
-        ))}
-        <form action={criarMarca} className="form">
-          <input type="hidden" name="cliente_id" value={c.id} />
-          <label>{c.tipo === "parceira" ? "Nova escola" : "Nova marca"}<input name="nome" required /></label>
-          <label>Pasta no Drive<input name="drive_url" /></label>
-          <button className="btn sec">Adicionar</button>
+        <h2>Dados e contrato</h2>
+        <form action={salvarCliente} className="form">
+          <input type="hidden" name="id" value={c.id} />
+          <label>Nome<input name="nome" defaultValue={c.nome} required /></label>
+          <label>Tipo
+            <select name="tipo" defaultValue={c.tipo}><option value="social">Social media (mensal)</option><option value="parceira">Agência parceira (por demanda)</option></select>
+          </label>
+          <label>Status
+            <select name="status" defaultValue={c.status}>
+              <option value="onboarding">Onboarding</option><option value="ativo">Ativo</option><option value="pausado">Pausado</option><option value="encerrado">Encerrado</option>
+            </select>
+          </label>
+          <label>Modalidade
+            <select name="modalidade" defaultValue={c.modalidade || "recorrente"}><option value="recorrente">Recorrente</option><option value="avulso">Avulso</option></select>
+          </label>
+          <label>Contato responsável<input name="contato_nome" defaultValue={c.contato_nome || ""} /></label>
+          <label>WhatsApp<input name="whatsapp" defaultValue={c.whatsapp || ""} /></label>
+          <label>E-mail<input name="email" type="email" defaultValue={c.email || ""} /></label>
+          <label>Plano<input name="plano_nome" defaultValue={c.plano_nome || ""} /></label>
+          <label>Valor mensal (R$)<input name="valor_mensal" inputMode="decimal" defaultValue={c.valor_mensal ?? ""} /></label>
+          <label>Dia de vencimento<input name="dia_vencimento" type="number" min={1} max={28} defaultValue={c.dia_vencimento ?? 10} /></label>
+          <label>Cor no calendário<input type="color" name="cor" defaultValue={c.cor || "#7c4dbe"} style={{ height: 44, padding: 4 }} /></label>
+          <label>Etapa inicial das tarefas
+            <select name="etapa_inicial" defaultValue={c.etapa_inicial || "roteiro"}>{ETAPAS.filter((e) => ["roteiro", "gravacao", "edicao"].includes(e.id)).map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}</select>
+          </label>
+          <label className="wide">Endereço<input name="endereco" defaultValue={c.endereco || ""} /></label>
+          <label className="wide">Pasta do cliente no Drive<input name="drive_url" defaultValue={c.drive_url || ""} placeholder="https://drive.google.com/..." /></label>
+          <label className="wide">Observações internas<textarea name="observacoes" rows={2} defaultValue={c.observacoes || ""} /></label>
+          <button className="btn">Salvar</button>
         </form>
       </section>
+        </>
+      )}
 
+      {aba === "acesso" && (
+        <>
       <section className="card">
-        <h2>Grade semanal</h2>
-        <p className="muted">Defina uma vez. Todo mês, gere as tarefas a partir dela.</p>
-        <table>
-          <thead><tr><th>Publica</th><th>Edita</th><th>Formato</th><th>Redes</th><th>Marca</th><th></th></tr></thead>
-          <tbody>
-            {(grade || []).map((g: any) => (
-              <tr key={g.id}>
-                <td>{DIAS[g.dia_semana]}</td><td>{g.dia_edicao != null ? DIAS[g.dia_edicao] : "2 dias antes"}</td><td>{g.formato}</td><td>{g.redes}</td><td>{g.marca?.nome || "—"}</td>
-                <td><form action={apagar}><input type="hidden" name="tabela" value="grade_semanal" /><input type="hidden" name="id" value={g.id} /><input type="hidden" name="volta" value={volta} /><Confirm /></form></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <form action={criarGrade} className="form">
-          <input type="hidden" name="cliente_id" value={c.id} />
-          <label>Dia de publicar<select name="dia_semana">{DIAS.map((dn, i) => <option key={i} value={i}>{dn}</option>)}</select></label>
-          <label>Dia de editar<select name="dia_edicao" defaultValue=""><option value="">2 dias antes</option>{DIAS.map((dn, i) => <option key={i} value={i}>{dn}</option>)}</select></label>
-          <label>Formato<input name="formato" placeholder="Vídeo, Foto, Carrossel..." required /></label>
-          <label>Redes<input name="redes" placeholder="Instagram + TikTok" /></label>
-          <label>Marca<select name="marca_id" defaultValue={marcas?.[0]?.id || ""}>{(marcas || []).map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}</select></label>
-          <button className="btn sec">Adicionar</button>
-        </form>
+        <h2>Acesso do cliente</h2>
+        <p className="muted">O cliente entra só com este link ou com o código. Não precisa de e-mail nem senha.</p>
+        <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+          <span className="tag brand" style={{ fontSize: 18, letterSpacing: 2 }}>{c.codigo_acesso}</span>
+          <code style={{ wordBreak: "break-all" }}>{linkAcesso}</code>
+        </div>
+        <pre style={{ whiteSpace: "pre-wrap", fontFamily: "inherit", opacity: 0.85, margin: "12px 0" }}>{boasVindas}</pre>
+        <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+          <CopyButton text={boasVindas} label="Copiar mensagem" />
+          <CopyButton text={linkAcesso} label="Copiar link" className="btn sec sm" />
+          <a className="btn zap" target="_blank" href={waLink(c.whatsapp, boasVindas)}>Enviar no WhatsApp</a>
+        </div>
       </section>
-
       <section className="card">
-        <div className="row between">
-          <h2>Tarefas de {nomeMes(mes)} {ts.length > 0 && <span className="muted">· {feitas} de {ts.length} entregues</span>}</h2>
-          <form action={gerarTarefasMes} className="row">
-            <input type="hidden" name="cliente_id" value={c.id} />
-            <input type="month" name="mes" defaultValue={mes} style={{ width: 170 }} />
-            <button className="btn">Gerar tarefas pela grade</button>
+        <h2>Logo e cor</h2>
+        <div className="row" style={{ gap: 16, alignItems: "center" }}>
+          <Avatar c={c} size={72} />
+          <form action={enviarLogo} className="row" style={{ flex: 1, minWidth: 240 }}>
+            <input type="hidden" name="id" value={c.id} />
+            <input type="file" name="logo" accept="image/*" required style={{ flex: 1, minWidth: 180 }} />
+            <button className="btn sm">Enviar logo</button>
           </form>
+          {c.logo_url && <form action={removerLogo}><input type="hidden" name="id" value={c.id} /><button className="btn sec sm">Tirar logo</button></form>}
         </div>
-        <div className="tablebox">
-          <table>
-            <thead><tr><th>Data</th><th>Peça</th><th>Etapa</th><th>Aprovação</th></tr></thead>
-            <tbody>
-              {(tarefas || []).map((t: any) => (
-                <tr key={t.id}>
-                  <td>{dataBR(t.data_publicacao, { weekday: "short", day: "2-digit", month: "2-digit" })}</td>
-                  <td><a href={`/painel/tarefas/${t.id}`}>{t.titulo}</a>{t.extra && <span className="tag warn" style={{ marginLeft: 6 }}>Extra</span>}</td>
-                  <td>{etapaNome(t.etapa)}</td>
-                  <td>{t.aprovado_em ? `${dataBR(t.aprovado_em)} · ${t.aprovado_por || ""}` : <span className="muted">{t.etapa === "aprovacao" ? "Esperando o cliente" : "—"}</span>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        {sp.erro === "logo" && <p className="erro">Use uma imagem (PNG ou JPG) de até 4 MB.</p>}
+        <p className="apagado">A cor do cliente fica em "Dados e contrato" e aparece no calendário, na produção e nas métricas.</p>
+      </section>
+      <section className="card">
+        <h2>Agendar com {c.nome}</h2>
+        <p className="muted">O link já vai com o nome do cliente. Ele escolhe o horário e o evento entra na sua agenda e na dele.</p>
+        <div className="row">
+          {(tiposAg || []).map((t) => {
+            const link = `${base}/agendar/${t.slug}?c=${c.id}`;
+            return (
+              <div key={t.slug} className="row" style={{ gap: 6, background: "var(--ameixa-2)", padding: 6, borderRadius: 999 }}>
+                <span style={{ padding: "0 8px", fontWeight: 600 }}>{t.nome}</span>
+                <a className="btn zap sm" target="_blank" href={waLink(c.whatsapp, `Oi! Escolha o melhor horário para ${t.nome.toLowerCase()} com a Rhema: ${link}`)}>WhatsApp</a>
+                <CopyButton text={link} label="Copiar" className="btn sec sm" />
+              </div>
+            );
+          })}
         </div>
       </section>
-
-      <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))" }}>
-        <section className="card">
-          <div className="row between"><h2>Compromissos</h2><a href="/painel/agenda" className="btn sec sm">+ Agendar</a></div>
-          {(comps || []).map((x) => (
-            <div key={x.id} className="row between"><span>{dataBR(x.inicio)} {horaBR(x.inicio)} · {x.titulo}</span>{x.realizado && <span className="tag ok">Realizado</span>}</div>
-          ))}
-          {!comps?.length && <p className="muted">Nenhum compromisso.</p>}
-        </section>
-        <section className="card">
-          <div className="row between"><h2>Cobranças</h2><a href="/painel/financeiro" className="btn sec sm">Financeiro</a></div>
-          {(cobr || []).map((x) => (
-            <div key={x.id} className="row between"><span>{nomeMes(x.competencia.slice(0, 7))} · {brl(x.valor)}</span><span className={`tag ${x.status === "pago" ? "ok" : "warn"}`}>{x.status === "pago" ? "Pago" : "Em aberto"}</span></div>
-          ))}
-          {!cobr?.length && <p className="muted">Nenhuma cobrança.</p>}
-        </section>
-      </div>
+        </>
+      )}
     </>
   );
 }

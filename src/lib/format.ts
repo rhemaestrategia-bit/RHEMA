@@ -1,15 +1,32 @@
 import { headers } from "next/headers";
 
 export const ETAPAS = [
-  { id: "roteiro", nome: "Roteiro" },
-  { id: "gravacao", nome: "Gravação" },
-  { id: "edicao", nome: "Edição" },
-  { id: "revisao", nome: "Revisão interna" },
-  { id: "aprovacao", nome: "Aprovação do cliente" },
-  { id: "ajuste", nome: "Ajuste pedido" },
-  { id: "agendado", nome: "Agendado" },
-  { id: "publicado", nome: "Publicado" },
+  { id: "roteiro", nome: "Roteiro", cor: "#5ecbff" },
+  { id: "gravacao", nome: "Gravação", cor: "#ff9f6b" },
+  { id: "edicao", nome: "Edição", cor: "#a78bfa" },
+  { id: "revisao", nome: "Revisão interna", cor: "#e879f9" },
+  { id: "aprovacao", nome: "Aprovação do cliente", cor: "#ffc857" },
+  { id: "ajuste", nome: "Ajuste pedido", cor: "#ff7a9c" },
+  { id: "agendado", nome: "Agendado", cor: "#2dd4bf" },
+  { id: "publicado", nome: "Publicado", cor: "#7ee2b8" },
 ] as const;
+
+export const etapaCor = (id: string) => ETAPAS.find((e) => e.id === id)?.cor ?? "#c9a6f5";
+
+// Cores dos clientes: bem diferentes entre si, todas legíveis no roxo escuro.
+export const PALETA_CLIENTES = ["#ff7eb6", "#ffb86b", "#ffe066", "#7ee2b8", "#5ecbff", "#a78bfa", "#fb923c", "#34d399", "#f472b6", "#60a5fa", "#e879f9", "#facc15", "#2dd4bf", "#f87171"];
+const COR_PADRAO_ANTIGA = ["#7c4dbe", "#7C4DBE", "", null, undefined];
+export function corCliente(c: { id?: string | null; cor?: string | null } | null | undefined) {
+  if (c?.cor && !COR_PADRAO_ANTIGA.includes(c.cor)) return c.cor;
+  const id = c?.id || "";
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  return PALETA_CLIENTES[h % PALETA_CLIENTES.length];
+}
+export function iniciais(nome?: string | null) {
+  const p = (nome || "?").replace(/[^\p{L}\p{N} ]/gu, " ").trim().split(/\s+/).filter(Boolean);
+  return ((p[0]?.[0] || "?") + (p.length > 1 ? p[p.length - 1][0] : p[0]?.[1] || "")).toUpperCase();
+}
 
 export const etapaNome = (id: string) => ETAPAS.find((e) => e.id === id)?.nome ?? id;
 

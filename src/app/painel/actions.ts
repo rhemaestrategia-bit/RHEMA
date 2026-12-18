@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
-import { limitesMes, mesAtual, nomeMes, brl } from "@/lib/format";
+import { limitesMes, mesAtual, nomeMes, brl, PALETA_CLIENTES } from "@/lib/format";
 import { notificar } from "@/lib/notify";
 import { criarEvento, pastaDaTarefa } from "@/lib/google";
 
@@ -37,9 +37,13 @@ async function avisarTarefa(id: string, etapaNova?: string | null, editorNovo?: 
 export async function criarCliente(fd: FormData) {
   await requireAdmin();
   const tipo = s(fd, "tipo") || "social";
+  const { data: usadas } = await db().from("clientes").select("cor").neq("status", "encerrado");
+  const emUso = new Set((usadas || []).map((x) => (x.cor || "").toLowerCase()));
+  const cor = PALETA_CLIENTES.find((c) => !emUso.has(c.toLowerCase())) || PALETA_CLIENTES[(usadas || []).length % PALETA_CLIENTES.length];
   const { data, error } = await db()
     .from("clientes")
     .insert({
+      cor,
       nome: s(fd, "nome"),
       tipo,
       whatsapp: s(fd, "whatsapp"),
@@ -53,7 +57,7 @@ export async function criarCliente(fd: FormData) {
   if (error) throw new Error(error.message);
   // Cliente comum já nasce com uma marca de mesmo nome
   if (tipo === "social") await db().from("marcas").insert({ cliente_id: data.id, nome: data.nome });
-  redirect(`/painel/clientes/${data.id}`);
+  redirect(`/painel/clientes/${data.id}?aba=acesso`);
 }
 
 export async function salvarCliente(fd: FormData) {
@@ -74,7 +78,7 @@ export async function salvarCliente(fd: FormData) {
       observacoes: s(fd, "observacoes"),
       contato_nome: s(fd, "contato_nome"),
       endereco: s(fd, "endereco"),
-      cor: s(fd, "cor") || "#7c4dbe",
+      cor: s(fd, "cor") || undefined,
       modalidade: s(fd, "modalidade") || "recorrente",
       etapa_inicial: s(fd, "etapa_inicial") || "roteiro",
     })
@@ -285,6 +289,41 @@ export async function moverTarefa(fd: FormData) {
   await avisarTarefa(id, etapa);
   revalidatePath("/painel/producao");
   revalidatePath("/painel");
+}
+
+/** Usado pelo quadro de produção ao arrastar um card. */
+export async function moverEtapa(id: string, etapa: string) {
+  const fd = new FormData();
+  fd.set("id", id);
+  fd.set("etapa", etapa);
+  await moverTarefa(fd);
+}
+
+export async function enviarLogo(fd: FormData) {
+  await requireAdmin();
+  const id = s(fd, "id")!;
+  const arq = fd.get("logo") as File | null;
+  if (!arq || !arq.size) redirect(`/painel/clientes/${id}?aba=acesso`);
+  if (arq.size > 4 * 1024 * 1024 || !arq.type.startsWith("image/")) redirect(`/painel/clientes/${id}?erro=logo`);
+  const d = db();
+  const { data: buckets } = await d.storage.listBuckets();
+  if (!(buckets || []).some((b) => b.name === "logos")) await d.storage.createBucket("logos", { public: true });
+  const ext = (arq.type.split("/")[1] || "png").replace("jpeg", "jpg").replace(/[^a-z0-9]/g, "");
+  const caminho = `${id}-${Date.now()}.${ext}`;
+  const { error } = await d.storage.from("logos").upload(caminho, Buffer.from(await arq.arrayBuffer()), { contentType: arq.type, upsert: true });
+  if (error) redirect(`/painel/clientes/${id}?erro=logo`);
+  const url = d.storage.from("logos").getPublicUrl(caminho).data.publicUrl;
+  await d.from("clientes").update({ logo_url: url }).eq("id", id);
+  revalidatePath("/painel", "layout");
+  redirect(`/painel/clientes/${id}?aba=acesso`);
+}
+
+export async function removerLogo(fd: FormData) {
+  await requireAdmin();
+  const id = s(fd, "id")!;
+  await db().from("clientes").update({ logo_url: null }).eq("id", id);
+  revalidatePath("/painel", "layout");
+  redirect(`/painel/clientes/${id}?aba=acesso`);
 }
 
 export async function atribuirEditor(fd: FormData) {

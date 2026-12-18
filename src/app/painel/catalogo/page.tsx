@@ -10,7 +10,8 @@ export default async function Catalogo() {
   const { data: servicos } = await db().from("servicos").select("*").order("nome");
   return (
     <>
-      <h1>Catálogo de serviços</h1>
+      <h1>Configurações</h1>
+      <nav className="subtabs"><a href="/painel/config" className="">Geral</a><a href="/painel/catalogo" className="on">Catálogo de serviços</a></nav>
       <section className="card">
         <table>
           <thead><tr><th>Serviço</th><th>Tipo</th><th>Preço</th><th></th></tr></thead>

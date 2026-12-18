@@ -372,3 +372,22 @@ create table if not exists links_senha (
   usado_em timestamptz
 );
 alter table links_senha enable row level security;
+
+-- Logo/foto do cliente
+alter table clientes add column if not exists logo_url text;
+
+-- Métricas mensais por cliente (lançadas à mão; prontas para puxar do Meta/Google depois)
+create table if not exists metricas (
+  id uuid primary key default gen_random_uuid(),
+  cliente_id uuid not null references clientes(id) on delete cascade,
+  competencia date not null,
+  seguidores_ig int, seguidores_tiktok int, seguidores_outros int,
+  alcance int, visualizacoes int, interacoes int,
+  meta_investimento numeric(12,2), meta_alcance int, meta_cliques int, meta_leads int, meta_conversas int,
+  google_investimento numeric(12,2), google_impressoes int, google_cliques int, google_conversoes int,
+  vendas int, faturamento_cliente numeric(12,2),
+  destaque text,
+  atualizado_em timestamptz not null default now(),
+  unique (cliente_id, competencia)
+);
+alter table metricas enable row level security;

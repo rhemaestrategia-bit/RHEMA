@@ -3,10 +3,13 @@ import { brl, dataBR, hojeISO, limitesMes, mesAtual, nomeMes, waLink } from "@/l
 import { gerarCobrancasMes, cobrarFechamento, statusCobranca } from "../actions";
 import { salvarDespesa, repetirFixas, pagarDespesa, movimentarCaixinha, apagarGestao } from "../actions-gestao";
 import Confirm from "@/components/Confirm";
+import Janela from "@/components/Janela";
+import { Plus, ArrowDownLeft, ArrowUpRight, Clock, PiggyBank } from "lucide-react";
 
+const CORES_CAT = ["#ff9f6b", "#5ecbff", "#ffc857", "#ff7eb6", "#e879f9", "#60a5fa", "#facc15", "#f87171", "#2dd4bf"];
 const CATEGORIAS = ["Parceiros/Freelancers", "Equipamentos", "Ferramentas", "Taxa do cartão", "Comissão de venda", "Combustível e/ou Comida", "Impostos", "Pró-labore", "Outros"];
 
-export default async function Financeiro({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
+export default async function Financeiro({ searchParams }: { searchParams: Promise<{ mes?: string; aba?: string }> }) {
   const sp = await searchParams;
   const mes = sp.mes || mesAtual();
   const { ini, prox } = limitesMes(mes);
@@ -52,24 +55,64 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
   }).filter((x) => x.pecas.length || x.e.tipo_pagamento === "fixo" && Number(x.e.valor_fixo) > 0);
   const custoEquipe = pagamentos.reduce((a, x) => a + x.total, 0);
 
+  const aba = sp.aba || "resumo";
+  const fica = recebido + aberto - custoEquipe - saidas;
+  const porCat = CATEGORIAS.map((c, i) => ({ c, v: (despesas || []).filter((x) => x.categoria === c).reduce((a, x) => a + Number(x.valor), 0), cor: CORES_CAT[i % CORES_CAT.length] })).filter((x) => x.v);
+  const entradas = recebido + aberto;
+  const fatias = [{ c: "Equipe", v: custoEquipe, cor: "#a78bfa" }, ...porCat, { c: "Fica para a Rhema", v: Math.max(0, fica), cor: "#7ee2b8" }].filter((x) => x.v);
+  const totFatias = fatias.reduce((a, x) => a + x.v, 0) || 1;
+  const abas: [string, string][] = [["resumo", "Resumo"], ["cobrancas", "Cobranças"], ["saidas", "Saídas e caixinhas"], ["equipe", "Equipe"]];
   return (
     <>
-      <div className="row between">
-        <h1>Financeiro · {nomeMes(mes)}</h1>
-        <form className="row"><input type="month" name="mes" defaultValue={mes} style={{ width: 170 }} /><button className="btn sec">Ver mês</button></form>
+      <div className="titulo">
+        <div><p className="data">{nomeMes(mes)}</p><h1>Financeiro</h1></div>
+        <form className="row"><input type="hidden" name="aba" value={aba} /><input type="month" name="mes" defaultValue={mes} style={{ width: 170 }} /><button className="btn sec">Ver</button></form>
       </div>
+      <nav className="subtabs">{abas.map(([k, n]) => <a key={k} href={`/painel/financeiro?aba=${k}&mes=${mes}`} className={aba === k ? "on" : ""}>{n}</a>)}</nav>
 
-      <nav className="subtabs">
-        <a href="/painel/financeiro" className="on">Cobranças e resultado</a>
-        <a href="/painel/financeiro/equipe" className="">Equipe e pagamentos</a>
-      </nav>
-      <div className="grid">
-        <div className="card"><span className="muted">Recebido</span><span className="big">{brl(recebido)}</span></div>
-        <div className="card"><span className="muted">A receber</span><span className="big">{brl(aberto)}</span></div>
-        <div className="card"><span className="muted">Saídas (equipe + despesas)</span><span className="big">{brl(custoEquipe + saidas)}</span><span className="muted">Equipe {brl(custoEquipe)} · Despesas {brl(saidas)}</span></div>
-        <div className="card"><span className="muted">Fica para a Rhema (previsto)</span><span className="big">{brl(recebido + aberto - custoEquipe - saidas)}</span></div>
-      </div>
+      {aba === "resumo" && (
+        <>
+          <div className="kpis">
+            <a href={`/painel/financeiro?aba=cobrancas&mes=${mes}`} className="kpi menta"><span className="rot"><ArrowDownLeft />Recebido</span><span className="big">{brl(recebido)}</span><span className="sub">{(cobr || []).filter((c) => c.status === "pago").length} pagamentos</span></a>
+            <a href={`/painel/financeiro?aba=cobrancas&mes=${mes}`} className="kpi ambar"><span className="rot"><Clock />A receber</span><span className="big">{brl(aberto)}</span><span className="sub">{(cobr || []).filter((c) => c.status === "aberto").length} em aberto</span></a>
+            <a href={`/painel/financeiro?aba=saidas&mes=${mes}`} className="kpi rosa"><span className="rot"><ArrowUpRight />Saídas</span><span className="big">{brl(custoEquipe + saidas)}</span><span className="sub">equipe {brl(custoEquipe)} · despesas {brl(saidas)}</span></a>
+            <div className="kpi"><span className="rot"><PiggyBank />Fica para a Rhema</span><span className="big">{brl(fica)}</span><span className="sub">{entradas ? `${Math.round((fica / entradas) * 100)}% do que entra` : "previsto"}</span></div>
+          </div>
+          <div className="duas">
+            <section className="card">
+        <div className="row between">
+          <h2>Faturamento de {ano}</h2>
+          <span className="muted">Recebido {brl(recebidoAno)} · média {brl(recebidoAno / mesesComValor)}/mês{metaAnual ? ` · meta ${brl(metaAnual)} (${Math.round((recebidoAno / metaAnual) * 100)}%)` : ""}</span>
+        </div>
+        <div className="row" style={{ alignItems: "flex-end", gap: 6, height: 140 }}>
+          {porMes.map((x) => (
+            <a key={x.m} href={`/painel/financeiro?mes=${x.m}`} title={`${nomeMes(x.m)}: recebido ${brl(x.pago)} de ${brl(x.previsto)}`} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 4, textDecoration: "none" }}>
+              <div style={{ width: "100%", height: 110, display: "flex", alignItems: "flex-end", background: "rgba(255,255,255,.06)", borderRadius: 6, overflow: "hidden" }}>
+                <div style={{ width: "100%", height: `${(x.pago / maxMes) * 100}%`, background: x.m === mes ? "#fff" : "#8b5cf6" }} />
+              </div>
+              <span className="muted" style={{ fontSize: 11 }}>{nomeMes(x.m).slice(0, 3)}</span>
+            </a>
+          ))}
+        </div>
+        {!metaAnual && <p className="muted">Defina a meta anual em <a href="/painel/config">Configurações</a>.</p>}
+            </section>
+            <section className="card">
+              <div className="card-cab"><h2>Para onde vai o dinheiro</h2><span className="apagado">{brl(entradas)} entrando</span></div>
+              {fatias.length ? (
+                <>
+                  <div className="empilhada">{fatias.map((f) => <i key={f.c} style={{ width: `${(f.v / totFatias) * 100}%`, background: f.cor }} title={`${f.c}: ${brl(f.v)}`} />)}</div>
+                  <div className="stack" style={{ gap: 0 }}>
+                    {fatias.map((f) => <div key={f.c} className="linha-item"><span className="row" style={{ gap: 8 }}><span className="dot" style={{ background: f.cor }} />{f.c}</span><span><b>{brl(f.v)}</b> <span className="apagado">{Math.round((f.v / totFatias) * 100)}%</span></span></div>)}
+                  </div>
+                </>
+              ) : <div className="vazio-box">Sem movimento neste mês.</div>}
+            </section>
+          </div>
+        </>
+      )}
 
+      {aba === "cobrancas" && (
+        <>
       <section className="card">
         <div className="row between">
           <h2>Mensalidades e cobranças</h2>
@@ -99,7 +142,6 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
           </table>
         </div>
       </section>
-
       {(parceiras || []).map((p) => {
         const itens = [
           ...(aprovadas || []).filter((t) => t.cliente_id === p.id).map((t: any) => ({ id: t.id, data: t.aprovado_em, desc: `${t.servico?.nome || t.formato || "Peça"} · ${t.titulo}`, escola: t.marca?.nome, valor: Number(t.preco_cliente ?? t.servico?.preco ?? 0) })),
@@ -130,43 +172,24 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
           </section>
         );
       })}
+        </>
+      )}
 
-      <section className="card">
-        <h2>Pagamento da equipe</h2>
-        <p className="muted">Peça conta quando é aprovada. Valores por formato em <a href="/painel/financeiro/equipe">Equipe</a>.</p>
-        {pagamentos.map(({ e, pecas, total }) => (
-          <details key={e.id}>
-            <summary className="row between" style={{ cursor: "pointer" }}>
-              <span><b>{e.nome || e.email}</b> · {e.tipo_pagamento === "fixo" ? "fixo mensal" : `${pecas.length} peça(s) aprovada(s)`}</span>
-              <b>{brl(total)}</b>
-            </summary>
-            {pecas.map((t: any) => <div key={t.id} className="muted">{dataBR(t.aprovado_em, { day: "2-digit", month: "2-digit" })} · {t.formato || "—"} · {t.titulo}{t.marca ? ` (${t.marca.nome})` : ""}</div>)}
-          </details>
-        ))}
-        {!pagamentos.length && <p className="muted">Nenhuma peça aprovada neste mês.</p>}
-      </section>
+      {aba === "saidas" && (
+        <>
       <section className="card">
         <div className="row between">
-          <h2>Faturamento de {ano}</h2>
-          <span className="muted">Recebido {brl(recebidoAno)} · média {brl(recebidoAno / mesesComValor)}/mês{metaAnual ? ` · meta ${brl(metaAnual)} (${Math.round((recebidoAno / metaAnual) * 100)}%)` : ""}</span>
-        </div>
-        <div className="row" style={{ alignItems: "flex-end", gap: 6, height: 140 }}>
-          {porMes.map((x) => (
-            <a key={x.m} href={`/painel/financeiro?mes=${x.m}`} title={`${nomeMes(x.m)}: recebido ${brl(x.pago)} de ${brl(x.previsto)}`} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 4, textDecoration: "none" }}>
-              <div style={{ width: "100%", height: 110, display: "flex", alignItems: "flex-end", background: "var(--roxo-esc)", borderRadius: 6, overflow: "hidden" }}>
-                <div style={{ width: "100%", height: `${(x.pago / maxMes) * 100}%`, background: x.m === mes ? "#fff" : "var(--destaque)" }} />
-              </div>
-              <span className="muted" style={{ fontSize: 11 }}>{nomeMes(x.m).slice(0, 3)}</span>
-            </a>
-          ))}
-        </div>
-        {!metaAnual && <p className="muted">Defina a meta anual em <a href="/painel/config">Configurações</a>.</p>}
-      </section>
-
-      <section className="card">
-        <div className="row between">
-          <h2>Saídas do mês</h2>
-          <form action={repetirFixas}><input type="hidden" name="mes" value={mes} /><button className="btn sec sm">Copiar despesas fixas do mês anterior</button></form>
+          <h2>Saídas de {nomeMes(mes)}</h2>
+          <div className="row"><form action={repetirFixas}><input type="hidden" name="mes" value={mes} /><button className="btn sec sm">Repetir fixas do mês anterior</button></form><Janela titulo="Nova saída" className="btn sm" botao={<><Plus />Nova saída</>}>
+        <form action={salvarDespesa} className="form">
+          <label>Descrição<input name="descricao" required placeholder="Canva, freela de edição..." /></label>
+          <label>Categoria<select name="categoria">{CATEGORIAS.map((c) => <option key={c}>{c}</option>)}</select></label>
+          <label>Valor (R$)<input name="valor" inputMode="decimal" required /></label>
+          <label>Data<input type="date" name="data" defaultValue={mes === hoje.slice(0, 7) ? hoje : `${mes}-01`} /></label>
+          <label style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><input type="checkbox" name="fixa" style={{ width: "auto" }} /> Despesa fixa (todo mês)</label>
+          <button className="btn wide">Lançar saída</button>
+        </form>
+</Janela></div>
         </div>
         <div className="tablebox">
           <table>
@@ -178,7 +201,7 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
                   <td>{x.descricao}{x.fixa && <span className="tag" style={{ marginLeft: 6 }}>Fixa</span>}</td>
                   <td>{x.categoria}</td><td>{brl(x.valor)}</td>
                   <td><form action={pagarDespesa}><input type="hidden" name="id" value={x.id} /><input type="hidden" name="pago" value={x.pago ? "0" : "1"} /><button className={`tag ${x.pago ? "ok" : "warn"}`} style={{ border: 0, cursor: "pointer" }}>{x.pago ? "Pago" : "A pagar"}</button></form></td>
-                  <td><form action={apagarGestao}><input type="hidden" name="tabela" value="despesas" /><input type="hidden" name="id" value={x.id} /><input type="hidden" name="volta" value="/painel/financeiro" /><Confirm /></form></td>
+                  <td><form action={apagarGestao}><input type="hidden" name="tabela" value="despesas" /><input type="hidden" name="id" value={x.id} /><input type="hidden" name="volta" value={`/painel/financeiro?aba=saidas&mes=${mes}`} /><Confirm /></form></td>
                 </tr>
               ))}
               {!despesas?.length && <tr><td colSpan={6} className="muted">Nenhuma saída lançada neste mês.</td></tr>}
@@ -188,17 +211,7 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
         {CATEGORIAS.filter((c) => (despesas || []).some((x) => x.categoria === c)).length > 0 && (
           <div className="row">{CATEGORIAS.map((c) => { const v = (despesas || []).filter((x) => x.categoria === c).reduce((a, x) => a + Number(x.valor), 0); return v ? <span key={c} className="tag">{c}: {brl(v)}</span> : null; })}</div>
         )}
-        <form action={salvarDespesa} className="form">
-          <label>Descrição<input name="descricao" required placeholder="Canva, freela de edição..." /></label>
-          <label>Categoria<select name="categoria">{CATEGORIAS.map((c) => <option key={c}>{c}</option>)}</select></label>
-          <label>Valor (R$)<input name="valor" inputMode="decimal" required /></label>
-          <label>Data<input type="date" name="data" defaultValue={mes === hoje.slice(0, 7) ? hoje : `${mes}-01`} /></label>
-          <label style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><input type="checkbox" name="fixa" style={{ width: "auto" }} /> Despesa fixa (todo mês)</label>
-          <button className="btn">Lançar saída</button>
-        </form>
-        <p className="muted">Pagamentos de editores entram automaticamente no bloco "Pagamento da equipe". Saldo previsto do mês: {brl(recebido + aberto - custoEquipe - saidas)} · já pago em despesas: {brl(saidasPagas)}.</p>
       </section>
-
       <section className="card">
         <h2>Caixinhas</h2>
         <div className="grid">
@@ -206,7 +219,7 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
             const ms = (movs || []).filter((m) => m.caixinha_id === cx.id);
             const saldo = ms.reduce((a, m) => a + Number(m.valor), 0);
             return (
-              <div key={cx.id} className="card" style={{ background: "var(--cartao-2)" }}>
+              <div key={cx.id} className="card" >
                 <span className="muted">{cx.nome}</span>
                 <span className="big">{brl(saldo)}</span>
                 <form action={movimentarCaixinha} className="stack" style={{ gap: 6 }}>
@@ -223,6 +236,27 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
           })}
         </div>
       </section>
+        </>
+      )}
+
+      {aba === "equipe" && (
+        <>
+      <section className="card">
+        <h2>Pagamento da equipe</h2>
+        <div className="row between"><p className="muted">A peça conta no mês em que o cliente aprova.</p><a className="btn sec sm" href="/painel/financeiro/equipe">Pessoas, convites e valores</a></div>
+        {pagamentos.map(({ e, pecas, total }) => (
+          <details key={e.id}>
+            <summary className="row between" style={{ cursor: "pointer" }}>
+              <span><b>{e.nome || e.email}</b> · {e.tipo_pagamento === "fixo" ? "fixo mensal" : `${pecas.length} peça(s) aprovada(s)`}</span>
+              <b>{brl(total)}</b>
+            </summary>
+            {pecas.map((t: any) => <div key={t.id} className="muted">{dataBR(t.aprovado_em, { day: "2-digit", month: "2-digit" })} · {t.formato || "—"} · {t.titulo}{t.marca ? ` (${t.marca.nome})` : ""}</div>)}
+          </details>
+        ))}
+        {!pagamentos.length && <p className="muted">Nenhuma peça aprovada neste mês.</p>}
+      </section>
+        </>
+      )}
     </>
   );
 }

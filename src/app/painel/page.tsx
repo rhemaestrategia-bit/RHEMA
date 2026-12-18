@@ -4,6 +4,9 @@ import CopyButton from "@/components/CopyButton";
 import AtivarNotificacoes from "@/components/Notificacoes";
 import Avisos from "@/components/Avisos";
 import { requireAdmin } from "@/lib/session";
+import Avatar from "@/components/Avatar";
+import { corCliente } from "@/lib/format";
+import { Plus, Hourglass, Eye, AlertTriangle, Wallet } from "lucide-react";
 import { decidirRenovacao, registrarContato } from "./actions-gestao";
 
 export default async function MinhaSemana() {
@@ -15,7 +18,7 @@ export default async function MinhaSemana() {
   const base = await baseUrl();
 
   const [{ data: tarefas }, { data: comps }, { data: cobr }, { data: editores }, { count: ativos }] = await Promise.all([
-    d.from("tarefas").select("id,titulo,etapa,prazo,editor_id,token_aprovacao,cliente:clientes(nome,whatsapp),marca:marcas(nome)").not("etapa", "in", `(${FINALIZADAS.join(",")})`),
+    d.from("tarefas").select("id,titulo,etapa,prazo,editor_id,token_aprovacao,cliente:clientes(id,nome,whatsapp,cor,logo_url),marca:marcas(nome)").not("etapa", "in", `(${FINALIZADAS.join(",")})`),
     d.from("compromissos").select("*,cliente:clientes(nome),marca:marcas(nome)").gte("inicio", new Date().toISOString().slice(0, 10)).lte("inicio", em7).order("inicio"),
     d.from("cobrancas").select("valor,status").gte("competencia", ini).lt("competencia", prox),
     d.from("perfis").select("id,nome,email").eq("ativo", true),
@@ -27,7 +30,7 @@ export default async function MinhaSemana() {
   const seg = new Date(base0); seg.setUTCDate(base0.getUTCDate() - ((base0.getUTCDay() + 6) % 7));
   const diasSemana = Array.from({ length: 7 }, (_, i) => { const x = new Date(seg); x.setUTCDate(seg.getUTCDate() + i); return x.toISOString().slice(0, 10); });
   const [{ data: posts }, { data: compsSemana }] = await Promise.all([
-    d.from("tarefas").select("id,titulo,formato,etapa,data_publicacao,cliente:clientes(nome,cor)").gte("data_publicacao", diasSemana[0]).lte("data_publicacao", diasSemana[6]),
+    d.from("tarefas").select("id,titulo,formato,etapa,data_publicacao,cliente:clientes(id,nome,cor,logo_url)").gte("data_publicacao", diasSemana[0]).lte("data_publicacao", diasSemana[6]),
     d.from("compromissos").select("id,titulo,tipo,inicio,cliente:clientes(nome,cor)").gte("inicio", diasSemana[0]).lte("inicio", diasSemana[6] + "T23:59:59"),
   ]);
   const diaDe = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
@@ -56,8 +59,7 @@ export default async function MinhaSemana() {
           <h1>Minha semana</h1>
         </div>
         <div className="row">
-          <a className="btn sec" href="/painel/clientes">Novo cliente</a>
-          <a className="btn" href="/painel/producao#nova">Nova demanda</a>
+          <a className="btn" href="/painel/producao?nova=1"><Plus />Nova peça</a>
         </div>
       </div>
 
@@ -72,8 +74,8 @@ export default async function MinhaSemana() {
                 <a key={c.id} href="/painel/agenda" className="ev grav" title={`${c.titulo} · ${c.cliente?.nome || ""}`}>{horaBR(c.inicio)} {c.tipo === "gravacao" ? "Gravação" : c.tipo === "call" ? "Call" : "Reunião"} · {c.cliente?.nome}</a>
               ))}
               {ps.slice(0, 5).map((t: any) => (
-                <a key={t.id} href={`/painel/tarefas/${t.id}`} className="ev" style={{ opacity: t.etapa === "publicado" ? 0.55 : 1 }} title={`${t.titulo} · ${t.cliente?.nome}`}>
-                  <span className="dot" style={{ background: t.cliente?.cor || "#c9a6f5" }} />{t.cliente?.nome}
+                <a key={t.id} href={`/painel/tarefas/${t.id}`} className="ev" style={{ opacity: t.etapa === "publicado" ? 0.55 : 1, ["--c" as any]: corCliente(t.cliente) }} title={`${t.titulo} · ${t.cliente?.nome}`}>
+                  <Avatar c={t.cliente} size={16} />{t.cliente?.nome}
                 </a>
               ))}
               {ps.length > 5 && <span className="muted">+{ps.length - 5} posts</span>}
@@ -84,10 +86,10 @@ export default async function MinhaSemana() {
       </section>
 
       <div className="kpis">
-        <div className="kpi"><span className="muted">Esperando o cliente aprovar</span><span className="big">{aprovacao.length}</span></div>
-        <div className="kpi"><span className="muted">Para você revisar</span><span className="big">{revisao.length}</span></div>
-        <div className={`kpi ${atrasadas.length ? "atencao" : ""}`}><span className="muted">Entregas atrasadas</span><span className="big">{atrasadas.length}</span></div>
-        <div className="kpi"><span className="muted">A receber no mês · {ativos || 0} clientes ativos</span><span className="big">{brl(aReceber)}</span></div>
+        <a href="/painel/producao?f=aprovacao" className="kpi ambar"><span className="rot"><Hourglass />Com o cliente</span><span className="big">{aprovacao.length}</span><span className="sub">esperando aprovação</span></a>
+        <a href="/painel/producao?f=revisar" className="kpi magenta"><span className="rot"><Eye />Para você revisar</span><span className="big">{revisao.length}</span><span className="sub">edições entregues</span></a>
+        <a href="/painel/producao?f=atrasados" className={`kpi ${atrasadas.length ? "rosa" : "menta"}`}><span className="rot"><AlertTriangle />Atrasadas</span><span className="big">{atrasadas.length}</span><span className="sub">{atrasadas.length ? "precisam de atenção" : "tudo em dia"}</span></a>
+        <a href="/painel/financeiro?aba=cobrancas" className="kpi ceu"><span className="rot"><Wallet />A receber no mês</span><span className="big">{brl(aReceber)}</span><span className="sub">{ativos || 0} clientes ativos</span></a>
       </div>
 
       <AtivarNotificacoes compacto />
@@ -135,7 +137,7 @@ export default async function MinhaSemana() {
           {revisao.length === 0 && <p className="muted">Nada para revisar.</p>}
           {revisao.map((t: any) => (
             <div key={t.id} className="linha-item">
-              <a href={`/painel/tarefas/${t.id}`}>{t.cliente?.nome}{t.marca && t.marca.nome !== t.cliente?.nome ? ` › ${t.marca.nome}` : ""} · {t.titulo}</a>
+              <a href={`/painel/tarefas/${t.id}`} className="cli"><Avatar c={t.cliente} size={24} /><span>{t.titulo}</span></a>
               <span className="tag brand">Revisar</span>
             </div>
           ))}
@@ -149,7 +151,7 @@ export default async function MinhaSemana() {
           {ajustes.length > 0 && <p className="muted">{ajustes.length} peça(s) com ajuste pedido pelo cliente.</p>}
           {atrasadas.slice(0, 6).map((t: any) => (
             <div key={t.id} className="linha-item">
-              <a href={`/painel/tarefas/${t.id}`}>{t.cliente?.nome} · {t.titulo}</a>
+              <a href={`/painel/tarefas/${t.id}`} className="cli"><Avatar c={t.cliente} size={24} /><span>{t.titulo}</span></a>
               <span className="tag erro">{etapaNome(t.etapa)} · prazo {dataBR(t.prazo, { day: "2-digit", month: "2-digit" })}</span>
             </div>
           ))}
@@ -165,7 +167,7 @@ export default async function MinhaSemana() {
             const n = doCliente.length;
             return (
               <div key={nome} className="stack linha-item" style={{ gap: 8, alignItems: "stretch" }}>
-                <div className="row between"><b>{nome}</b><span className="tag warn">{n} {n === 1 ? "post" : "posts"}</span></div>
+                <div className="row between"><span className="cli"><Avatar c={(doCliente[0] as any).cliente} size={26} /><b>{nome}</b></span><span className="tag warn">{n} {n === 1 ? "post" : "posts"}</span></div>
                 <div className="row">
                   <a className="btn zap sm" target="_blank" href={waLink((doCliente[0] as any).cliente?.whatsapp, `Oi! Tem ${n} ${n === 1 ? "post esperando" : "posts esperando"} sua aprovação no app da Rhema 💜 Entre com seu código: ${link}`)}>Mandar no WhatsApp</a>
                   <CopyButton text={link} label="Copiar link" className="btn sec sm" />

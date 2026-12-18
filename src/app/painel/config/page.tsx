@@ -10,6 +10,7 @@ export default async function Config({ searchParams }: { searchParams: Promise<{
   return (
     <>
       <h1>Configurações</h1>
+      <nav className="subtabs"><a href="/painel/config" className="on">Geral</a><a href="/painel/catalogo" className="">Catálogo de serviços</a></nav>
       <section className="card">
         <h2>Google Agenda e Drive</h2>
         {sp.google === "ok" && <p className="tag ok" style={{ alignSelf: "flex-start" }}>Conta Google conectada.</p>}

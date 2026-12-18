@@ -1,46 +1,36 @@
 "use client";
 import { usePathname } from "next/navigation";
-import { CalendarDays, Clapperboard, Users, CalendarClock, Target, Wallet, UserCog, Package, Settings, Scissors, LogOut } from "lucide-react";
+import { CalendarDays, Clapperboard, Users, CalendarClock, Target, Wallet, Settings, LogOut, BarChart3 } from "lucide-react";
 
-const GRUPOS = [
-  { nome: "Dia a dia", itens: [
-    { href: "/painel", nome: "Minha semana", Icon: CalendarDays },
-    { href: "/painel/producao", nome: "Produção", Icon: Clapperboard },
-    { href: "/painel/agenda", nome: "Agenda", Icon: CalendarClock },
-  ] },
-  { nome: "Clientes e vendas", itens: [
-    { href: "/painel/clientes", nome: "Clientes e contratos", Icon: Users },
-    { href: "/painel/crm", nome: "CRM e metas", Icon: Target },
-  ] },
-  { nome: "Gestão", itens: [
-    { href: "/painel/financeiro", nome: "Financeiro", Icon: Wallet },
-    { href: "/painel/financeiro/equipe", nome: "Equipe e pagamentos", Icon: UserCog, sub: true },
-    { href: "/painel/catalogo", nome: "Catálogo de serviços", Icon: Package },
-    { href: "/painel/config", nome: "Configurações", Icon: Settings },
-  ] },
-];
+const ITENS = [
+  { href: "/painel", nome: "Minha semana", Icon: CalendarDays },
+  { href: "/painel/producao", nome: "Produção", Icon: Clapperboard },
+  { href: "/painel/agenda", nome: "Agenda", Icon: CalendarClock },
+  { sep: true },
+  { href: "/painel/clientes", nome: "Clientes", Icon: Users },
+  { href: "/painel/metricas", nome: "Métricas", Icon: BarChart3 },
+  { href: "/painel/crm", nome: "CRM e metas", Icon: Target },
+  { href: "/painel/financeiro", nome: "Financeiro", Icon: Wallet },
+  { sep: true },
+  { href: "/painel/config", nome: "Configurações", Icon: Settings },
+] as const;
 
 export default function SideNav({ nome }: { nome: string }) {
   const p = usePathname();
-  const ativo = (href: string) => (href === "/painel" ? p === href : p === href || (p.startsWith(href + "/") && !GRUPOS.flatMap((g) => g.itens).some((i) => i.href !== href && i.href.startsWith(href) && p.startsWith(i.href))));
+  const ativo = (href: string) => (href === "/painel" ? p === href : p === href || p.startsWith(href + "/") || (href === "/painel/producao" && p.startsWith("/painel/tarefas")) || (href === "/painel/config" && p.startsWith("/painel/catalogo")));
   return (
     <nav className="side" aria-label="Menu">
       <div className="logo"><i aria-hidden="true">R</i>Rhema</div>
-      {GRUPOS.map((g) => (
-        <div key={g.nome} style={{ display: "contents" }}>
-          <span className="grupo">{g.nome}</span>
-          {g.itens.map(({ href, nome: n, Icon, sub }) => (
-            <a key={href} href={href} className={`${ativo(href) ? "on" : ""} ${sub ? "sub" : ""}`} aria-current={ativo(href) ? "page" : undefined}>
-              {!sub && <Icon aria-hidden="true" />}{n}
-            </a>
-          ))}
-        </div>
-      ))}
-      <span className="grupo">Edição</span>
-      <a href="/editor" className={p.startsWith("/editor") ? "on" : ""}><Scissors aria-hidden="true" />Minhas tarefas</a>
-      <div style={{ flex: 1, minHeight: 24 }} />
-      <span className="muted" style={{ padding: "8px 12px" }}>{nome}</span>
-      <a href="/sair"><LogOut aria-hidden="true" />Sair</a>
+      {ITENS.map((it, i) =>
+        "sep" in it ? <div key={i} className="sep" /> : (
+          <a key={it.href} href={it.href} className={ativo(it.href) ? "on" : ""} aria-current={ativo(it.href) ? "page" : undefined}>
+            <it.Icon aria-hidden="true" /><span className="rotulo">{it.nome}</span>
+          </a>
+        )
+      )}
+      <div style={{ flex: 1, minHeight: 20 }} />
+      <span className="quem">{nome}</span>
+      <a href="/sair"><LogOut aria-hidden="true" /><span className="rotulo">Sair</span></a>
     </nav>
   );
 }

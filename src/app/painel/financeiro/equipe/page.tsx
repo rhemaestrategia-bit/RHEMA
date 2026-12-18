@@ -19,11 +19,8 @@ export default async function Equipe({ searchParams }: { searchParams: Promise<{
   return (
     <>
       <h1>Financeiro</h1>
-      <nav className="subtabs">
-        <a href="/painel/financeiro" className="">Cobranças e resultado</a>
-        <a href="/painel/financeiro/equipe" className="on">Equipe e pagamentos</a>
-      </nav>
-      <p className="muted">O valor a pagar de cada pessoa no mês aparece em "Cobranças e resultado", no bloco Pagamento da equipe.</p>
+      <nav className="subtabs"><a href="/painel/financeiro">Resumo</a><a href="/painel/financeiro?aba=cobrancas">Cobranças</a><a href="/painel/financeiro?aba=saidas">Saídas e caixinhas</a><a href="/painel/financeiro?aba=equipe" className="on">Equipe</a></nav>
+      <p className="muted"><a href="/painel/financeiro?aba=equipe">← Quanto pagar a cada pessoa este mês</a></p>
 
       {linkSenha && (
         <section className="card banner">
