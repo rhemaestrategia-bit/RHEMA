@@ -1,16 +1,16 @@
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
-import { baseUrl, brl, dataBR, DIAS, horaBR, limitesMes, mesAtual, nomeMes, waLink, etapaNome, FINALIZADAS } from "@/lib/format";
+import { corCliente, baseUrl, brl, dataBR, DIAS, horaBR, limitesMes, mesAtual, nomeMes, waLink, etapaNome, FINALIZADAS } from "@/lib/format";
 import CopyButton from "@/components/CopyButton";
 import Confirm from "@/components/Confirm";
 import Avatar from "@/components/Avatar";
-import { salvarCliente, novoCodigo, enviarLogo, removerLogo, apagarCliente, criarMarca, salvarMarca, criarGrade, gerarTarefasMes, apagar } from "../../actions";
+import { salvarCliente, novoCodigo, enviarLogo, removerLogo, apagarCliente, gerarCronograma, criarMarca, salvarMarca, criarGrade, gerarTarefasMes, apagar } from "../../actions";
 import { salvarContrato, salvarEntregavel, apagarGestao } from "../../actions-gestao";
 import { ETAPAS } from "@/lib/format";
 
 const STATUS_CONTRATO: Record<string, string> = { rascunho: "Rascunho", ativo: "Ativo", assinado: "Assinado", concluido: "Concluído", cancelado: "Cancelado" };
 
-export default async function Cliente({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; erro?: string }> }) {
+export default async function Cliente({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; erro?: string; ano?: string; gerou?: string }> }) {
   const sp = await searchParams;
   const aba = sp.aba || (sp.erro ? "acesso" : "visao");
   const { id } = await params;
@@ -34,6 +34,9 @@ export default async function Cliente({ params, searchParams }: { params: Promis
   if (!c) notFound();
   const { data: tiposAg } = await d.from("tipos_agendamento").select("nome,slug").eq("ativo", true).order("criado_em");
   const base = await baseUrl();
+  const anoCron = sp.ano || String(Math.max(Number(mes.slice(0, 4)), 2027));
+  const mesesAno = Array.from({ length: 12 }, (_, i) => `${anoCron}-${String(i + 1).padStart(2, "0")}`);
+  const { data: cron } = await d.from("tarefas").select("data_publicacao,formato,etapa").eq("cliente_id", id).gte("data_publicacao", `${anoCron}-01-01`).lte("data_publicacao", `${anoCron}-12-31`);
   const volta = `/painel/clientes/${id}?aba=${aba}`;
   const linkAcesso = `${base}/acesso/${c.codigo_acesso}`;
   const primeiroNome = (c.contato_nome || c.nome || "").split(" ")[0];
@@ -111,6 +114,35 @@ export default async function Cliente({ params, searchParams }: { params: Promis
 
       {aba === "conteudo" && (
         <>
+      <section className="card">
+        <div className="card-cab">
+          <h2>Cronograma do ano</h2>
+          <form className="row"><input type="hidden" name="aba" value="conteudo" /><select name="ano" defaultValue={anoCron} style={{ width: 110 }}>{["2026", "2027", "2028"].map((a) => <option key={a}>{a}</option>)}</select><button className="btn sec sm">Ver</button></form>
+        </div>
+        {sp.gerou && <span className="tag ok" style={{ alignSelf: "flex-start" }}>{sp.gerou} peças criadas</span>}
+        <div className="ano">
+          {mesesAno.map((m) => {
+            const doMes = (cron || []).filter((t) => t.data_publicacao.startsWith(m));
+            const prontas = doMes.filter((t) => FINALIZADAS.includes(t.etapa)).length;
+            const formatos = [...new Set(doMes.map((t) => t.formato || "Peça"))];
+            return (
+              <a key={m} href={`/painel/producao?cliente=${c.id}`} className={`mes ${m === mes ? "atual" : ""}`}>
+                <b>{nomeMes(m).split(" ")[0]}</b>
+                <span className="big" style={{ fontSize: 22 }}>{doMes.length}</span>
+                <span className="apagado">{doMes.length ? formatos.map((f) => `${doMes.filter((t) => (t.formato || "Peça") === f).length} ${f.toLowerCase()}`).join(" · ") : "nada ainda"}</span>
+                {doMes.length > 0 && <div className="bar"><div style={{ width: `${(prontas / doMes.length) * 100}%`, background: corCliente(c) }} /></div>}
+              </a>
+            );
+          })}
+        </div>
+        <form action={gerarCronograma} className="row" style={{ gap: 8 }}>
+          <input type="hidden" name="cliente_id" value={c.id} />
+          <label className="row" style={{ gap: 6 }}>De<input type="month" name="de" defaultValue={`${anoCron}-01`} style={{ width: 160 }} /></label>
+          <label className="row" style={{ gap: 6 }}>até<input type="month" name="ate" defaultValue={`${anoCron}-12`} style={{ width: 160 }} /></label>
+          <button className="btn" disabled={!(grade || []).length} title={(grade || []).length ? "" : "Monte a grade semanal primeiro"}>Gerar pela grade</button>
+        </form>
+        <p className="apagado">Cria uma peça para cada dia da grade. Não duplica o que já existe, então pode gerar de novo depois de mudar a grade.</p>
+      </section>
       <section className="card">
         <h2>Grade semanal</h2>
         <p className="muted">Defina uma vez. Todo mês, gere as tarefas a partir dela.</p>
@@ -240,6 +272,8 @@ export default async function Cliente({ params, searchParams }: { params: Promis
             <select name="modalidade" defaultValue={c.modalidade || "recorrente"}><option value="recorrente">Recorrente</option><option value="avulso">Avulso</option></select>
           </label>
           <label>Contato responsável<input name="contato_nome" defaultValue={c.contato_nome || ""} /></label>
+          <label>CNPJ ou CPF (para a nota)<input name="documento" defaultValue={c.documento || ""} /></label>
+          <label>Razão social ou nome completo<input name="razao_social" defaultValue={c.razao_social || ""} /></label>
           <label>WhatsApp<input name="whatsapp" defaultValue={c.whatsapp || ""} /></label>
           <label>E-mail<input name="email" type="email" defaultValue={c.email || ""} /></label>
           <label>Plano<input name="plano_nome" defaultValue={c.plano_nome || ""} /></label>

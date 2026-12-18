@@ -48,6 +48,9 @@ export default async function Config({ searchParams }: { searchParams: Promise<{
           <label>Nome do recebedor (como no banco)<input name="pix_nome" defaultValue={c?.pix_nome || ""} /></label>
           <label>Cidade do recebedor<input name="pix_cidade" defaultValue={c?.pix_cidade || "Sao Paulo"} /></label>
           <label>WhatsApp da Rhema<input name="whatsapp_agencia" defaultValue={c?.whatsapp_agencia || ""} placeholder="11 99999-9999" /></label>
+          <label>CNPJ da Rhema (nota fiscal)<input name="cnpj" defaultValue={c?.cnpj || ""} /></label>
+          <label>Código do serviço (nota fiscal)<input name="codigo_servico" defaultValue={c?.codigo_servico || ""} placeholder="Ex.: 17.06" /></label>
+          <label className="wide">Descrição padrão do serviço na nota<input name="descricao_servico" defaultValue={c?.descricao_servico || ""} placeholder="Gestão de redes sociais e produção de conteúdo" /></label>
           <label>Meta de clientes ativos<input name="meta_clientes" type="number" defaultValue={c?.meta_clientes ?? 30} /></label>
           <label>Meta de faturamento do ano (R$)<input name="meta_anual" inputMode="decimal" defaultValue={c?.meta_anual ?? ""} /></label>
           <button className="btn">Salvar</button>

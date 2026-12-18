@@ -5,7 +5,7 @@ import CopyButton from "@/components/CopyButton";
 import Confirm from "@/components/Confirm";
 import Avatar from "@/components/Avatar";
 import { ArrowLeft, FolderOpen, Film, MessageCircle, CheckCircle2 } from "lucide-react";
-import { salvarTarefa, apagar, moverTarefa } from "../../actions";
+import { salvarTarefa, apagar, moverTarefa, enviarCapa } from "../../actions";
 
 export default async function Tarefa({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -102,6 +102,20 @@ export default async function Tarefa({ params }: { params: Promise<{ id: string 
           </section>
         </aside>
       </form>
+
+      <section className="card">
+        <div className="card-cab"><h2>Capa no feed do cliente</h2><span className="apagado">aparece na grade do mês no app dele</span></div>
+        <div className="row" style={{ gap: 16, alignItems: "center" }}>
+          <div className="feed" style={{ width: 120, gridTemplateColumns: "1fr" }}>
+            <div className="post">{t.capa_url ? <img src={t.capa_url} alt="" /> : <span className="fmt">sem capa</span>}</div>
+          </div>
+          <form action={enviarCapa} className="row" style={{ flex: 1, minWidth: 240 }}>
+            <input type="hidden" name="id" value={t.id} />
+            <input type="file" name="capa" accept="image/*" required style={{ flex: 1, minWidth: 180 }} />
+            <button className="btn sm">Enviar capa</button>
+          </form>
+        </div>
+      </section>
     </>
   );
 }

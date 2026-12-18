@@ -1,10 +1,11 @@
 import { db } from "@/lib/db";
 import { brl, dataBR, hojeISO, limitesMes, mesAtual, nomeMes, waLink } from "@/lib/format";
-import { gerarCobrancasMes, cobrarFechamento, statusCobranca } from "../actions";
+import { gerarCobrancasMes, cobrarFechamento, statusCobranca, salvarNF } from "../actions";
+import CopyButton from "@/components/CopyButton";
 import { salvarDespesa, repetirFixas, pagarDespesa, movimentarCaixinha, apagarGestao } from "../actions-gestao";
 import Confirm from "@/components/Confirm";
 import Janela from "@/components/Janela";
-import { Plus, ArrowDownLeft, ArrowUpRight, Clock, PiggyBank } from "lucide-react";
+import { FileText, Plus, ArrowDownLeft, ArrowUpRight, Clock, PiggyBank } from "lucide-react";
 
 const CORES_CAT = ["#ff9f6b", "#5ecbff", "#ffc857", "#ff7eb6", "#e879f9", "#60a5fa", "#facc15", "#f87171", "#2dd4bf"];
 const CATEGORIAS = ["Parceiros/Freelancers", "Equipamentos", "Ferramentas", "Taxa do cartão", "Comissão de venda", "Combustível e/ou Comida", "Impostos", "Pró-labore", "Outros"];
@@ -16,7 +17,7 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
   const hoje = hojeISO();
   const d = db();
   const [{ data: cobr }, { data: parceiras }, { data: aprovadas }, { data: gravs }, { data: editores }, { data: valores }] = await Promise.all([
-    d.from("cobrancas").select("*,cliente:clientes(nome,whatsapp)").gte("competencia", ini).lt("competencia", prox).order("vencimento"),
+    d.from("cobrancas").select("*,cliente:clientes(nome,whatsapp,documento,razao_social,email)").gte("competencia", ini).lt("competencia", prox).order("vencimento"),
     d.from("clientes").select("id,nome,dia_vencimento").eq("tipo", "parceira").neq("status", "encerrado"),
     d.from("tarefas").select("id,titulo,formato,editor_id,cliente_id,preco_cliente,aprovado_em,marca:marcas(nome),servico:servicos(nome,preco)").gte("aprovado_em", ini).lt("aprovado_em", prox),
     d.from("compromissos").select("id,titulo,cliente_id,preco_cliente,inicio,marca:marcas(nome)").eq("realizado", true).gte("inicio", ini).lt("inicio", prox),
@@ -29,7 +30,7 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
     d.from("caixinhas").select("*").order("criado_em"),
     d.from("caixinha_movimentos").select("*").order("data", { ascending: false }),
     d.from("cobrancas").select("competencia,valor,status").gte("competencia", `${ano}-01-01`).lte("competencia", `${ano}-12-31`),
-    d.from("config").select("meta_anual").eq("id", 1).single(),
+    d.from("config").select("meta_anual,cnpj,codigo_servico,descricao_servico,nome_agencia").eq("id", 1).single(),
   ]);
   const saidas = (despesas || []).reduce((a, x) => a + Number(x.valor), 0);
   const saidasPagas = (despesas || []).filter((x) => x.pago).reduce((a, x) => a + Number(x.valor), 0);
@@ -120,7 +121,7 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
         </div>
         <div className="tablebox">
           <table>
-            <thead><tr><th>Cliente</th><th>Descrição</th><th>Valor</th><th>Vencimento</th><th>Situação</th><th></th></tr></thead>
+            <thead><tr><th>Cliente</th><th>Descrição</th><th>Valor</th><th>Vencimento</th><th>Situação</th><th>NF</th><th></th></tr></thead>
             <tbody>
               {(cobr || []).map((c: any) => {
                 const vencido = c.status === "aberto" && c.vencimento && c.vencimento < hoje;
@@ -128,6 +129,39 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
                   <tr key={c.id}>
                     <td><b>{c.cliente?.nome}</b></td><td>{c.descricao}</td><td>{brl(c.valor)}</td><td>{dataBR(c.vencimento)}</td>
                     <td><span className={`tag ${c.status === "pago" ? "ok" : vencido ? "erro" : "warn"}`}>{c.status === "pago" ? `Pago ${dataBR(c.pago_em)}` : vencido ? "Vencido" : "Em aberto"}</span></td>
+                    <td>
+                      {c.nf_numero || c.nf_url ? (
+                        <a className="tag ok" href={c.nf_url || undefined} target="_blank">NF {c.nf_numero || "emitida"}</a>
+                      ) : (
+                        <Janela titulo={`Nota fiscal · ${c.cliente?.nome}`} className="icone-btn sm" botao={<FileText aria-label="Emitir nota fiscal" />}>
+                          {(() => {
+                            const txt = [
+                              `PRESTADOR: ${conf?.nome_agencia || "Rhema"}${conf?.cnpj ? ` · CNPJ ${conf.cnpj}` : ""}`,
+                              `TOMADOR: ${c.cliente?.razao_social || c.cliente?.nome}${c.cliente?.documento ? ` · ${c.cliente.documento}` : " · (falta CNPJ/CPF do cliente)"}${c.cliente?.email ? ` · ${c.cliente.email}` : ""}`,
+                              `SERVIÇO: ${conf?.codigo_servico ? `${conf.codigo_servico} · ` : ""}${conf?.descricao_servico || "Gestão de redes sociais e produção de conteúdo"}`,
+                              `DESCRIÇÃO: ${c.descricao || "Serviços"} · competência ${nomeMes(c.competencia.slice(0, 7))}`,
+                              `VALOR: ${brl(c.valor)}`,
+                            ].join("\n");
+                            return (
+                              <div className="stack">
+                                <pre style={{ whiteSpace: "pre-wrap", fontFamily: "inherit", margin: 0, background: "rgba(0,0,0,.25)", padding: 14, borderRadius: 12 }}>{txt}</pre>
+                                {(!c.cliente?.documento || !conf?.cnpj) && <p className="erro">{!c.cliente?.documento ? "Falta o CNPJ/CPF do cliente (ficha do cliente → Contratos e dados). " : ""}{!conf?.cnpj ? "Falta o CNPJ da Rhema (Configurações)." : ""}</p>}
+                                <div className="row">
+                                  <CopyButton text={txt} label="Copiar dados" />
+                                  <a className="btn" href="https://www.nfse.gov.br/EmissorNacional" target="_blank">Abrir emissor do governo</a>
+                                </div>
+                                <form action={salvarNF} className="form">
+                                  <input type="hidden" name="id" value={c.id} /><input type="hidden" name="volta" value={`/painel/financeiro?aba=cobrancas&mes=${mes}`} />
+                                  <label>Número da NF emitida<input name="nf_numero" /></label>
+                                  <label>Link ou PDF da NF<input name="nf_url" placeholder="https://..." /></label>
+                                  <button className="btn sec">Marcar como emitida</button>
+                                </form>
+                              </div>
+                            );
+                          })()}
+                        </Janela>
+                      )}
+                    </td>
                     <td>
                       <div className="row" style={{ gap: 6 }}>
                         <form action={statusCobranca}><input type="hidden" name="id" value={c.id} /><input type="hidden" name="status" value={c.status === "pago" ? "aberto" : "pago"} /><button className="btn sec sm">{c.status === "pago" ? "Desfazer" : "Dar baixa"}</button></form>
@@ -137,7 +171,7 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
                   </tr>
                 );
               })}
-              {!cobr?.length && <tr><td colSpan={6} className="muted">Nenhuma cobrança neste mês. Clique em "Gerar mensalidades do mês".</td></tr>}
+              {!cobr?.length && <tr><td colSpan={7} className="muted">Nenhuma cobrança neste mês. Clique em "Gerar mensalidades do mês".</td></tr>}
             </tbody>
           </table>
         </div>

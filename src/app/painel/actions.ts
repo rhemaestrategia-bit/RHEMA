@@ -68,6 +68,8 @@ export async function salvarCliente(fd: FormData) {
     .update({
       nome: s(fd, "nome"),
       tipo: s(fd, "tipo"),
+      documento: s(fd, "documento"),
+      razao_social: s(fd, "razao_social"),
       whatsapp: s(fd, "whatsapp"),
       email: s(fd, "email"),
       status: s(fd, "status"),
@@ -150,15 +152,12 @@ export async function criarItemContrato(fd: FormData) {
 }
 
 // Gera as tarefas do mês a partir da grade semanal (sem duplicar)
-export async function gerarTarefasMes(fd: FormData) {
-  await requireAdmin();
-  const cliente_id = s(fd, "cliente_id")!;
-  const mes = s(fd, "mes") || mesAtual();
+async function gerarMes(cliente_id: string, mes: string, comPasta: boolean, apartirDe?: string) {
   const { ini, prox, dias } = limitesMes(mes);
   const d = db();
   const { data: grade } = await d.from("grade_semanal").select("*").eq("cliente_id", cliente_id);
   const { data: cli } = await d.from("clientes").select("etapa_inicial").eq("id", cliente_id).single();
-  if (!grade?.length) return;
+  if (!grade?.length) return 0;
   const { data: existentes } = await d
     .from("tarefas")
     .select("data_publicacao,formato,marca_id")
@@ -170,6 +169,7 @@ export async function gerarTarefasMes(fd: FormData) {
   const novas: any[] = [];
   for (let dia = 1; dia <= dias; dia++) {
     const data = `${mes}-${String(dia).padStart(2, "0")}`;
+    if (apartirDe && data < apartirDe) continue;
     const ds = new Date(data + "T12:00:00Z").getUTCDay();
     for (const g of grade.filter((x) => x.dia_semana === ds)) {
       if (ja.has(chave(data, g.formato, g.marca_id))) continue;
@@ -191,8 +191,9 @@ export async function gerarTarefasMes(fd: FormData) {
       });
     }
   }
-  if (novas.length) {
-    const { data: criadas } = await d.from("tarefas").insert(novas).select("id,cliente_id,titulo,data_publicacao");
+  if (!novas.length) return 0;
+  const { data: criadas } = await d.from("tarefas").insert(novas).select("id,cliente_id,titulo,data_publicacao");
+  if (comPasta) {
     const cacheMes = new Map<string, string>();
     for (const t of criadas || []) {
       const url = await pastaDaTarefa(t, cacheMes);
@@ -200,8 +201,66 @@ export async function gerarTarefasMes(fd: FormData) {
       else break; // Drive não conectado
     }
   }
+  return novas.length;
+}
+
+export async function gerarTarefasMes(fd: FormData) {
+  await requireAdmin();
+  const cliente_id = s(fd, "cliente_id")!;
+  await gerarMes(cliente_id, s(fd, "mes") || mesAtual(), true);
   revalidatePath(`/painel/clientes/${cliente_id}`);
   revalidatePath("/painel/producao");
+}
+
+/** Cria as peças de vários meses de uma vez (ex.: o ano de 2027 inteiro) a partir da grade. */
+export async function gerarCronograma(fd: FormData) {
+  await requireAdmin();
+  const cliente_id = s(fd, "cliente_id")!;
+  const de = s(fd, "de")!, ate = s(fd, "ate")!;
+  const apartirDe = s(fd, "apartir") || undefined;
+  let [a, m] = de.split("-").map(Number);
+  let total = 0;
+  for (let i = 0; i < 24; i++) {
+    const mes = `${a}-${String(m).padStart(2, "0")}`;
+    if (mes > ate) break;
+    total += await gerarMes(cliente_id, mes, false, apartirDe);
+    m++; if (m > 12) { m = 1; a++; }
+  }
+  revalidatePath("/painel/producao");
+  redirect(`/painel/clientes/${cliente_id}?aba=conteudo&gerou=${total}`);
+}
+
+/** Apaga as peças ainda não iniciadas de um período (para refazer o cronograma). */
+export async function limparCronograma(fd: FormData) {
+  await requireAdmin();
+  const cliente_id = s(fd, "cliente_id")!;
+  await db().from("tarefas").delete().eq("cliente_id", cliente_id).gte("data_publicacao", `${s(fd, "de")}-01`).lte("data_publicacao", `${s(fd, "ate")}-31`).in("etapa", ["roteiro", "gravacao"]).is("editor_id", null);
+  revalidatePath("/painel/producao");
+  redirect(`/painel/clientes/${cliente_id}?aba=conteudo`);
+}
+
+export async function enviarCapa(fd: FormData) {
+  await requireAdmin();
+  const id = s(fd, "id")!;
+  const arq = fd.get("capa") as File | null;
+  if (!arq || !arq.size || !arq.type.startsWith("image/") || arq.size > 4 * 1024 * 1024) redirect(`/painel/tarefas/${id}`);
+  const d = db();
+  const { data: buckets } = await d.storage.listBuckets();
+  if (!(buckets || []).some((b) => b.name === "capas")) await d.storage.createBucket("capas", { public: true });
+  const ext = (arq.type.split("/")[1] || "png").replace("jpeg", "jpg").replace(/[^a-z0-9]/g, "");
+  const caminho = `${id}-${Date.now()}.${ext}`;
+  await d.storage.from("capas").upload(caminho, Buffer.from(await arq.arrayBuffer()), { contentType: arq.type, upsert: true });
+  await d.from("tarefas").update({ capa_url: d.storage.from("capas").getPublicUrl(caminho).data.publicUrl }).eq("id", id);
+  revalidatePath(`/painel/tarefas/${id}`);
+  redirect(`/painel/tarefas/${id}`);
+}
+
+/** Nota fiscal: guarda número e link da NF emitida na cobrança. */
+export async function salvarNF(fd: FormData) {
+  await requireAdmin();
+  await db().from("cobrancas").update({ nf_numero: s(fd, "nf_numero"), nf_url: s(fd, "nf_url"), nf_emitida_em: s(fd, "nf_numero") || s(fd, "nf_url") ? new Date().toISOString().slice(0, 10) : null }).eq("id", s(fd, "id"));
+  revalidatePath("/painel/financeiro");
+  redirect(s(fd, "volta") || "/painel/financeiro?aba=cobrancas");
 }
 
 // ---------- Tarefas ----------
@@ -486,7 +545,7 @@ export async function salvarConfig(fd: FormData) {
   await requireAdmin();
   await db()
     .from("config")
-    .update({ nome_agencia: s(fd, "nome_agencia") || "Rhema", chave_pix: s(fd, "chave_pix"), pix_tipo: s(fd, "pix_tipo") || "cnpj", pix_nome: s(fd, "pix_nome"), pix_cidade: s(fd, "pix_cidade"), whatsapp_agencia: s(fd, "whatsapp_agencia"), meta_clientes: n(fd, "meta_clientes") ?? 30, meta_anual: n(fd, "meta_anual"), atualizado_em: new Date().toISOString() })
+    .update({ nome_agencia: s(fd, "nome_agencia") || "Rhema", chave_pix: s(fd, "chave_pix"), pix_tipo: s(fd, "pix_tipo") || "cnpj", pix_nome: s(fd, "pix_nome"), pix_cidade: s(fd, "pix_cidade"), whatsapp_agencia: s(fd, "whatsapp_agencia"), meta_clientes: n(fd, "meta_clientes") ?? 30, meta_anual: n(fd, "meta_anual"), cnpj: s(fd, "cnpj"), codigo_servico: s(fd, "codigo_servico"), descricao_servico: s(fd, "descricao_servico"), atualizado_em: new Date().toISOString() })
     .eq("id", 1);
   revalidatePath("/painel/config");
 }

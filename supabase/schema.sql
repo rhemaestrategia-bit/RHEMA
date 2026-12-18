@@ -397,3 +397,14 @@ alter table cobrancas drop constraint if exists cobrancas_cliente_id_competencia
 alter table cobrancas add column if not exists tipo text not null default 'mensalidade';
 alter table cobrancas add column if not exists chave text unique;
 alter table cobrancas add column if not exists origem text;
+
+-- Capa do post (feed do cliente), documento do cliente e nota fiscal
+alter table tarefas add column if not exists capa_url text;
+alter table clientes add column if not exists documento text;
+alter table clientes add column if not exists razao_social text;
+alter table cobrancas add column if not exists nf_numero text;
+alter table cobrancas add column if not exists nf_url text;
+alter table cobrancas add column if not exists nf_emitida_em date;
+alter table config add column if not exists cnpj text;
+alter table config add column if not exists codigo_servico text;
+alter table config add column if not exists descricao_servico text;

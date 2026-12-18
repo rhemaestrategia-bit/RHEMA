@@ -8,7 +8,7 @@ import { criarTarefa, moverEtapa } from "../actions";
 
 const FILTROS: [string, string][] = [["", "Tudo"], ["editar", "Para editar"], ["revisar", "Para revisar"], ["aprovacao", "Com o cliente"], ["atrasados", "Atrasados"]];
 
-export default async function Producao({ searchParams }: { searchParams: Promise<{ cliente?: string; tudo?: string; f?: string; nova?: string }> }) {
+export default async function Producao({ searchParams }: { searchParams: Promise<{ cliente?: string; tudo?: string; f?: string; nova?: string; futuro?: string }> }) {
   const sp = await searchParams;
   const d = db();
   const hoje = hojeISO();
@@ -18,6 +18,10 @@ export default async function Producao({ searchParams }: { searchParams: Promise
   if (sp.f === "aprovacao") q = q.eq("etapa", "aprovacao");
   if (sp.f === "revisar") q = q.eq("etapa", "revisao");
   if (sp.f === "atrasados") q = q.lt("prazo", hoje).not("etapa", "in", "(aprovacao,agendado,publicado)");
+  if (!sp.futuro) {
+    const limite = new Date(Date.now() + 35 * 864e5).toISOString().slice(0, 10);
+    q = q.or(`data_publicacao.is.null,data_publicacao.lte.${limite}`);
+  }
   if (!sp.tudo) {
     const corte = new Date(Date.now() - 15 * 864e5).toISOString().slice(0, 10);
     q = q.or(`etapa.neq.publicado,data_publicacao.gte.${corte}`);
@@ -100,7 +104,10 @@ export default async function Producao({ searchParams }: { searchParams: Promise
       </div>
 
       <Quadro cards={cards} etapas={ETAPAS} mover={moverEtapa} />
-      <a href={sp.tudo ? url({ tudo: undefined }) : url({ tudo: "1" })} className="apagado">{sp.tudo ? "Esconder publicados antigos" : "Mostrar publicados antigos"}</a>
+      <div className="row" style={{ gap: 16 }}>
+        <a href={sp.futuro ? url({ futuro: undefined }) : url({ futuro: "1" })} className="apagado">{sp.futuro ? "Mostrar só as próximas 5 semanas" : "Mostrar o cronograma inteiro (meses à frente)"}</a>
+        <a href={sp.tudo ? url({ tudo: undefined }) : url({ tudo: "1" })} className="apagado">{sp.tudo ? "Esconder publicados antigos" : "Mostrar publicados antigos"}</a>
+      </div>
     </>
   );
 }

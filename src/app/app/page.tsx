@@ -67,6 +67,7 @@ export default async function Inicio() {
         </section>
       )}
 
+      <a href="/app/agenda" className="item"><span><b>Agenda</b><br /><span className="muted">Seus compromissos e marcar horário</span></span><span className="tag brand">Abrir</span></a>
       {comp?.[0] && (
         <section className="card row" style={{ flexDirection: "row" }}>
           <div className="datebox"><span>{dataBR(comp[0].inicio, { weekday: "short" }).replace(".", "").toUpperCase()}</span><b>{dataBR(comp[0].inicio, { day: "2-digit" })}</b></div>
