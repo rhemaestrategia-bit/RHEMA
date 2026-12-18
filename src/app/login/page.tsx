@@ -3,6 +3,7 @@ import { entrarComSenha, enviarCodigo, criarSenhaComCodigo } from "./actions";
 const ERROS: Record<string, string> = {
   senha: "E-mail ou senha incorretos. Se é seu primeiro acesso, crie sua senha abaixo.",
   acesso: "Esse e-mail não está cadastrado na equipe. Peça para a administração cadastrar você.",
+  limite: "Já enviamos um e-mail de acesso há pouco. Abra o e-mail mais recente da Rhema neste mesmo navegador (o link vale por 1 hora). Um novo envio só fica disponível em até 1 hora.",
   envio: "O e-mail não foi enviado agora. Espere alguns minutos e tente de novo.",
   codigo: "Código errado ou vencido. Confira o e-mail mais recente ou peça outro.",
   curta: "A senha precisa ter pelo menos 8 caracteres.",

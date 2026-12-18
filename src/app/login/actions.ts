@@ -47,7 +47,7 @@ export async function enviarCodigo(fd: FormData) {
     options: { emailRedirectTo: `${await baseUrl()}/auth/callback`, shouldCreateUser: true },
   });
   (await cookies()).set("rhema_next", "/nova-senha", { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 3600 });
-  if (error) redirect("/login?modo=senha-nova&erro=envio");
+  if (error) redirect(`/login?modo=senha-nova&erro=${error.code === "over_email_send_rate_limit" || error.status === 429 ? "limite" : "envio"}`);
   redirect(`/login?modo=senha-nova&email=${encodeURIComponent(email)}`);
 }
 
