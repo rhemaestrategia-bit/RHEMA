@@ -22,6 +22,16 @@ export default async function MinhaSemana() {
     d.from("clientes").select("id", { count: "exact", head: true }).eq("status", "ativo"),
   ]);
 
+  // Faixa da semana: segunda a domingo da semana atual
+  const base0 = new Date(hoje + "T12:00:00Z");
+  const seg = new Date(base0); seg.setUTCDate(base0.getUTCDate() - ((base0.getUTCDay() + 6) % 7));
+  const diasSemana = Array.from({ length: 7 }, (_, i) => { const x = new Date(seg); x.setUTCDate(seg.getUTCDate() + i); return x.toISOString().slice(0, 10); });
+  const [{ data: posts }, { data: compsSemana }] = await Promise.all([
+    d.from("tarefas").select("id,titulo,formato,etapa,data_publicacao,cliente:clientes(nome,cor)").gte("data_publicacao", diasSemana[0]).lte("data_publicacao", diasSemana[6]),
+    d.from("compromissos").select("id,titulo,tipo,inicio,cliente:clientes(nome,cor)").gte("inicio", diasSemana[0]).lte("inicio", diasSemana[6] + "T23:59:59"),
+  ]);
+  const diaDe = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
+
   const em30 = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
   const [{ data: vencendo }, { data: leadsAbertos }] = await Promise.all([
     d.from("contratos").select("id,titulo,fim,renovacao,cliente:clientes(id,nome,status)").in("status", ["ativo", "assinado"]).lte("fim", em30).order("fim"),
@@ -40,26 +50,48 @@ export default async function MinhaSemana() {
 
   return (
     <>
-      <div className="row between">
+      <div className="titulo">
         <div>
-          <p className="muted">{dataBR(hoje, { weekday: "long", day: "numeric", month: "long" })}</p>
+          <p className="data">{dataBR(hoje, { weekday: "long", day: "numeric", month: "long" })}</p>
           <h1>Minha semana</h1>
         </div>
         <div className="row">
-          <a className="btn sec" href="/painel/clientes">+ Cliente</a>
-          <a className="btn" href="/painel/producao#nova">+ Nova demanda</a>
+          <a className="btn sec" href="/painel/clientes">Novo cliente</a>
+          <a className="btn" href="/painel/producao#nova">Nova demanda</a>
         </div>
+      </div>
+
+      <section className="semana" aria-label="Posts e compromissos da semana">
+        {diasSemana.map((dia) => {
+          const ps = (posts || []).filter((t: any) => t.data_publicacao === dia);
+          const cs = (compsSemana || []).filter((c: any) => diaDe(c.inicio) === dia);
+          return (
+            <div key={dia} className={`dia ${dia === hoje ? "hoje" : ""}`}>
+              <div className="cab"><span>{dataBR(dia, { weekday: "short" }).replace(".", "")}</span><b>{dia.slice(8, 10)}</b></div>
+              {cs.map((c: any) => (
+                <a key={c.id} href="/painel/agenda" className="ev grav" title={`${c.titulo} · ${c.cliente?.nome || ""}`}>{horaBR(c.inicio)} {c.tipo === "gravacao" ? "Gravação" : c.tipo === "call" ? "Call" : "Reunião"} · {c.cliente?.nome}</a>
+              ))}
+              {ps.slice(0, 5).map((t: any) => (
+                <a key={t.id} href={`/painel/tarefas/${t.id}`} className="ev" style={{ opacity: t.etapa === "publicado" ? 0.55 : 1 }} title={`${t.titulo} · ${t.cliente?.nome}`}>
+                  <span className="dot" style={{ background: t.cliente?.cor || "#c9a6f5" }} />{t.cliente?.nome}
+                </a>
+              ))}
+              {ps.length > 5 && <span className="muted">+{ps.length - 5} posts</span>}
+              {!ps.length && !cs.length && <span className="vazio">Livre</span>}
+            </div>
+          );
+        })}
+      </section>
+
+      <div className="kpis">
+        <div className="kpi"><span className="muted">Esperando o cliente aprovar</span><span className="big">{aprovacao.length}</span></div>
+        <div className="kpi"><span className="muted">Para você revisar</span><span className="big">{revisao.length}</span></div>
+        <div className={`kpi ${atrasadas.length ? "atencao" : ""}`}><span className="muted">Entregas atrasadas</span><span className="big">{atrasadas.length}</span></div>
+        <div className="kpi"><span className="muted">A receber no mês · {ativos || 0} clientes ativos</span><span className="big">{brl(aReceber)}</span></div>
       </div>
 
       <AtivarNotificacoes compacto />
       <Avisos perfilId={eu.id} limite={6} />
-
-      <div className="grid">
-        <div className="card"><span className="muted">Aguardando aprovação do cliente</span><span className="big">{aprovacao.length}</span></div>
-        <div className="card"><span className="muted">Para você revisar</span><span className="big">{revisao.length}</span></div>
-        <div className="card"><span className="muted">Entregas atrasadas</span><span className="big" style={{ color: atrasadas.length ? "var(--erro)" : undefined }}>{atrasadas.length}</span></div>
-        <div className="card"><span className="muted">A receber no mês</span><span className="big">{brl(aReceber)}</span><span className="muted">{ativos || 0} clientes ativos</span></div>
-      </div>
 
       {(contratosAlerta.length > 0 || (leadsAbertos || []).length > 0) && (
         <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))" }}>
@@ -70,7 +102,7 @@ export default async function MinhaSemana() {
                 const venc = c.fim < hoje;
                 const dd = Math.abs(Math.round((new Date(c.fim + "T12:00:00").getTime() - new Date(hoje + "T12:00:00").getTime()) / 864e5));
                 return (
-                  <div key={c.id} className="stack" style={{ gap: 6, paddingBottom: 10, borderBottom: "1px solid var(--linha)" }}>
+                  <div key={c.id} className="stack linha-item" style={{ gap: 8, alignItems: "stretch" }}>
                     <div className="row between"><a href={`/painel/clientes/${c.cliente?.id}`}><b>{c.cliente?.nome}</b> · {c.titulo}</a><span className={`tag ${venc ? "erro" : "warn"}`}>{venc ? `Vencido há ${dd} dia(s)` : `Vence em ${dd} dia(s)`}</span></div>
                     <form action={decidirRenovacao} className="row" style={{ gap: 6 }}>
                       <input type="hidden" name="id" value={c.id} />
@@ -87,7 +119,7 @@ export default async function MinhaSemana() {
             <section className="card">
               <div className="row between"><h2>Leads parados</h2><a href="/painel/crm" className="btn sec sm">Abrir CRM</a></div>
               {leadsAbertos!.map((l) => (
-                <div key={l.id} className="row between">
+                <div key={l.id} className="linha-item">
                   <span>{l.nome}{l.empresa && l.empresa !== l.nome ? ` · ${l.empresa}` : ""} <span className="tag warn">{Math.floor((Date.now() - new Date(l.atualizado_em).getTime()) / 864e5)} dias</span></span>
                   <form action={registrarContato}><input type="hidden" name="id" value={l.id} /><button className="btn sec sm">Fiz contato</button></form>
                 </div>
@@ -102,7 +134,7 @@ export default async function MinhaSemana() {
           <h2>Com você</h2>
           {revisao.length === 0 && <p className="muted">Nada para revisar.</p>}
           {revisao.map((t: any) => (
-            <div key={t.id} className="row between">
+            <div key={t.id} className="linha-item">
               <a href={`/painel/tarefas/${t.id}`}>{t.cliente?.nome}{t.marca && t.marca.nome !== t.cliente?.nome ? ` › ${t.marca.nome}` : ""} · {t.titulo}</a>
               <span className="tag brand">Revisar</span>
             </div>
@@ -112,11 +144,11 @@ export default async function MinhaSemana() {
         <section className="card">
           <h2>Com a equipe</h2>
           {[...porEditor.entries()].map(([id, qtd]) => (
-            <div key={id} className="row between"><span>{nomeEd(id)}</span><span className="tag">{qtd} em edição</span></div>
+            <div key={id} className="linha-item"><span>{nomeEd(id)}</span><span className="tag">{qtd} em edição</span></div>
           ))}
           {ajustes.length > 0 && <p className="muted">{ajustes.length} peça(s) com ajuste pedido pelo cliente.</p>}
           {atrasadas.slice(0, 6).map((t: any) => (
-            <div key={t.id} className="row between">
+            <div key={t.id} className="linha-item">
               <a href={`/painel/tarefas/${t.id}`}>{t.cliente?.nome} · {t.titulo}</a>
               <span className="tag erro">{etapaNome(t.etapa)} · prazo {dataBR(t.prazo, { day: "2-digit", month: "2-digit" })}</span>
             </div>
@@ -130,7 +162,7 @@ export default async function MinhaSemana() {
           {aprovacao.map((t: any) => {
             const link = `${base}/aprovar/${t.token_aprovacao}`;
             return (
-              <div key={t.id} className="stack" style={{ gap: 6, paddingBottom: 8, borderBottom: "1px solid var(--linha)" }}>
+              <div key={t.id} className="stack linha-item" style={{ gap: 8, alignItems: "stretch" }}>
                 <a href={`/painel/tarefas/${t.id}`}>{t.cliente?.nome} · {t.titulo}</a>
                 <div className="row">
                   <a className="btn zap sm" target="_blank" href={waLink(t.cliente?.whatsapp, `Oi! Lembrete: tem um post esperando sua aprovação 😊 ${link}`)}>Lembrar no WhatsApp</a>
@@ -141,16 +173,6 @@ export default async function MinhaSemana() {
           })}
         </section>
 
-        <section className="card">
-          <h2>Agenda dos próximos 7 dias</h2>
-          {(comps || []).length === 0 && <p className="muted">Nenhum compromisso.</p>}
-          {(comps || []).map((c: any) => (
-            <div key={c.id} className="row between">
-              <span><b>{dataBR(c.inicio, { weekday: "short", day: "2-digit", month: "2-digit" })} {horaBR(c.inicio)}</b> · {c.titulo}<br /><span className="muted">{c.cliente?.nome}{c.marca ? ` › ${c.marca.nome}` : ""}</span></span>
-              <span className="tag brand">{c.tipo === "gravacao" ? "Gravação" : c.tipo === "call" ? "Call" : "Reunião"}</span>
-            </div>
-          ))}
-        </section>
       </div>
     </>
   );

@@ -67,7 +67,7 @@ export default async function Producao({ searchParams }: { searchParams: Promise
                 const atrasada = t.prazo && t.prazo < hoje && !["aprovacao", "agendado", "publicado"].includes(t.etapa);
                 const link = `${base}/aprovar/${t.token_aprovacao}`;
                 return (
-                  <div key={t.id} className={`pcard ${atrasada ? "late" : ""}`}>
+                  <div key={t.id} className={`pcard ${atrasada ? "late" : ""}`} style={{ ["--cor" as any]: t.cliente?.cor || "#c9a6f5" }}>
                     <span className="muted row" style={{ gap: 6 }}><span style={{ width: 9, height: 9, borderRadius: 99, background: t.cliente?.cor || "#7c4dbe", display: "inline-block" }} />{t.cliente?.nome}{t.marca && t.marca.nome !== t.cliente?.nome ? ` › ${t.marca.nome}` : ""}</span>
                     <a href={`/painel/tarefas/${t.id}`}><b>{t.titulo}</b></a>
                     <span className="muted">

@@ -3,10 +3,15 @@ import { enviarLink } from "./actions";
 export default async function Login({ searchParams }: { searchParams: Promise<{ ok?: string; erro?: string }> }) {
   const sp = await searchParams;
   return (
-    <div className="center">
-      <form action={enviarLink} className="card login">
+    <div className="entrada">
+      <div className="lado">
         <div className="brandmark">Rhema</div>
-        <h2>Equipe Rhema</h2>
+        <h1>Bom trabalho hoje.</h1>
+        <p className="muted" style={{ maxWidth: 360 }}>Produção, clientes e financeiro da agência.</p>
+      </div>
+      <div className="form-lado">
+      <form action={enviarLink} className="card login">
+        <h2 style={{ fontSize: 22 }}>Entrar na equipe</h2>
         {sp.ok ? (
           <p>Enviamos um link de acesso para o seu e-mail. Abra o e-mail neste aparelho e toque no link.</p>
         ) : (
@@ -23,6 +28,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
         )}
         <a href="/entrar" className="muted" style={{ textAlign: "center" }}>Sou cliente</a>
       </form>
+      </div>
     </div>
   );
 }

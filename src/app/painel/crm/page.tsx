@@ -101,7 +101,7 @@ export default async function CRM({ searchParams }: { searchParams: Promise<{ ve
                     <div className="row" style={{ gap: 6 }}>
                       {l.telefone && <a className="btn zap sm" target="_blank" href={waLink(l.telefone, `Oi, ${l.nome.split(" ")[0]}! Aqui é da Rhema 💜`)}>WhatsApp</a>}
                       {!["ganho", "perdido"].includes(l.etapa) && <form action={registrarContato}><input type="hidden" name="id" value={l.id} /><button className="btn sec sm">Fiz contato</button></form>}
-                      {l.etapa === "ganho" && (l.cliente_id ? <a className="btn sec sm" href={`/painel/clientes/${l.cliente_id}`}>Ver cliente</a> : <form action={converterLead}><input type="hidden" name="id" value={l.id} /><button className="btn sm">Converter em cliente →</button></form>)}
+                      {l.etapa === "ganho" && (l.cliente_id ? <a className="btn sec sm" href={`/painel/clientes/${l.cliente_id}`}>Ver cliente</a> : <form action={converterLead}><input type="hidden" name="id" value={l.id} /><button className="btn sm">Converter em cliente</button></form>)}
                     </div>
                     <details>
                       <summary className="muted" style={{ cursor: "pointer" }}>Editar</summary>

@@ -30,15 +30,15 @@ export default async function Inicio() {
   return (
     <>
       <div className="row between">
-        <div className="brandmark" style={{ fontSize: 22 }}>Rhema</div>
-        <span className="muted">{nomeMes(mes)}</span>
+        <div className="brandmark" style={{ fontSize: 24 }}>Rhema</div>
+        <span className="tag">{nomeMes(mes)}</span>
       </div>
-      <h1>Olá, {c.nome.split(" ")[0]}</h1>
+      <h1 style={{ fontSize: 34 }}>Olá, {(c.contato_nome || c.nome).split(" ")[0]}</h1>
 
       {(pend || []).length > 0 && (
         <a className="banner" href={`/aprovar/${pend![0].token_aprovacao}`}>
           <b style={{ fontSize: 16 }}>{pend!.length} {pend!.length === 1 ? "post aguardando" : "posts aguardando"} sua aprovação</b>
-          <span>Toque para ver e aprovar →</span>
+          <span>Toque para ver e aprovar</span>
         </a>
       )}
       {(pend || []).length > 1 && (
@@ -52,11 +52,17 @@ export default async function Inicio() {
       )}
 
       {plano.length > 0 && (
-        <section className="card">
-          <div className="row between"><h2>Progresso do mês</h2><b>{feitas} de {plano.length}</b></div>
-          <div className="bar"><div style={{ width: `${pct}%` }} /></div>
-          <div className="row" style={{ gap: 14 }}>
-            {[...porFormato.entries()].map(([f, [a, b]]) => <span key={f} className="muted">{f} {a}/{b}</span>)}
+        <section className="card" style={{ flexDirection: "row", alignItems: "center", gap: 20 }}>
+          <div className="anel" role="img" aria-label={`${feitas} de ${plano.length} conteúdos entregues`}>
+            <svg width="112" height="112" viewBox="0 0 112 112">
+              <circle cx="56" cy="56" r="48" fill="none" stroke="#1b0833" strokeWidth="12" />
+              <circle cx="56" cy="56" r="48" fill="none" stroke="#fff" strokeWidth="12" strokeLinecap="round" strokeDasharray={`${(pct / 100) * 301.6} 301.6`} />
+            </svg>
+            <div><span><b>{feitas}</b><span className="muted">de {plano.length}</span></span></div>
+          </div>
+          <div className="stack" style={{ gap: 6 }}>
+            <h2>Entregas de {nomeMes(mes).split(" ")[0]}</h2>
+            {[...porFormato.entries()].map(([f, [a, b]]) => <span key={f} className="muted">{f}: {a} de {b}</span>)}
           </div>
         </section>
       )}
