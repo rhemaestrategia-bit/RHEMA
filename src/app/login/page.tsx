@@ -34,24 +34,30 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
         ) : !sp.email ? (
           <form action={enviarCodigo} className="card login">
             <h2 style={{ fontSize: 22 }}>Criar senha</h2>
-            <p className="muted">Digite o e-mail cadastrado na Rhema. Você recebe um código para criar sua senha.</p>
+            <p className="muted">Digite o e-mail cadastrado na Rhema. Você recebe um e-mail para criar sua senha.</p>
             <label>E-mail<input name="email" type="email" required autoComplete="email" /></label>
             {erro}
-            <button className="btn full">Receber código</button>
+            <button className="btn full">Receber e-mail</button>
             <a href="/login" className="muted" style={{ textAlign: "center" }}>Voltar para entrar com senha</a>
           </form>
         ) : (
-          <form action={criarSenhaComCodigo} className="card login">
-            <h2 style={{ fontSize: 22 }}>Criar senha</h2>
-            <p className="muted">Enviamos um e-mail para <b style={{ color: "#fff" }}>{sp.email}</b>. Digite o código dele e escolha sua senha. Se o e-mail trouxer só um link, toque nele.</p>
-            <input type="hidden" name="email" value={sp.email} />
-            <label>Código<input name="codigo" inputMode="numeric" autoComplete="one-time-code" maxLength={8} required style={{ letterSpacing: 8, fontSize: 22, fontWeight: 700, textAlign: "center" }} /></label>
-            <label>Nova senha (mínimo 8 caracteres)<input name="senha" type="password" minLength={8} required autoComplete="new-password" /></label>
-            <label>Repita a senha<input name="senha2" type="password" minLength={8} required autoComplete="new-password" /></label>
+          <div className="card login">
+            <h2 style={{ fontSize: 22 }}>Confira seu e-mail</h2>
+            <p>Enviamos um e-mail para <b>{sp.email}</b>. Abra e toque em <b>"Log In"</b>, <b>neste mesmo navegador</b>. Você vai cair na tela de criar a sua senha.</p>
+            <p className="muted">Não chegou em 2 minutos? Olhe o spam. O envio gratuito tem limite por hora; se pedir várias vezes, espere um pouco.</p>
             {erro}
-            <button className="btn full">Criar senha e entrar</button>
-            <a href="/login?modo=senha-nova" className="muted" style={{ textAlign: "center" }}>Pedir outro código</a>
-          </form>
+            <details>
+              <summary className="muted" style={{ cursor: "pointer" }}>O e-mail veio com um código de 6 dígitos?</summary>
+              <form action={criarSenhaComCodigo} className="stack" style={{ gap: 12, marginTop: 12 }}>
+                <input type="hidden" name="email" value={sp.email} />
+                <label>Código<input name="codigo" inputMode="numeric" autoComplete="one-time-code" maxLength={8} required style={{ letterSpacing: 8, fontSize: 22, fontWeight: 700, textAlign: "center" }} /></label>
+                <label>Nova senha (mínimo 8 caracteres)<input name="senha" type="password" minLength={8} required autoComplete="new-password" /></label>
+                <label>Repita a senha<input name="senha2" type="password" minLength={8} required autoComplete="new-password" /></label>
+                <button className="btn full">Criar senha e entrar</button>
+              </form>
+            </details>
+            <a href="/login?modo=senha-nova" className="muted" style={{ textAlign: "center" }}>Mandar de novo</a>
+          </div>
         )}
       </div>
     </div>

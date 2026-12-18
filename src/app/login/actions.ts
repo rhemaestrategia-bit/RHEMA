@@ -1,5 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { authClient, db } from "@/lib/db";
 import { getStaff } from "@/lib/session";
 import { baseUrl } from "@/lib/format";
@@ -43,8 +44,9 @@ export async function enviarCodigo(fd: FormData) {
   const sb = await authClient();
   const { error } = await sb.auth.signInWithOtp({
     email,
-    options: { emailRedirectTo: `${await baseUrl()}/auth/callback?next=/nova-senha`, shouldCreateUser: true },
+    options: { emailRedirectTo: `${await baseUrl()}/auth/callback`, shouldCreateUser: true },
   });
+  (await cookies()).set("rhema_next", "/nova-senha", { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 3600 });
   if (error) redirect("/login?modo=senha-nova&erro=envio");
   redirect(`/login?modo=senha-nova&email=${encodeURIComponent(email)}`);
 }

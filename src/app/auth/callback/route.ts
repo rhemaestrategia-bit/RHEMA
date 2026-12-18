@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { authClient } from "@/lib/db";
 import { getStaff } from "@/lib/session";
+import { cookies } from "next/headers";
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -9,7 +10,9 @@ export async function GET(req: Request) {
     const sb = await authClient();
     await sb.auth.exchangeCodeForSession(code);
   }
-  const next = url.searchParams.get("next");
+  const store = await cookies();
+  const next = store.get("rhema_next")?.value;
+  store.delete("rhema_next");
   const staff = await getStaff();
   if (staff && next === "/nova-senha") return NextResponse.redirect(new URL("/nova-senha", url.origin));
   if (!staff) {
