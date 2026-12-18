@@ -16,7 +16,7 @@ export default async function Tarefa({ params }: { params: Promise<{ id: string 
     d.from("marcas").select("id,nome").eq("cliente_id", t.cliente_id),
     d.from("servicos").select("id,nome").eq("ativo", true),
   ]);
-  const link = `${await baseUrl()}/aprovar/${t.token_aprovacao}`;
+  const link = `${await baseUrl()}/entrar?volta=/app/aprovacoes`;
 
   return (
     <>
@@ -27,7 +27,7 @@ export default async function Tarefa({ params }: { params: Promise<{ id: string 
           <a href={`/painel/clientes/${t.cliente?.id}`}>{t.cliente?.nome}</a>
         </div>
         <div className="row">
-          <a className="btn zap" target="_blank" href={waLink(t.cliente?.whatsapp, `Oi! Seu post "${t.titulo}" está pronto para aprovação 💜 ${link}`)}>Enviar para aprovação</a>
+          <a className="btn zap" target="_blank" href={waLink(t.cliente?.whatsapp, `Oi! Tem post novo esperando sua aprovação no app da Rhema 💜 Entre com seu código: ${link}`)}>Enviar para aprovação</a>
           <CopyButton text={link} label="Copiar link de aprovação" />
         </div>
       </div>

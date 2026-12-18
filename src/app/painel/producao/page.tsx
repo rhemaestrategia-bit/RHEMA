@@ -65,7 +65,7 @@ export default async function Producao({ searchParams }: { searchParams: Promise
               <h3><span>{et.nome}</span><span className="muted">{lista.length}</span></h3>
               {lista.map((t: any) => {
                 const atrasada = t.prazo && t.prazo < hoje && !["aprovacao", "agendado", "publicado"].includes(t.etapa);
-                const link = `${base}/aprovar/${t.token_aprovacao}`;
+                const link = `${base}/entrar?volta=/app/aprovacoes`;
                 return (
                   <div key={t.id} className={`pcard ${atrasada ? "late" : ""}`} style={{ ["--cor" as any]: t.cliente?.cor || "#c9a6f5" }}>
                     <span className="muted row" style={{ gap: 6 }}><span style={{ width: 9, height: 9, borderRadius: 99, background: t.cliente?.cor || "#7c4dbe", display: "inline-block" }} />{t.cliente?.nome}{t.marca && t.marca.nome !== t.cliente?.nome ? ` › ${t.marca.nome}` : ""}</span>
@@ -92,7 +92,7 @@ export default async function Producao({ searchParams }: { searchParams: Promise
                     </form>
                     {t.etapa === "aprovacao" && (
                       <div className="row" style={{ gap: 6 }}>
-                        <a className="btn zap sm" target="_blank" href={waLink(t.cliente?.whatsapp, `Oi! Seu post "${t.titulo}" está pronto para aprovação 💜 ${link}`)}>WhatsApp</a>
+                        <a className="btn zap sm" target="_blank" href={waLink(t.cliente?.whatsapp, `Oi! Tem post novo esperando sua aprovação no app da Rhema 💜 Entre com seu código: ${link}`)}>WhatsApp</a>
                         <CopyButton text={link} label="Link" className="btn sec sm" />
                       </div>
                     )}

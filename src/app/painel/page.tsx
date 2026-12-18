@@ -159,13 +159,15 @@ export default async function MinhaSemana() {
         <section className="card">
           <h2>Com o cliente</h2>
           {aprovacao.length === 0 && <p className="muted">Nenhuma aprovação pendente.</p>}
-          {aprovacao.map((t: any) => {
-            const link = `${base}/aprovar/${t.token_aprovacao}`;
+          {[...new Map(aprovacao.map((t: any) => [t.cliente?.nome, t])).keys()].map((nome) => {
+            const doCliente = aprovacao.filter((t: any) => t.cliente?.nome === nome);
+            const link = `${base}/entrar?volta=/app/aprovacoes`;
+            const n = doCliente.length;
             return (
-              <div key={t.id} className="stack linha-item" style={{ gap: 8, alignItems: "stretch" }}>
-                <a href={`/painel/tarefas/${t.id}`}>{t.cliente?.nome} · {t.titulo}</a>
+              <div key={nome} className="stack linha-item" style={{ gap: 8, alignItems: "stretch" }}>
+                <div className="row between"><b>{nome}</b><span className="tag warn">{n} {n === 1 ? "post" : "posts"}</span></div>
                 <div className="row">
-                  <a className="btn zap sm" target="_blank" href={waLink(t.cliente?.whatsapp, `Oi! Lembrete: tem um post esperando sua aprovação 😊 ${link}`)}>Lembrar no WhatsApp</a>
+                  <a className="btn zap sm" target="_blank" href={waLink((doCliente[0] as any).cliente?.whatsapp, `Oi! Tem ${n} ${n === 1 ? "post esperando" : "posts esperando"} sua aprovação no app da Rhema 💜 Entre com seu código: ${link}`)}>Mandar no WhatsApp</a>
                   <CopyButton text={link} label="Copiar link" className="btn sec sm" />
                 </div>
               </div>

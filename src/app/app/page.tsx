@@ -36,7 +36,7 @@ export default async function Inicio() {
       <h1 style={{ fontSize: 34 }}>Olá, {(c.contato_nome || c.nome).split(" ")[0]}</h1>
 
       {(pend || []).length > 0 && (
-        <a className="banner" href={`/aprovar/${pend![0].token_aprovacao}`}>
+        <a className="banner" href={"/app/aprovacoes"}>
           <b style={{ fontSize: 16 }}>{pend!.length} {pend!.length === 1 ? "post aguardando" : "posts aguardando"} sua aprovação</b>
           <span>Toque para ver e aprovar</span>
         </a>
@@ -44,7 +44,7 @@ export default async function Inicio() {
       {(pend || []).length > 1 && (
         <div className="card">
           {pend!.map((t: any) => (
-            <a key={t.token_aprovacao} href={`/aprovar/${t.token_aprovacao}`} className="row between">
+            <a key={t.token_aprovacao} href={"/app/aprovacoes"} className="row between">
               <span>{t.titulo}{parceira && t.marca ? ` · ${t.marca.nome}` : ""}</span><span className="tag warn">Aprovar</span>
             </a>
           ))}

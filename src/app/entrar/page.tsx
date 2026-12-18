@@ -1,7 +1,11 @@
+import { redirect } from "next/navigation";
 import { entrarComCodigo } from "./actions";
+import { getClienteId } from "@/lib/session";
 
-export default async function Entrar({ searchParams }: { searchParams: Promise<{ erro?: string; c?: string }> }) {
+export default async function Entrar({ searchParams }: { searchParams: Promise<{ erro?: string; c?: string; volta?: string }> }) {
   const sp = await searchParams;
+  const volta = sp.volta && sp.volta.startsWith("/app") ? sp.volta : "/app";
+  if (await getClienteId()) redirect(volta);
   return (
     <div className="entrada">
       <div className="lado">
@@ -12,7 +16,8 @@ export default async function Entrar({ searchParams }: { searchParams: Promise<{
       <div className="form-lado">
         <form action={entrarComCodigo} className="card login">
           <h2 style={{ fontSize: 22 }}>Entrar com código</h2>
-          <p className="muted">Use o código que a Rhema te enviou pelo WhatsApp.</p>
+          <p className="muted">{volta === "/app/aprovacoes" ? "Entre para ver os posts que esperam sua aprovação." : "Use o código que a Rhema te enviou pelo WhatsApp."}</p>
+          <input type="hidden" name="volta" value={volta} />
           <label>
             Código de acesso
             <input name="codigo" defaultValue={sp.c || ""} autoComplete="one-time-code" required

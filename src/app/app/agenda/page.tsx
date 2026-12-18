@@ -19,7 +19,7 @@ export default async function AgendaCliente() {
       titulo: t.formato || t.titulo,
       sub: [c.tipo === "parceira" ? t.marca?.nome : null, t.redes].filter(Boolean).join(" · "),
       tag: statusCliente(t.etapa),
-      href: t.etapa === "aprovacao" ? `/aprovar/${t.token_aprovacao}` : undefined,
+      href: t.etapa === "aprovacao" ? "/app/aprovacoes" : undefined,
     })),
     ...(comps || []).map((x: any) => ({
       dia: new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(x.inicio)),

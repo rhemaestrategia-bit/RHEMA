@@ -160,7 +160,7 @@ tbody tr:hover td { background: rgba(255,255,255,.02); }
 /* App do cliente */
 .phone { max-width: 480px; margin: 0 auto; min-height: 100vh; padding: 26px 18px 110px; display: flex; flex-direction: column; gap: 16px; }
 .tabs { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; padding: 0 12px 14px; pointer-events: none; }
-.tabs nav { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; max-width: 456px; background: var(--ameixa-2); border-radius: 22px; padding: 6px; pointer-events: auto; box-shadow: 0 10px 30px rgba(10,2,22,.5); }
+.tabs nav { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; max-width: 456px; background: var(--ameixa-2); border-radius: 22px; padding: 6px; pointer-events: auto; box-shadow: 0 10px 30px rgba(10,2,22,.5); }
 .tabs a { text-align: center; padding: 10px 0 8px; font-size: 12px; font-weight: 600; color: var(--suave); border-radius: 16px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .tabs a svg { width: 20px; height: 20px; }
 .tabs a.on { color: var(--violeta); background: #fff; }

@@ -228,7 +228,7 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
                   <td>{dataBR(t.data_publicacao, { weekday: "short", day: "2-digit", month: "2-digit" })}</td>
                   <td><a href={`/painel/tarefas/${t.id}`}>{t.titulo}</a>{t.extra && <span className="tag warn" style={{ marginLeft: 6 }}>Extra</span>}</td>
                   <td>{etapaNome(t.etapa)}</td>
-                  <td>{t.aprovado_em ? `${dataBR(t.aprovado_em)} · ${t.aprovado_por || ""}` : <CopyButton text={`${base}/aprovar/${t.token_aprovacao}`} label="Link" className="btn sec sm" />}</td>
+                  <td>{t.aprovado_em ? `${dataBR(t.aprovado_em)} · ${t.aprovado_por || ""}` : <span className="muted">{t.etapa === "aprovacao" ? "Esperando o cliente" : "—"}</span>}</td>
                 </tr>
               ))}
             </tbody>

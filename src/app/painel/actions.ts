@@ -28,7 +28,7 @@ async function avisarTarefa(id: string, etapaNova?: string | null, editorNovo?: 
   const { data: t } = await db().from("tarefas").select("titulo,cliente_id,token_aprovacao,editor_id").eq("id", id).single();
   if (!t) return;
   if (etapaNova === "aprovacao")
-    await notificar({ cliente: t.cliente_id }, { titulo: "Post esperando sua aprovação", texto: t.titulo, url: `/aprovar/${t.token_aprovacao}` });
+    await notificar({ cliente: t.cliente_id }, { titulo: "Post esperando sua aprovação", texto: t.titulo, url: "/app/aprovacoes" });
   if (etapaNova === "publicado") await notificar({ cliente: t.cliente_id }, { titulo: "Post publicado ✨", texto: t.titulo, url: "/app/agenda" });
   if (editorNovo) await notificar({ perfis: [editorNovo] }, { titulo: "Nova tarefa para você", texto: t.titulo, url: "/editor" });
 }

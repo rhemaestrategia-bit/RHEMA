@@ -21,11 +21,14 @@ export async function getStaff(): Promise<Perfil | null> {
   const user = data?.user;
   if (!user?.email) return null;
   const d = db();
+  const email = user.email.toLowerCase();
   const { data: perfil } = await d.from("perfis").select("*").eq("id", user.id).maybeSingle();
   if (perfil) return perfil.ativo ? (perfil as Perfil) : null;
+  // Mesmo e-mail já cadastrado na equipe (por exemplo, criado direto no Supabase): reconhece a pessoa
+  const { data: porEmail } = await d.from("perfis").select("*").eq("email", email).maybeSingle();
+  if (porEmail) return porEmail.ativo ? (porEmail as Perfil) : null;
 
-  // Primeiro acesso: o primeiro usuário vira admin; os outros precisam de convite.
-  const email = user.email.toLowerCase();
+  // Primeiro acesso: o primeiro usuário vira admin; os outros precisam estar em "convites".
   const { count } = await d.from("perfis").select("id", { count: "exact", head: true });
   let papel: "admin" | "editor" | null = null;
   let nome: string | null = null;
