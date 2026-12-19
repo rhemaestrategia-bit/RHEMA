@@ -3,18 +3,25 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
+import { r2Ligado, urlEnvioR2, urlPublicaR2, apagarR2 } from "@/lib/r2";
 
 /** Gera um endereço para o navegador enviar o arquivo direto para o armazenamento (sem limite de 4 MB da Vercel). */
-export async function enderecoDeEnvio(tarefaId: string, nome: string) {
+export async function enderecoDeEnvio(tarefaId: string, nome: string, tipo = "application/octet-stream", tamanho = 0) {
   await requireAdmin();
   const d = db();
+  if (r2Ligado()) {
+    const ext = (nome.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const caminho = `${tarefaId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    return { caminho: `r2:${caminho}`, url: await urlEnvioR2(caminho, tipo), publica: urlPublicaR2(caminho), limite: 4 * 1024 ** 3 };
+  }
+  if (tamanho > 50 * 1024 * 1024) throw new Error("Arquivos acima de 50 MB precisam do Cloudflare R2 ligado (Configurações).");
   const { data: buckets } = await d.storage.listBuckets();
   if (!(buckets || []).some((b) => b.name === "publicar")) await d.storage.createBucket("publicar", { public: true });
   const ext = (nome.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
   const caminho = `${tarefaId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
   const { data, error } = await d.storage.from("publicar").createSignedUploadUrl(caminho);
   if (error || !data) throw new Error(error?.message || "Não deu para preparar o envio");
-  return { caminho, url: data.signedUrl, publica: d.storage.from("publicar").getPublicUrl(caminho).data.publicUrl };
+  return { caminho, url: data.signedUrl, publica: d.storage.from("publicar").getPublicUrl(caminho).data.publicUrl, limite: 50 * 1024 * 1024 };
 }
 
 export async function agendarPublicacao(fd: FormData) {
@@ -41,8 +48,10 @@ export async function cancelarPublicacao(fd: FormData) {
   const d = db();
   const { data: p } = await d.from("publicacoes").select("tarefa_id,midias,status").eq("id", id).single();
   if (p && p.status !== "publicado") {
-    const caminhos = (p.midias || []).map((m: any) => m.caminho).filter(Boolean);
-    if (caminhos.length) await d.storage.from("publicar").remove(caminhos);
+    const caminhos: string[] = (p.midias || []).map((m: any) => m.caminho).filter(Boolean);
+    const r2 = caminhos.filter((c) => c.startsWith("r2:")).map((c) => c.slice(3)), sb = caminhos.filter((c) => !c.startsWith("r2:"));
+    if (sb.length) await d.storage.from("publicar").remove(sb);
+    if (r2.length) await apagarR2(r2);
     await d.from("publicacoes").update({ status: "cancelado", midias: [] }).eq("id", id);
   }
   revalidatePath("/painel/producao/programados");

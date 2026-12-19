@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { graph, tokenMeta } from "@/lib/meta";
 import { notificar } from "@/lib/notify";
+import { apagarR2 } from "@/lib/r2";
 
 const V = "v21.0";
 type Midia = { url: string; caminho: string; video: boolean };
@@ -66,8 +67,10 @@ export async function publicarPendentes() {
   // Limpa arquivos de posts publicados há mais de 3 dias (o armazenamento grátis é pequeno)
   const { data: velhos } = await d.from("publicacoes").select("id,midias").eq("status", "publicado").lt("publicado_em", new Date(Date.now() - 3 * 864e5).toISOString()).neq("midias", "[]").limit(20);
   for (const v of velhos || []) {
-    const caminhos = (v.midias || []).map((m: Midia) => m.caminho).filter(Boolean);
-    if (caminhos.length) await d.storage.from("publicar").remove(caminhos);
+    const caminhos: string[] = (v.midias || []).map((m: Midia) => m.caminho).filter(Boolean);
+    const r2 = caminhos.filter((c) => c.startsWith("r2:")).map((c) => c.slice(3)), sb = caminhos.filter((c) => !c.startsWith("r2:"));
+    if (sb.length) await d.storage.from("publicar").remove(sb);
+    if (r2.length) await apagarR2(r2);
     await d.from("publicacoes").update({ midias: [] }).eq("id", v.id);
   }
   return { ok: true, resultado };

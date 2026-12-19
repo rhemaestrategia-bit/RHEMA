@@ -118,7 +118,7 @@ export default async function Tarefa({ params, searchParams }: { params: Promise
           <>
             {!t.aprovado_em && <p className="muted">⚠️ Esta peça ainda não foi aprovada pelo cliente.</p>}
             <ProgramarPost tarefaId={t.id} legenda={t.legenda || ""} dataSugerida={t.data_publicacao} formato={t.formato} />
-            <p className="apagado">Vídeo em MP4, até 50 MB, vertical 9:16 para Reels e Story. Foto em JPG. A publicação sai em até 5 minutos depois do horário marcado.</p>
+            <p className="apagado">Vídeo em MP4 (até 50 MB, ou até 1 GB com o R2 ligado), vertical 9:16 para Reels e Story. Foto em JPG. A publicação sai em até 5 minutos depois do horário marcado.</p>
           </>
         )}
       </section>

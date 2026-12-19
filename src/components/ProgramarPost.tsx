@@ -10,7 +10,7 @@ function enviar(url: string, arq: File, progresso: (p: number) => void) {
     const x = new XMLHttpRequest();
     x.open("PUT", url);
     x.setRequestHeader("content-type", arq.type || "application/octet-stream");
-    x.setRequestHeader("x-upsert", "true");
+    if (!url.includes("r2.cloudflarestorage.com")) x.setRequestHeader("x-upsert", "true");
     x.upload.onprogress = (e) => e.lengthComputable && progresso(e.loaded / e.total);
     x.onload = () => (x.status < 300 ? ok() : falha(new Error(`Falha no envio (${x.status})`)));
     x.onerror = () => falha(new Error("Sem conexão no envio"));
@@ -35,13 +35,13 @@ export default function ProgramarPost({ tarefaId, legenda, dataSugerida, formato
     setErro("");
     if (!arquivos.length) return setErro("Escolha o arquivo final do post.");
     if (tipo !== "carrossel" && arquivos.length > 1) return setErro("Para mais de um arquivo, escolha Carrossel.");
-    const grande = arquivos.find((a) => a.size > 50 * 1024 * 1024);
-    if (grande) return setErro(`"${grande.name}" passa de 50 MB. Exporte o vídeo mais leve (1080p, até 50 MB).`);
+    const grande = arquivos.find((a) => a.size > 1024 * 1024 * 1024);
+    if (grande) return setErro(`"${grande.name}" passa de 1 GB. Exporte o vídeo em 1080p para ficar mais leve.`);
     try {
       const out: Midia[] = [];
       for (let i = 0; i < arquivos.length; i++) {
         const a = arquivos[i];
-        const dest = await enderecoDeEnvio(tarefaId, a.name);
+        const dest = await enderecoDeEnvio(tarefaId, a.name, a.type || "application/octet-stream", a.size);
         await enviar(dest.url, a, (p) => setProgresso((i + p) / arquivos.length));
         out.push({ url: dest.publica, caminho: dest.caminho, video: a.type.startsWith("video") });
       }
