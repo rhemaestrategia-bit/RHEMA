@@ -43,7 +43,7 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
     d.from("publicacoes").select("id,tipo,status,agendado_para,tarefa_id,cliente:clientes(id,nome,cor,logo_url)").neq("status", "cancelado").gte("agendado_para", `${diasSemana[0]}T03:00:00Z`).lte("agendado_para", `${fimP}T23:59:59-03:00`),
     d.from("clientes").select("id,nome,cor,logo_url,whatsapp").in("status", ["ativo", "onboarding"]),
   ]);
-  const em30d = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+  const agoraD = new Date(); const em30d = new Date(Date.UTC(agoraD.getUTCFullYear(), agoraD.getUTCMonth() + 2, 0)).toISOString().slice(0, 10);
   const [{ data: proximas }, { data: progsFut }] = await Promise.all([
     d.from("tarefas").select("id,titulo,formato,etapa,data_publicacao,cliente_id").or(`etapa.eq.aprovacao,and(data_publicacao.gte.${hoje},data_publicacao.lte.${em30d})`),
     d.from("publicacoes").select("id,tarefa_id,cliente_id,agendado_para,status").eq("status", "pendente").gte("agendado_para", new Date().toISOString()),
@@ -150,7 +150,8 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
                       <span className="cli"><Avatar c={c} size={30} /><b>{c.nome}</b></span>
                       <span className="ag-info">
                         {n > 0 && <span className={`tag ${urg.length ? "erro" : "warn"}`}>{n} para aprovar</span>}
-                        {prox ? <span className="apagado" style={{ fontSize: 13 }}>próximo post {dataBR(prox.data_publicacao, { day: "2-digit", month: "2-digit" })} · {quando(em(prox.data_publicacao))}</span> : <span className="apagado" style={{ fontSize: 13 }}>sem posts nos próximos 30 dias</span>}
+                        {futuros.length > 0 && <span className="tag">{futuros.length} até {dataBR(em30d, { day: "2-digit", month: "2-digit" })}</span>}
+                        {prox ? <span className="apagado" style={{ fontSize: 13 }}>próximo post {dataBR(prox.data_publicacao, { day: "2-digit", month: "2-digit" })} · {quando(em(prox.data_publicacao))}</span> : <span className="apagado" style={{ fontSize: 13 }}>sem posts programados</span>}
                       </span>
                       <span className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
                         {n > 0 && <a className="btn zap sm" target="_blank" href={waLink(c.whatsapp, msg)}>Cobrar</a>}
@@ -171,8 +172,8 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
                       </div>
                       {futuros.length > 0 && (
                         <div className="stack" style={{ gap: 4 }}>
-                          <span className="apagado" style={{ fontSize: 12 }}>Próximos 30 dias</span>
-                          {futuros.slice(0, 12).map((t: any) => { const I = icone(t.formato); return (
+                          <span className="apagado" style={{ fontSize: 12 }}>Até {dataBR(em30d, { day: "2-digit", month: "2-digit" })} · {futuros.length} post{futuros.length === 1 ? "" : "s"}</span>
+                          {futuros.slice(0, 40).map((t: any) => { const I = icone(t.formato); return (
                             <a key={t.id} href={`/painel/tarefas/${t.id}`} className="ag-item">
                               <b style={{ width: 52 }}>{dataBR(t.data_publicacao, { day: "2-digit", month: "2-digit" })}</b>
                               <I size={14} className="apagado" />
