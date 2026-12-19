@@ -64,7 +64,7 @@ export default function CalendarioOficial({ mes, nomeMes, cliente, arroba, subti
               <span className="co-n"><b>{Number(d.slice(8))}</b><em>{SEM[new Date(d + "T12:00:00Z").getUTCDay()]}</em></span>
               {ps.map((p) => (
                 <div key={p.id} className={`co-post ${claro(p) ? "claro" : ""}`} style={{ background: tom(p) }}>
-                  <small>{p.n ? `Post ${p.n}` : p.formato}{p.categoria ? ` · ${p.categoria}` : p.n && p.formato ? ` · ${p.formato}` : ""}</small>
+                  <small>{p.n ? `Post ${p.n}` : p.formato}{p.categoria ? ` · ${p.categoria}` : ""}</small>
                   <b>{tema(p)}</b>
                   {(p.detalhe || p.marca) && <span>{p.detalhe || p.marca}</span>}
                   {p.etiqueta && <em className="co-tag">{p.etiqueta}</em>}
