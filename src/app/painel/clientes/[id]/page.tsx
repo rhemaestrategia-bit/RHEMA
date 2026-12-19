@@ -287,7 +287,7 @@ export default async function Cliente({ params, searchParams }: { params: Promis
       </section>
       <section className="card">
         <h2>Dados e contrato</h2>
-        <form action={salvarCliente} className="form">
+        <form key={[c.tipo, c.status, c.modalidade, c.valor_mensal, c.dia_vencimento, c.etapa_inicial, c.cor].join("|")} action={salvarCliente} className="form">
           <input type="hidden" name="id" value={c.id} />
           <label>Nome<input name="nome" defaultValue={c.nome} required /></label>
           <label>Tipo

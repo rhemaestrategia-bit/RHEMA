@@ -91,7 +91,8 @@ export async function salvarCliente(fd: FormData) {
       etapa_inicial: s(fd, "etapa_inicial") || "roteiro",
     })
     .eq("id", id);
-  revalidatePath(`/painel/clientes/${id}`);
+  revalidatePath("/painel", "layout");
+  redirect(`/painel/clientes/${id}?aba=contratos`);
 }
 
 export async function novoCodigo(fd: FormData) {

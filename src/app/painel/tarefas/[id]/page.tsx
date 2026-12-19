@@ -61,7 +61,7 @@ export default async function Tarefa({ params, searchParams }: { params: Promise
       </nav>
       {t.aprovado_em && <span className="tag ok" style={{ alignSelf: "flex-start" }}><CheckCircle2 size={14} />Aprovado em {dataBR(t.aprovado_em)} às {horaBR(t.aprovado_em)} por {t.aprovado_por}</span>}
 
-      <form action={salvarTarefa} className="tarefa-grade">
+      <form key={[t.etapa, t.editor_id, t.tipo_edicao, t.formato, t.data_publicacao, t.prazo, t.marca_id].join("|")} action={salvarTarefa} className="tarefa-grade">
         <input type="hidden" name="id" value={t.id} />
         <input type="hidden" name="etapa" value={t.etapa} />
         <section className="card">
