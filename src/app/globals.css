@@ -373,7 +373,8 @@ dialog.janela .jb { padding: 20px; }
 .agenda-cli th, .agenda-cli td { vertical-align: top; }
 .agenda-cli th.hoje, .agenda-cli td.hoje { background: rgba(139, 92, 246, .1); }
 .agenda-cli td:first-child { min-width: 170px; }
-.agenda-cli .celula { display: flex; flex-direction: column; gap: 4px; min-width: 96px; }
+.agenda-cli .celula { display: flex; flex-direction: column; gap: 4px; min-width: 74px; }
+.agenda-cli td:first-child { min-width: 150px; }
 .item-ag { --e: #a78bfa; display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; color: #fff; padding: 3px 7px; border-radius: 7px; background: color-mix(in srgb, var(--e) 18%, transparent); border-left: 3px solid var(--e); white-space: nowrap; }
 .item-ag:hover { color: #fff; filter: brightness(1.2); }
 .item-ag.grav { --e: #ffc857; }
