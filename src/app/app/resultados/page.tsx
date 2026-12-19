@@ -3,13 +3,16 @@ import { requireCliente } from "@/lib/session";
 import { brl, mesAtual, nomeMes, corCliente } from "@/lib/format";
 import { calc, compacto, mesesAte, variacao, type M } from "@/lib/metricas";
 import { Linha, Funil, Delta, rotMes } from "@/components/Graficos";
+import Retrospectiva from "@/components/Retrospectiva";
 
 export default async function Resultados({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
   const c = await requireCliente();
   const sp = await searchParams;
   const { data: linhas } = await db().from("metricas").select("*").eq("cliente_id", c.id).order("competencia", { ascending: false }).limit(12);
   const ultimas = (linhas || []) as M[];
-  const mes = sp.mes || ultimas[0]?.competencia.slice(0, 7) || mesAtual();
+  const agora = mesAtual(); const [ya, ym] = agora.split("-").map(Number);
+  const mesAnterior = new Date(Date.UTC(ya, ym - 2, 1)).toISOString().slice(0, 7);
+  const mes = sp.mes || mesAnterior;
   const meses = mesesAte(mes, 6);
   const doMes = (m: string) => ultimas.find((l) => l.competencia.startsWith(m));
   const anterior = meses[4];
@@ -21,15 +24,17 @@ export default async function Resultados({ searchParams }: { searchParams: Promi
   return (
     <>
       <div>
-        <p className="muted">Seus resultados</p>
+        <p className="muted">Resultados e retrospectiva</p>
         <h1>{nomeMes(mes)}</h1>
       </div>
-      {ultimas.length > 1 && (
+      {(
+
         <nav className="chips">
-          {ultimas.slice(0, 6).map((l) => { const m = l.competencia.slice(0, 7); return <a key={m} href={`/app/resultados?mes=${m}`} className={`chip sem-av ${m === mes ? "on" : ""}`}>{nomeMes(m)}</a>; })}
+          {[...new Set([mesAnterior, ...ultimas.map((l) => l.competencia.slice(0, 7))])].filter((m) => m < agora || m === agora).sort().reverse().slice(0, 6).map((m) => <a key={m} href={`/app/resultados?mes=${m}`} className={`chip sem-av ${m === mes ? "on" : ""}`}>{nomeMes(m)}</a>)}
         </nav>
       )}
-      {!a ? <div className="vazio-box">Os números do mês aparecem aqui assim que a Rhema fechar o relatório.</div> : (
+      <Retrospectiva cliente={c} mes={mes} />
+      {!a ? <p className="muted">Os números de alcance e seguidores entram assim que o relatório do mês for fechado.</p> : (
         <>
           {atual?.destaque && <div className="banner"><b>Destaque do mês</b><span>{atual.destaque}</span></div>}
           <div className="kpis" style={{ gridTemplateColumns: "1fr 1fr" }}>

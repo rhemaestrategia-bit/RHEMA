@@ -583,3 +583,25 @@ dialog.janela .jb { padding: 20px; }
 .dist-linha { display: flex !important; flex-direction: row !important; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; font-size: 13px; cursor: pointer; }
 .dist-linha:hover { background: rgba(255,255,255,.04); }
 .dist-linha:has(input:checked) { background: rgba(139,92,246,.14); }
+
+/* Retrospectiva do mês (app do cliente) */
+.rt { background: linear-gradient(150deg, #3b1585 0%, #6d28d9 55%, #c026d3 120%); border-radius: 22px; padding: 22px 20px; display: flex; flex-direction: column; gap: 14px; color: #fff; position: relative; overflow: hidden; }
+.rt::after { content: ""; position: absolute; right: -60px; top: -60px; width: 180px; height: 180px; border-radius: 50%; background: rgba(255,255,255,.08); }
+.rt-topo h2 { margin: 2px 0 0; font-size: 20px; color: #fff; }
+.rt-sel { font-size: 11px; font-weight: 800; letter-spacing: .02em; background: rgba(255,255,255,.18); padding: 3px 10px; border-radius: 999px; }
+.rt-hero { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.rt-hero b { font-size: 56px; line-height: 1; font-weight: 800; }
+.rt-hero span { font-size: 15px; opacity: .9; }
+.rt-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.rt-chips span { display: inline-flex; align-items: center; gap: 5px; background: rgba(255,255,255,.14); padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.rt-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.rt-grade > div { background: rgba(20,7,38,.35); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.rt-grade b { font-size: 22px; }
+.rt-grade span { font-size: 12px; opacity: .85; }
+.rt-grade em { font-style: normal; font-size: 11px; color: #b9f5dd; }
+.rt-var { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; }
+.rt-var.sobe { color: #b9f5dd; } .rt-var.desce { color: #ffd0dc; }
+.rt-destaque { margin: 0; background: rgba(255,255,255,.12); padding: 10px 12px; border-radius: 12px; font-size: 13px; display: flex; gap: 6px; align-items: flex-start; }
+.rt-ver { color: #fff; font-weight: 700; font-size: 13px; align-self: flex-start; }
+.rt.compacta .rt-hero b { font-size: 46px; }
+.ag-comp { display: flex; gap: 14px; align-items: flex-start; background: rgba(255,255,255,.05); border-radius: 16px; padding: 12px 14px; }

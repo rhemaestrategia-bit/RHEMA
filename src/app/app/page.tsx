@@ -4,7 +4,7 @@ import Avatar from "@/components/Avatar";
 import { requireCliente } from "@/lib/session";
 import { dataBR, horaBR, limitesMes, mesAtual, nomeMes, statusCliente, FINALIZADAS } from "@/lib/format";
 import AtivarNotificacoes from "@/components/Notificacoes";
-import Avisos from "@/components/Avisos";
+import Retrospectiva from "@/components/Retrospectiva";
 
 export default async function Inicio() {
   const c = await requireCliente();
@@ -28,6 +28,8 @@ export default async function Inicio() {
   const hoje = new Date().toISOString().slice(0, 10);
   const proximos = (doMes || []).filter((t) => t.data_publicacao >= hoje).slice(0, 4);
   const parceira = c.tipo === "parceira";
+  const [ya, ym] = mes.split("-").map(Number);
+  const mesAnterior = new Date(Date.UTC(ya, ym - 2, 1)).toISOString().slice(0, 7);
   const logoR = await logoRhema().catch(() => null);
 
   return (
@@ -54,6 +56,8 @@ export default async function Inicio() {
         </div>
       )}
 
+      <Retrospectiva cliente={c} mes={mesAnterior} compacta />
+
       {plano.length > 0 && (
         <section className="card" style={{ flexDirection: "row", alignItems: "center", gap: 20 }}>
           <div className="anel" role="img" aria-label={`${feitas} de ${plano.length} conteúdos entregues`}>
@@ -64,13 +68,13 @@ export default async function Inicio() {
             <div><span><b>{feitas}</b><span className="muted">de {plano.length}</span></span></div>
           </div>
           <div className="stack" style={{ gap: 6 }}>
-            <h2>Entregas de {nomeMes(mes).split(" ")[0]}</h2>
+            <h2>{nomeMes(mes).split(" ")[0].replace(/^./, (l) => l.toUpperCase())} até agora</h2>
             {[...porFormato.entries()].map(([f, [a, b]]) => <span key={f} className="muted">{f}: {a} de {b}</span>)}
           </div>
         </section>
       )}
 
-      <a href="/app/agenda" className="item"><span><b>Agenda</b><br /><span className="muted">Seus compromissos e marcar horário</span></span><span className="tag brand">Abrir</span></a>
+      <a href="/app/agenda" className="item"><span><b>Agenda</b><br /><span className="muted">Gravações, reuniões e marcar horário</span></span><span className="tag brand">Abrir</span></a>
       {comp?.[0] && (
         <section className="card row" style={{ flexDirection: "row" }}>
           <div className="datebox"><span>{dataBR(comp[0].inicio, { weekday: "short" }).replace(".", "").toUpperCase()}</span><b>{dataBR(comp[0].inicio, { day: "2-digit" })}</b></div>
@@ -78,23 +82,7 @@ export default async function Inicio() {
         </section>
       )}
 
-      {proximos.length > 0 && (
-        <section className="stack" style={{ gap: 10 }}>
-          <h2>Próximos conteúdos</h2>
-          {proximos.map((t: any, i) => {
-            const st = statusCliente(t.etapa);
-            return (
-              <div key={i} className="item">
-                <span><b>{dataBR(t.data_publicacao, { weekday: "short", day: "2-digit" })} · {t.formato || t.titulo}</b><br /><span className="muted">{parceira && t.marca ? `${t.marca.nome} · ` : ""}{t.redes}</span></span>
-                <span className={`tag ${st.cls}`}>{st.txt}</span>
-              </div>
-            );
-          })}
-        </section>
-      )}
-
       <AtivarNotificacoes />
-      <Avisos clienteId={c.id} limite={5} />
       <a href="/sair" className="muted" style={{ textAlign: "center" }}>Sair</a>
     </>
   );
