@@ -417,3 +417,4 @@ alter table clientes add column if not exists meta_ad_account text;
 alter table clientes add column if not exists meta_page_id text;
 alter table clientes add column if not exists instagram_id text;
 alter table config add column if not exists meta_expira_em timestamptz;
+alter table metricas add column if not exists cliques_bio int;

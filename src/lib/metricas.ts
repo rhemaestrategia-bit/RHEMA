@@ -3,7 +3,7 @@ export type M = Record<string, any> & { competencia: string };
 export const CAMPOS = {
   organico: [
     ["seguidores_ig", "Seguidores Instagram"], ["seguidores_tiktok", "Seguidores TikTok"], ["seguidores_outros", "Seguidores outras redes"],
-    ["alcance", "Alcance (contas alcançadas)"], ["visualizacoes", "Visualizações"], ["interacoes", "Interações (curtidas, comentários, salvos)"],
+    ["alcance", "Alcance (contas alcançadas)"], ["visualizacoes", "Visualizações"], ["interacoes", "Interações (curtidas, comentários, salvos)"], ["cliques_bio", "Cliques no link da bio"],
   ],
   meta: [["meta_investimento", "Investimento (R$)"], ["meta_alcance", "Alcance"], ["meta_cliques", "Cliques no link"], ["meta_leads", "Leads"], ["meta_conversas", "Conversas no WhatsApp"]],
   google: [["google_investimento", "Investimento (R$)"], ["google_impressoes", "Impressões"], ["google_cliques", "Cliques"], ["google_conversoes", "Conversões"]],
@@ -21,6 +21,7 @@ export function calc(m?: M | null) {
     seguidores, invest, leads, cliques,
     alcance: num(m.alcance) + num(m.meta_alcance),
     interacoes: num(m.interacoes),
+    cliquesBio: num(m.cliques_bio),
     engajamento: num(m.alcance) ? (num(m.interacoes) / num(m.alcance)) * 100 : 0,
     cpl: leads ? invest / leads : 0,
     meta: num(m.meta_investimento), google: num(m.google_investimento),

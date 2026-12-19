@@ -190,6 +190,14 @@ export async function instagramDoMes(igId: string, mes: string) {
     if (x.name === "views") out.visualizacoes = v;
     if (x.name === "total_interactions") out.interacoes = v;
   }
+  // Cliques no link da bio (e nos botões de contato do perfil)
+  for (const metrica of ["profile_links_taps", "website_clicks"]) {
+    try {
+      const r = await graph(`${igId}/insights`, { metric: metrica, period: "day", metric_type: "total_value", since: String(unix(`${mes}-01`)), until: String(unix(ate)) });
+      const v = Number(r.data?.[0]?.total_value?.value || 0);
+      if (v) { out.cliques_bio = (out.cliques_bio || 0) + v; break; }
+    } catch { /* métrica indisponível nesta conta */ }
+  }
   return out;
 }
 

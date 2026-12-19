@@ -1,6 +1,6 @@
-import { postsDoMes } from "@/lib/meta";
+import { postsDoMes, instagramDoMes } from "@/lib/meta";
 import { compacto } from "@/lib/metricas";
-import { Camera as IgIcon, Heart, MessageCircle, Bookmark, Send, Eye, Trophy } from "lucide-react";
+import { MousePointerClick, Camera as IgIcon, Heart, MessageCircle, Bookmark, Send, Eye, Trophy } from "lucide-react";
 
 export default async function Instagram({ igId, mes }: { igId: string; mes: string }) {
   let dados;
@@ -8,6 +8,7 @@ export default async function Instagram({ igId, mes }: { igId: string; mes: stri
     return <div className="vazio-box">Não deu para ler o Instagram agora: {e.message}. Se acabou de liberar, reconecte o Meta em Configurações.</div>;
   }
   const { perfil, posts } = dados;
+  const conta = await instagramDoMes(igId, mes).catch(() => ({} as Record<string, number>));
   const porTipo = new Map<string, { n: number; inter: number; alc: number }>();
   for (const p of posts) { const t = porTipo.get(p.tipo) || { n: 0, inter: 0, alc: 0 }; t.n++; t.inter += p.interacoes; t.alc += p.alcance; porTipo.set(p.tipo, t); }
   const tipos = [...porTipo.entries()].map(([tipo, v]) => ({ tipo, ...v, media: v.inter / v.n })).sort((a, b) => b.media - a.media);
@@ -29,6 +30,7 @@ export default async function Instagram({ igId, mes }: { igId: string; mes: stri
         <div className="kpi magenta"><span className="rot">Posts no mês</span><span className="big">{posts.length}</span><span className="sub">{tipos.map((t) => `${t.n} ${t.tipo.toLowerCase()}`).join(" · ")}</span></div>
         <div className="kpi"><span className="rot">Interações nos posts</span><span className="big">{compacto(totalInter)}</span><span className="sub">{posts.length ? `${compacto(totalInter / posts.length)} por post` : ""}</span></div>
         <div className="kpi ceu"><span className="rot">Alcance somado</span><span className="big">{compacto(totalAlc)}</span><span className="sub">{posts.length ? `${compacto(totalAlc / posts.length)} por post` : ""}</span></div>
+        <div className="kpi ambar"><span className="rot"><MousePointerClick />Cliques no link da bio</span><span className="big">{conta.cliques_bio != null ? compacto(conta.cliques_bio) : "—"}</span><span className="sub">{conta.alcance ? `${compacto(conta.alcance)} contas alcançadas no mês` : "no mês"}</span></div>
         {melhorTipo && <div className="kpi menta"><span className="rot"><Trophy />Formato que mais engaja</span><span className="big" style={{ fontSize: 24 }}>{melhorTipo.tipo}</span><span className="sub">{compacto(melhorTipo.media)} interações em média</span></div>}
       </div>
 
