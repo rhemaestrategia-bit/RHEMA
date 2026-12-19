@@ -51,7 +51,7 @@ export default async function Cronograma({ c, mes, marcas, grade, sp }: { c: any
           <a className="btn sec sm" href="#novo-post"><Plus size={15} />Post fora da grade</a>
           <a className="btn sec sm" href={`/calendario/${c.id}?mes=${mes}`} target="_blank">Ver como o cliente vê (PDF)</a>
         </div>
-        <p className="apagado" style={{ margin: 0, fontSize: 13 }}>{drive ? `Drive conectado (${drive.email || "conta da Rhema"}): os posts novos já ganham as pastas "Material para editar" e "Exportar aqui".` : "Conecte o Google em Configurações → Integrações para a plataforma criar as pastas no Drive sozinha. Ou cole os links à mão em cada post."}</p>
+        <p className="apagado" style={{ margin: 0, fontSize: 13 }}>{drive ? <>Drive conectado ({drive.email || "conta da Rhema"}). Cada post novo ganha a pasta <b>{c.nome} / Vídeos / {mes.slice(5, 7)} · {nomeMes(mes).split(" ")[0].replace(/^./, (l: string) => l.toUpperCase())} {mes.slice(0, 4)} / Reels 1 · dd-mm</b>, com a subpasta <b>Exportação</b> dentro.{c.drive_url && <> <a href={c.drive_url} target="_blank">Abrir a pasta do cliente</a></>}</> : "Conecte o Google em Configurações → Integrações para a plataforma criar as pastas no Drive sozinha. Ou cole os links à mão em cada post."}</p>
       </section>
 
       <section className="card cr-marca">
@@ -89,11 +89,11 @@ export default async function Cronograma({ c, mes, marcas, grade, sp }: { c: any
               </div>
               <div className="cr-pastas">
                 <label className={t.drive_url ? "" : "vazio"}>
-                  <span><FolderOpen size={15} /><b>1 · Material para editar</b> <em>vídeos brutos, áudios, referências</em></span>
+                  <span><FolderOpen size={15} /><b>1 · Material para editar</b> <em>a pasta do vídeo, com os brutos</em></span>
                   <span className="cr-link"><input name="drive_url" defaultValue={t.drive_url || ""} placeholder="Cole o link da pasta do Drive" />{t.drive_url && <a href={t.drive_url} target="_blank" className="icone-btn sm" aria-label="Abrir pasta do material"><ExternalLink /></a>}</span>
                 </label>
                 <label className={t.pasta_exportar ? "" : "vazio"}>
-                  <span><FolderInput size={15} /><b>2 · Pasta de exportação</b> <em>onde o editor salva o vídeo editado</em></span>
+                  <span><FolderInput size={15} /><b>2 · Pasta de exportação</b> <em>a subpasta Exportação, onde o editor salva o editado</em></span>
                   <span className="cr-link"><input name="pasta_exportar" defaultValue={t.pasta_exportar || ""} placeholder="Cole o link da pasta do Drive" />{t.pasta_exportar && <a href={t.pasta_exportar} target="_blank" className="icone-btn sm" aria-label="Abrir pasta de exportação"><ExternalLink /></a>}</span>
                 </label>
               </div>

@@ -229,7 +229,7 @@ async function gerarMes(cliente_id: string, mes: string, comPasta: boolean, apar
     }
   }
   if (!novas.length) return 0;
-  const { data: criadas } = await d.from("tarefas").insert(novas).select("id,cliente_id,titulo,data_publicacao");
+  const { data: criadas } = await d.from("tarefas").insert(novas).select("id,cliente_id,titulo,formato,data_publicacao");
   if (comPasta) {
     const cacheMes = new Map<string, string>();
     for (const t of criadas || []) {
@@ -330,7 +330,7 @@ export async function criarTarefa(fd: FormData) {
     .single();
   if (data) {
     if (!s(fd, "drive_url")) {
-      const r = await pastaDaTarefa({ cliente_id: s(fd, "cliente_id")!, titulo: s(fd, "titulo")!, data_publicacao: s(fd, "data_publicacao") });
+      const r = await pastaDaTarefa({ id: data.id, cliente_id: s(fd, "cliente_id")!, titulo: s(fd, "titulo")!, formato: s(fd, "formato"), data_publicacao: s(fd, "data_publicacao") });
       if (r) await guardarPastas(data.id, r);
     }
     await evento(data.id, p.nome || p.email, "criada");
@@ -763,7 +763,12 @@ export async function criarPostCronograma(fd: FormData) {
   const prazo = new Date(dataPub + "T12:00:00Z"); prazo.setUTCDate(prazo.getUTCDate() - 2);
   const titulo = s(fd, "titulo") || `${formato} · ${dataPub.slice(8, 10)}/${dataPub.slice(5, 7)}`;
   const { data } = await d.from("tarefas").insert({ cliente_id: cliente, marca_id: s(fd, "marca_id"), titulo, formato, data_publicacao: dataPub, prazo: prazo.toISOString().slice(0, 10), etapa: cli?.etapa_inicial || "roteiro" }).select("id").single();
-  if (data) { await evento(data.id, p.nome || p.email, "criada"); await avisarTarefa(data.id, null, null); }
+  if (data) {
+    await evento(data.id, p.nome || p.email, "criada");
+    const r = await pastaDaTarefa({ id: data.id, cliente_id: cliente, titulo, formato, data_publicacao: dataPub });
+    if (r) await guardarPastas(data.id, r);
+    await avisarTarefa(data.id, null, null);
+  }
   revalidatePath(`/painel/clientes/${cliente}`);
   redirect(`/painel/clientes/${cliente}?aba=cronograma&mes=${dataPub.slice(0, 7)}${data ? `#p-${data.id}` : ""}`);
 }
@@ -774,7 +779,7 @@ export async function criarPastasPost(fd: FormData) {
   const id = s(fd, "id")!;
   const cliente = s(fd, "cliente_id")!;
   const mes = s(fd, "mes") || "";
-  const { data: t } = await db().from("tarefas").select("id,cliente_id,titulo,data_publicacao").eq("id", id).single();
+  const { data: t } = await db().from("tarefas").select("id,cliente_id,titulo,formato,data_publicacao").eq("id", id).single();
   const r = t ? await pastaDaTarefa(t) : null;
   if (r) await guardarPastas(id, r);
   redirect(`/painel/clientes/${cliente}?aba=cronograma&mes=${mes}${r ? "" : "&erro=drive"}#p-${id}`);

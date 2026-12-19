@@ -178,26 +178,50 @@ async function pastaCliente(clienteId: string) {
 }
 
 // Cria Cliente / AAAA-MM / Peça com Bruto e Editado. Devolve o link da pasta da peça.
-export async function pastaDaTarefa(t: { cliente_id: string; titulo: string; data_publicacao?: string | null }, cacheMes: Map<string, string> = new Map()): Promise<{ url: string; material: string; exportar: string | null } | null> {
+const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+
+/**
+ * Pastas de um post no Drive da Rhema:
+ *   Cliente / Vídeos / 01 · Janeiro 2027 / Reels 1 · 06-01 / Exportação
+ * "Material para editar" = a pasta do vídeo (os brutos vão nela); "Exportação" = onde o editor salva o editado.
+ */
+export async function pastaDaTarefa(t: { id?: string; cliente_id: string; titulo: string; formato?: string | null; data_publicacao?: string | null }, cacheMes: Map<string, string> = new Map()): Promise<{ url: string; material: string; exportar: string | null } | null> {
   try {
     const cli = await pastaCliente(t.cliente_id);
     if (!cli) return null;
-    const mes = (t.data_publicacao || new Date().toISOString()).slice(0, 7);
+    const dataPub = t.data_publicacao || new Date().toISOString().slice(0, 10);
+    const mes = dataPub.slice(0, 7);
     const chave = `${t.cliente_id}|${mes}`;
     let pm = cacheMes.get(chave);
     if (!pm) {
-      const p = (await acharPasta(mes, cli)) || (await criarPasta(mes, cli));
+      const videos = (await acharPasta("Vídeos", cli)) || (await criarPasta("Vídeos", cli));
+      if (!videos) return null;
+      const nomeMesPasta = `${mes.slice(5, 7)} · ${MESES[Number(mes.slice(5, 7)) - 1]} ${mes.slice(0, 4)}`;
+      const p = (await acharPasta(nomeMesPasta, videos.id)) || (await criarPasta(nomeMesPasta, videos.id));
       if (!p) return null;
       pm = p.id;
       cacheMes.set(chave, pm);
     }
-    const peca = (await acharPasta(t.titulo, pm)) || (await criarPasta(t.titulo, pm));
-    if (!peca) return null;
-    const bruto = (await acharPasta("Material para editar", peca.id)) || (await criarPasta("Material para editar", peca.id));
-    const editado = (await acharPasta("Exportar aqui (editado)", peca.id)) || (await criarPasta("Exportar aqui (editado)", peca.id));
-    return { url: peca.url, material: bruto?.url || peca.url, exportar: editado?.url || null };
+    // Nome do vídeo: formato + número do post no mês (o mesmo "Post N" do cronograma) + dia
+    let nome = `${t.formato || "Vídeo"} · ${dataPub.slice(8, 10)}-${dataPub.slice(5, 7)}`;
+    if (t.id) {
+      const { ini, prox } = limitesMesSimples(mes);
+      const { data: doMes } = await db().from("tarefas").select("id,titulo,formato,data_publicacao,cliente_id,criado_em").eq("cliente_id", t.cliente_id).gte("data_publicacao", ini).lt("data_publicacao", prox);
+      const { numeracaoDoMes } = await import("./numeracao");
+      const n = (await numeracaoDoMes((doMes || []) as any[])).get(t.id);
+      if (n) nome = `${(t.formato || "Vídeo").replace(" (anúncio)", "")} ${n.split("/")[0]} · ${dataPub.slice(8, 10)}-${dataPub.slice(5, 7)}`;
+    }
+    const video = (await acharPasta(nome, pm)) || (await criarPasta(nome, pm));
+    if (!video) return null;
+    const exp = (await acharPasta("Exportação", video.id)) || (await criarPasta("Exportação", video.id));
+    return { url: video.url, material: video.url, exportar: exp?.url || null };
   } catch (e) {
     console.error("drive", e);
     return null;
   }
+}
+
+function limitesMesSimples(mes: string) {
+  const [a, m] = mes.split("-").map(Number);
+  return { ini: `${mes}-01`, prox: new Date(Date.UTC(a, m, 1)).toISOString().slice(0, 10) };
 }
