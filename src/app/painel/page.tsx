@@ -134,7 +134,7 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
                     <summary className="ag-linha">
                       <span className="cli"><Avatar c={c} size={30} /><b>{c.nome}</b></span>
                       <span className="ag-info">
-                        <span className={`tag ${urg.length ? "erro" : n ? "warn" : "ok"}`}><Hourglass size={12} />{n ? `${n} p/ aprovar` : "aprovado"}</span>
+                        {(n > 0 || futuros.length > 0) && <span className={`tag ${urg.length ? "erro" : n ? "warn" : "ok"}`}><Hourglass size={12} />{n ? `${n} p/ aprovar` : "tudo aprovado"}</span>}
                         {programados > 0 && <span className="tag" style={{ background: "rgba(45,212,191,.14)", color: "#2dd4bf" }}><CalendarClock size={12} />{programados} programado{programados > 1 ? "s" : ""}</span>}
                         {producao > 0 && <span className="tag brand"><Film size={12} />{producao} em produção</span>}
                         {prox ? <span className="apagado" style={{ fontSize: 12 }}>próximo {dataBR(prox.data_publicacao, { day: "2-digit", month: "2-digit" })} · {quando(em(prox.data_publicacao))}</span> : <span className="tag warn">nada nos próximos 30 dias</span>}
