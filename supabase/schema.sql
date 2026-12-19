@@ -535,3 +535,7 @@ alter table clientes add column if not exists grupo_whatsapp text;
 alter table tarefas add column if not exists categoria text;
 alter table tarefas add column if not exists detalhe text;
 alter table tarefas add column if not exists etiqueta text;
+
+-- Meta de faturamento por ano: {"2026": 60000, "2027": 200000}
+alter table config add column if not exists metas_ano jsonb default '{}'::jsonb;
+update config set metas_ano = coalesce(metas_ano, '{}'::jsonb) || jsonb_build_object('2026', 60000, '2027', coalesce(meta_anual, 200000)) where id = 1;

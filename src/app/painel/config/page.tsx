@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { metaDoAno } from "@/lib/format";
 import { salvarConfig } from "../actions";
 import { desconectarGoogle, salvarAgendaGoogle } from "../actions-google";
 import { googleConfigurado } from "@/lib/google";
@@ -139,7 +140,9 @@ export default async function Config({ searchParams }: { searchParams: Promise<{
           <label>Código do serviço (nota fiscal)<input name="codigo_servico" defaultValue={c?.codigo_servico || ""} placeholder="Ex.: 17.06" /></label>
           <label className="wide">Descrição padrão do serviço na nota<input name="descricao_servico" defaultValue={c?.descricao_servico || ""} placeholder="Gestão de redes sociais e produção de conteúdo" /></label>
           <label>Meta de clientes ativos<input name="meta_clientes" type="number" defaultValue={c?.meta_clientes ?? 30} /></label>
-          <label>Meta de faturamento do ano (R$)<input name="meta_anual" inputMode="decimal" defaultValue={c?.meta_anual ?? ""} /></label>
+          {(() => { const a = Number(new Date().toISOString().slice(0, 4)); return [a, a + 1].map((y) => (
+            <label key={y}>Meta de faturamento {y} (R$)<input name={`meta_${y}`} inputMode="decimal" defaultValue={metaDoAno(c, String(y)) || ""} placeholder="200.000" /></label>
+          )); })()}
           <button className="btn">Salvar</button>
         </form>
       </section>}

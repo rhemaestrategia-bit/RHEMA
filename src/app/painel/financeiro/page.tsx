@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import { nomeTipo, tipoEdicao, valorEdicao } from "@/lib/editor";
 import { CampoMes, CampoData } from "@/components/Campos";
-import { brl, dataBR, hojeISO, limitesMes, mesAtual, nomeMes, waLink } from "@/lib/format";
+import { brl, dataBR, hojeISO, limitesMes, mesAtual, nomeMes, waLink, metaDoAno } from "@/lib/format";
 import { gerarCobrancasMes, cobrarFechamento, statusCobranca, salvarNF, pagarEditor } from "../actions";
 import CopyButton from "@/components/CopyButton";
 import { salvarDespesa, repetirFixas, pagarDespesa, movimentarCaixinha, apagarGestao } from "../actions-gestao";
@@ -33,7 +33,7 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
     d.from("caixinhas").select("*").order("criado_em"),
     d.from("caixinha_movimentos").select("*").order("data", { ascending: false }),
     d.from("cobrancas").select("competencia,valor,status").gte("competencia", `${ano}-01-01`).lte("competencia", `${ano}-12-31`),
-    d.from("config").select("meta_anual,cnpj,codigo_servico,descricao_servico,nome_agencia").eq("id", 1).single(),
+    d.from("config").select("*").eq("id", 1).single(),
   ]);
   const saidas = (despesas || []).reduce((a, x) => a + Number(x.valor), 0);
   const saidasPagas = (despesas || []).filter((x) => x.pago).reduce((a, x) => a + Number(x.valor), 0);
@@ -45,7 +45,7 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
   const recebidoAno = porMes.reduce((a, x) => a + x.pago, 0);
   const mesesComValor = porMes.filter((x) => x.pago > 0).length || 1;
   const maxMes = Math.max(1, ...porMes.map((x) => x.previsto));
-  const metaAnual = Number(conf?.meta_anual || 0);
+  const metaAnual = metaDoAno(conf, ano);
 
   const recebido = (cobr || []).filter((c) => c.status === "pago").reduce((a, c) => a + Number(c.valor), 0);
   const aberto = (cobr || []).filter((c) => c.status === "aberto").reduce((a, c) => a + Number(c.valor), 0);

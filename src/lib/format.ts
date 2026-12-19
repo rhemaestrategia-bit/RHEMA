@@ -93,3 +93,12 @@ export async function baseUrl() {
   const proto = h.get("x-forwarded-proto") || "https";
   return `${proto}://${host}`;
 }
+
+
+/** Meta de faturamento do ano. Usa a tabela de metas por ano; enquanto ela não existir, a meta única vale para 2027 e 2026 foi R$ 60 mil. */
+export function metaDoAno(conf: any, ano: string): number {
+  const tab = conf?.metas_ano && typeof conf.metas_ano === "object" ? conf.metas_ano : null;
+  if (tab && tab[ano] != null) return Number(tab[ano]) || 0;
+  if (!tab) return ano === "2026" ? 60000 : ano === "2027" ? Number(conf?.meta_anual || 0) : 0;
+  return 0;
+}

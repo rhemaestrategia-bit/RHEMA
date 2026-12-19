@@ -613,9 +613,18 @@ export async function salvarConfig(fd: FormData) {
   await requireAdmin();
   await db()
     .from("config")
-    .update({ nome_agencia: s(fd, "nome_agencia") || "Rhema", chave_pix: s(fd, "chave_pix"), pix_tipo: s(fd, "pix_tipo") || "cnpj", pix_nome: s(fd, "pix_nome"), pix_cidade: s(fd, "pix_cidade"), whatsapp_agencia: s(fd, "whatsapp_agencia"), meta_clientes: n(fd, "meta_clientes") ?? 30, meta_anual: n(fd, "meta_anual"), cnpj: s(fd, "cnpj"), codigo_servico: s(fd, "codigo_servico"), descricao_servico: s(fd, "descricao_servico"), atualizado_em: new Date().toISOString() })
+    .update({ nome_agencia: s(fd, "nome_agencia") || "Rhema", chave_pix: s(fd, "chave_pix"), pix_tipo: s(fd, "pix_tipo") || "cnpj", pix_nome: s(fd, "pix_nome"), pix_cidade: s(fd, "pix_cidade"), whatsapp_agencia: s(fd, "whatsapp_agencia"), meta_clientes: n(fd, "meta_clientes") ?? 30, cnpj: s(fd, "cnpj"), codigo_servico: s(fd, "codigo_servico"), descricao_servico: s(fd, "descricao_servico"), atualizado_em: new Date().toISOString() })
     .eq("id", 1);
+  // Metas por ano (campos meta_AAAA). Guardadas em metas_ano; a do próximo ano também fica em meta_anual enquanto a tabela não existir.
+  const metas: Record<string, number> = {};
+  for (const [k] of fd.entries()) if (/^meta_\d{4}$/.test(k)) { const v = n(fd, k); if (v != null) metas[k.slice(5)] = v; }
+  if (Object.keys(metas).length) {
+    const { data: atual } = await db().from("config").select("*").eq("id", 1).single();
+    const { error } = await db().from("config").update({ metas_ano: { ...(atual?.metas_ano || {}), ...metas } }).eq("id", 1);
+    if (error && metas["2027"] != null) await db().from("config").update({ meta_anual: metas["2027"] }).eq("id", 1);
+  }
   revalidatePath("/painel/config");
+  revalidatePath("/painel/geral");
 }
 
 export async function salvarCobrancaDetalhada(fd: FormData) {

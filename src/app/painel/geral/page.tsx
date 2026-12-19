@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { CampoMes, CampoData } from "@/components/Campos";
-import { brl, hojeISO, limitesMes, mesAtual, nomeMes, ETAPAS, FINALIZADAS, corCliente, dataBR } from "@/lib/format";
+import { metaDoAno, brl, hojeISO, limitesMes, mesAtual, nomeMes, ETAPAS, FINALIZADAS, corCliente, dataBR } from "@/lib/format";
 import Avatar from "@/components/Avatar";
 import { decidirRenovacao, registrarContato } from "../actions-gestao";
 import { Barras } from "@/components/Graficos";
@@ -35,7 +35,7 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
     d.from("tarefas").select("id,titulo,etapa,prazo,editor_id,data_publicacao,aprovado_em,cliente:clientes(id,nome,cor,logo_url)").or(`etapa.neq.publicado,data_publicacao.gte.${ini}`),
     d.from("cobrancas").select("valor,status,vencimento,competencia,pago_em").gte("competencia", `${ano}-01-01`).lte("competencia", `${ano}-12-31`),
     d.from("perfis").select("id,nome,email,papel,capacidade_semanal").eq("ativo", true),
-    d.from("config").select("meta_clientes,meta_anual").eq("id", 1).single(),
+    d.from("config").select("*").eq("id", 1).single(),
   ]);
   const { data: desp } = await d.from("despesas").select("valor,data,pago").gte("data", `${ano}-01-01`).lte("data", `${ano}-12-31`);
   const cs = clientes || [];
@@ -68,7 +68,7 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
   const saidasAno = soma(desp || []);
   const mesAnt = mudaMes(-1);
   const faturadoAnt = soma(cb.filter((c) => (c.competencia || "").startsWith(mesAnt)));
-  const metaAno = Number(conf?.meta_anual || 0);
+  const metaAno = metaDoAno(conf, ano);
   const pctMeta = metaAno ? Math.min(100, Math.round((recebidoAno / metaAno) * 100)) : 0;
   const mesesRestantes = mes.startsWith(ano) ? 12 - Number(mes.slice(5, 7)) + 1 : 12;
   const faltaMeta = Math.max(0, metaAno - recebidoAno);
@@ -93,7 +93,7 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
           <div className="ma-txt">
             <span className="rot"><CalendarRange size={15} />Recebido em {ano}</span>
             <b>{brl(recebidoAno)}</b>
-            <small>{metaAno ? `${pctMeta}% da meta de ${brl(metaAno)}` : <>Defina a meta do ano em <a href="/painel/config">Configurações</a></>}</small>
+            <small>{metaAno ? `${pctMeta}% da meta de ${brl(metaAno)}` : <>Defina a meta de {ano} em <a href="/painel/config">Configurações</a></>}</small>
           </div>
           {metaAno > 0 && (
             <div className="ma-barra">
