@@ -396,3 +396,15 @@ dialog.janela .jb { padding: 20px; }
 .agendinha-box .seta { transition: transform .2s; color: var(--suave); }
 .agendinha-box[open] .seta { transform: rotate(180deg); }
 .agendinha-box[open] > summary { margin-bottom: 10px; }
+
+/* Painéis fechadinhos */
+.dobra { padding-top: 14px; padding-bottom: 14px; }
+.dobra > summary { list-style: none; cursor: pointer; margin: 0; }
+.dobra > summary::-webkit-details-marker { display: none; }
+.dobra > summary h2 { display: flex; align-items: center; gap: 8px; margin: 0; }
+.dobra-ic { display: inline-flex; color: var(--lavanda, #c9a6f5); }
+.dobra-ic svg { width: 17px; height: 17px; }
+.dobra .seta { transition: transform .2s; color: var(--suave); flex: none; }
+.dobra[open] .seta { transform: rotate(180deg); }
+.dobra-corpo { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
+.dobra:not([open]):hover { background: rgba(255,255,255,.04); }

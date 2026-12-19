@@ -5,8 +5,9 @@ import AtivarNotificacoes from "@/components/Notificacoes";
 import Avisos from "@/components/Avisos";
 import { requireAdmin } from "@/lib/session";
 import Avatar from "@/components/Avatar";
+import Dobra from "@/components/Dobra";
 import { corCliente } from "@/lib/format";
-import { Hourglass, Eye, AlertTriangle, Wallet, ChevronLeft, ChevronRight, Film, Image as Foto, GalleryHorizontal, Smartphone, CalendarClock, Video, ChevronDown } from "lucide-react";
+import { Hourglass, Eye, AlertTriangle, Wallet, ChevronLeft, ChevronRight, Film, Image as Foto, GalleryHorizontal, Smartphone, CalendarClock, Video, ChevronDown, Bell, FileSignature, Handshake, UserCog, LayoutGrid, Gauge, CalendarDays } from "lucide-react";
 import { decidirRenovacao, registrarContato } from "./actions-gestao";
 
 export default async function MinhaSemana({ searchParams }: { searchParams: Promise<{ dia?: string; ver?: string }> }) {
@@ -76,9 +77,8 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
         </div>
       </div>
 
-      <section className="semana" aria-label="Posts e compromissos da semana">
+      <section className="semana" aria-label="Gravações e reuniões da semana">
         {diasSemana.map((dia) => {
-          const ps = (posts || []).filter((t: any) => t.data_publicacao === dia);
           const cs = (compsSemana || []).filter((c: any) => diaDe(c.inicio) === dia);
           return (
             <div key={dia} className={`dia ${dia === hoje ? "hoje" : ""}`}>
@@ -86,13 +86,7 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
               {cs.map((c: any) => (
                 <a key={c.id} href="/painel/agenda" className="ev grav" title={`${c.titulo} · ${c.cliente?.nome || ""}`}>{horaBR(c.inicio)} {c.tipo === "gravacao" ? "Gravação" : c.tipo === "call" ? "Call" : "Reunião"} · {c.cliente?.nome}</a>
               ))}
-              {ps.slice(0, 5).map((t: any) => (
-                <a key={t.id} href={`/painel/tarefas/${t.id}`} className="ev" style={{ opacity: t.etapa === "publicado" ? 0.55 : 1, ["--c" as any]: corCliente(t.cliente) }} title={`${t.titulo} · ${t.cliente?.nome}`}>
-                  <Avatar c={t.cliente} size={16} />{t.cliente?.nome}
-                </a>
-              ))}
-              {ps.length > 5 && <span className="muted">+{ps.length - 5} posts</span>}
-              {!ps.length && !cs.length && <span className="vazio">Livre</span>}
+              {!cs.length && <span className="vazio">Livre</span>}
             </div>
           );
         })}
@@ -117,8 +111,7 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
         const urgTot = linhas.reduce((a, l) => a + l.urg.length, 0);
         const link = `${base}/entrar?volta=/app/aprovacoes`;
         return (
-          <details className="card agendinha-box">
-            <summary className="card-cab"><h2><Hourglass size={16} style={{ verticalAlign: -2, marginRight: 6 }} />Agendinha dos clientes</h2><span className="row" style={{ gap: 8 }}>{urgTot > 0 && <span className="tag erro">{urgTot} urgente{urgTot > 1 ? "s" : ""}</span>}<span className={`tag ${totAg ? "warn" : "ok"}`}>{totAg ? `${totAg} p/ aprovar` : "aprovações em dia"}</span><ChevronDown size={18} className="seta" /></span></summary>
+          <Dobra titulo="Agendinha dos clientes" icone={<Hourglass />} resumo={<>{urgTot > 0 && <span className="tag erro">{urgTot} urgente{urgTot > 1 ? "s" : ""}</span>}<span className={`tag ${totAg ? "warn" : "ok"}`}>{totAg ? `${totAg} p/ aprovar` : "aprovações em dia"}</span></>}>
             <div className="agendinha">
               {linhas.map(({ c, aguardando, urg, programados, aprovados, producao, prox, semana }) => {
                 const n = aguardando.length;
@@ -142,7 +135,7 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
                 );
               })}
             </div>
-          </details>
+          </Dobra>
         );
       })()}
 
@@ -156,8 +149,8 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
         const icone = (f?: string) => { const x = (f || "").toLowerCase(); return x.includes("carross") ? GalleryHorizontal : x.includes("foto") ? Foto : x.includes("story") ? Smartphone : x.includes("grava") ? Video : Film; };
         const corEtapa: Record<string, string> = { publicado: "#7ee2b8", agendado: "#2dd4bf", aprovacao: "#ffc857", ajuste: "#ff7a9c", revisao: "#e879f9", edicao: "#a78bfa", gravacao: "#ff9f6b", roteiro: "#5ecbff" };
         return (
-          <section className="card">
-            <div className="card-cab"><h2>Agenda por cliente</h2><span className="legenda"><span><i style={{ background: "#ffc857" }} />esperando aprovação</span><span><i style={{ background: "#2dd4bf" }} />programado</span><span><i style={{ background: "#7ee2b8" }} />publicado</span><span><i style={{ background: "#a78bfa" }} />em produção</span></span></div>
+          <Dobra titulo="Posts da semana por cliente" icone={<CalendarDays />} resumo={<span className="tag brand">{(posts || []).length + (progs || []).length} posts</span>}>
+            <div className="card-cab"><span /><span className="legenda"><span><i style={{ background: "#ffc857" }} />esperando aprovação</span><span><i style={{ background: "#2dd4bf" }} />programado</span><span><i style={{ background: "#7ee2b8" }} />publicado</span><span><i style={{ background: "#a78bfa" }} />em produção</span></span></div>
             <div className="tablebox">
               <table className="agenda-cli">
                 <thead><tr><th>Cliente</th>{diasSemana.map((dia) => <th key={dia} className={dia === hoje ? "hoje" : ""}>{dataBR(dia, { weekday: "short" }).replace(".", "")} {dia.slice(8, 10)}</th>)}</tr></thead>
@@ -185,25 +178,26 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
                 </tbody>
               </table>
             </div>
-          </section>
+          </Dobra>
         );
       })()}
 
-      <div className="kpis">
+      <Dobra titulo="Números da semana" icone={<Gauge />} resumo={<>{atrasadas.length > 0 && <span className="tag erro">{atrasadas.length} atrasada{atrasadas.length > 1 ? "s" : ""}</span>}<span className="tag">{brl(aReceber)} a receber</span></>}>
+      <div className="kpis" style={{ marginBottom: 0 }}>
         <a href="/painel/producao?f=aprovacao" className="kpi ambar"><span className="rot"><Hourglass />Com o cliente</span><span className="big">{aprovacao.length}</span><span className="sub">esperando aprovação</span></a>
         <a href="/painel/producao?f=revisar" className="kpi magenta"><span className="rot"><Eye />Para você revisar</span><span className="big">{revisao.length}</span><span className="sub">edições entregues</span></a>
         <a href="/painel/producao?f=atrasados" className={`kpi ${atrasadas.length ? "rosa" : "menta"}`}><span className="rot"><AlertTriangle />Atrasadas</span><span className="big">{atrasadas.length}</span><span className="sub">{atrasadas.length ? "precisam de atenção" : "tudo em dia"}</span></a>
         <a href="/painel/financeiro?aba=cobrancas" className="kpi ceu"><span className="rot"><Wallet />A receber no mês</span><span className="big">{brl(aReceber)}</span><span className="sub">{ativos || 0} clientes ativos</span></a>
       </div>
+      </Dobra>
 
       <AtivarNotificacoes compacto />
-      <Avisos perfilId={eu.id} limite={6} />
+      <Avisos perfilId={eu.id} limite={6} dobra />
 
       {(contratosAlerta.length > 0 || (leadsAbertos || []).length > 0) && (
-        <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))" }}>
+        <>
           {contratosAlerta.length > 0 && (
-            <section className="card">
-              <h2>Contratos para decidir</h2>
+            <Dobra titulo="Contratos para decidir" icone={<FileSignature />} resumo={<span className="tag warn">{contratosAlerta.length}</span>}>
               {contratosAlerta.map((c: any) => {
                 const venc = c.fim < hoje;
                 const dd = Math.abs(Math.round((new Date(c.fim + "T12:00:00").getTime() - new Date(hoje + "T12:00:00").getTime()) / 864e5));
@@ -219,25 +213,24 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
                   </div>
                 );
               })}
-            </section>
+            </Dobra>
           )}
           {(leadsAbertos || []).length > 0 && (
-            <section className="card">
-              <div className="row between"><h2>Leads parados</h2><a href="/painel/crm" className="btn sec sm">Abrir CRM</a></div>
+            <Dobra titulo="Leads parados" icone={<Handshake />} resumo={<span className="tag warn">{leadsAbertos!.length}</span>}>
+              <a href="/painel/crm" className="btn sec sm" style={{ alignSelf: "flex-start" }}>Abrir CRM</a>
               {leadsAbertos!.map((l) => (
                 <div key={l.id} className="linha-item">
                   <span>{l.nome}{l.empresa && l.empresa !== l.nome ? ` · ${l.empresa}` : ""} <span className="tag warn">{Math.floor((Date.now() - new Date(l.atualizado_em).getTime()) / 864e5)} dias</span></span>
                   <form action={registrarContato}><input type="hidden" name="id" value={l.id} /><button className="btn sec sm">Fiz contato</button></form>
                 </div>
               ))}
-            </section>
+            </Dobra>
           )}
-        </div>
+        </>
       )}
 
-      <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))" }}>
-        <section className="card">
-          <h2>Com você</h2>
+      <>
+        <Dobra titulo="Com você" icone={<Eye />} resumo={<span className={`tag ${revisao.length ? "brand" : "ok"}`}>{revisao.length ? `${revisao.length} p/ revisar` : "nada"}</span>}>
           {revisao.length === 0 && <p className="muted">Nada para revisar.</p>}
           {revisao.map((t: any) => (
             <div key={t.id} className="linha-item">
@@ -245,10 +238,9 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
               <span className="tag brand">Revisar</span>
             </div>
           ))}
-        </section>
+        </Dobra>
 
-        <section className="card">
-          <h2>Com a equipe</h2>
+        <Dobra titulo="Com a equipe" icone={<UserCog />} resumo={<span className={`tag ${atrasadas.length ? "erro" : "ok"}`}>{atrasadas.length ? `${atrasadas.length} atrasada${atrasadas.length > 1 ? "s" : ""}` : "em dia"}</span>}>
           {[...porEditor.entries()].map(([id, qtd]) => (
             <div key={id} className="linha-item"><span>{nomeEd(id)}</span><span className="tag">{qtd} em edição</span></div>
           ))}
@@ -260,10 +252,8 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
             </div>
           ))}
           {porEditor.size === 0 && atrasadas.length === 0 && <p className="muted">Tudo em dia.</p>}
-        </section>
-
-
-      </div>
+        </Dobra>
+      </>
     </>
   );
 }
