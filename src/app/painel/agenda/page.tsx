@@ -5,11 +5,11 @@ import { criarCompromisso, marcarRealizado, apagar } from "../actions";
 import { salvarTipoAgendamento } from "../actions-google";
 import CopyButton from "@/components/CopyButton";
 import { baseUrl, DIAS } from "@/lib/format";
-import { googleConectado } from "@/lib/google";
+import { googleConectado, eventosDoPeriodo } from "@/lib/google";
 import Janela from "@/components/Janela";
 import Dobra from "@/components/Dobra";
 import { mesAtual, nomeMes } from "@/lib/format";
-import { Plus, ChevronLeft, ChevronRight, Video, Users, Phone, Link2, List, MapPin } from "lucide-react";
+import { Plus, ChevronLeft, ChevronRight, Video, Users, Phone, Link2, List, MapPin, CalendarDays as CalendarIcon } from "lucide-react";
 
 const TIPOS: Record<string, string> = { gravacao: "Gravação", reuniao: "Reunião", call: "Call" };
 const COR: Record<string, string> = { gravacao: "#ffc857", reuniao: "#c9a6f5", call: "#5ecbff" };
@@ -36,6 +36,8 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
   q = sp.antigos ? q.lt("inicio", hojeISO()).limit(50) : q.gte("inicio", hojeISO());
   const base = await baseUrl();
   const google = await googleConectado();
+  const idsDaPlataforma = new Set((doMes || []).map((c: any) => c.google_event_id).filter(Boolean));
+  const doGoogle = google ? ((await eventosDoPeriodo(`${dias[0]}T00:00:00-03:00`, `${dias[dias.length - 1]}T23:59:59-03:00`).catch(() => null)) || []).filter((e) => !idsDaPlataforma.has(e.id)) : [];
   const { data: tipos } = await d.from("tipos_agendamento").select("*").order("criado_em");
   const [{ data: comps }, { data: clientes }, { data: marcas }] = await Promise.all([
     q,
@@ -87,13 +89,16 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
                     </Janela>
                   );
                 })}
+                {doGoogle.filter((e) => diaSP(e.inicio) === dia).map((e) => (
+                  <a key={e.id} href={e.meet || e.link} target="_blank" className="cal-ev" title={`Google Agenda: ${e.titulo}`}><span className="cal-ev-in" style={{ ["--e" as any]: "#7ee2b8" }}><CalendarIcon size={12} />{e.diaInteiro ? "" : `${horaBR(e.inicio)} `}{e.titulo}</span></a>
+                ))}
               </div>
             );
           })}
         </div>
-        <div className="legenda"><span><i style={{ background: COR.gravacao }} />Gravação</span><span><i style={{ background: COR.reuniao }} />Reunião</span><span><i style={{ background: COR.call }} />Call</span><span><i style={{ background: "rgba(255,255,255,.25)" }} />posts do dia (abre Entregas)</span></div>
+        <div className="legenda"><span><i style={{ background: COR.gravacao }} />Gravação</span><span><i style={{ background: COR.reuniao }} />Reunião</span><span><i style={{ background: COR.call }} />Call</span>{google && <span><i style={{ background: "#7ee2b8" }} />Google Agenda</span>}<span><i style={{ background: "rgba(255,255,255,.25)" }} />posts do dia (abre Entregas)</span></div>
       </section>
-      {!google && <p className="tag warn" style={{ alignSelf: "flex-start" }}>Google Agenda ainda não conectado: os links funcionam, mas sem conferir sua agenda e sem criar o evento. Conecte em Configurações.</p>}
+      {!google && <a href="/painel/config#google" className="tag warn" style={{ alignSelf: "flex-start" }}>Google Agenda não conectada · conectar</a>}
 
       <Dobra titulo="Links de agendamento" icone={<Link2 />} resumo={<span className="tag">{(tipos || []).length}</span>}>
         <p className="muted">Mande pelo WhatsApp. A pessoa escolhe um horário livre, e o evento entra na sua agenda e na dela. Para clientes, use o botão "Agendar" na ficha do cliente: o link já vai com o nome dele.</p>

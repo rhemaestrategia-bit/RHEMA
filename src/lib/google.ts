@@ -126,6 +126,18 @@ export async function apagarEvento(id: string) {
   await g(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(cal)}/events/${id}?sendUpdates=all`, { method: "DELETE" });
 }
 
+export type EventoGoogle = { id: string; titulo: string; inicio: string; diaInteiro: boolean; local?: string; link?: string; meet?: string };
+export async function eventosDoPeriodo(inicio: string, fim: string): Promise<EventoGoogle[] | null> {
+  const cal = await calendarId();
+  const p = new URLSearchParams({ timeMin: inicio, timeMax: fim, singleEvents: "true", orderBy: "startTime", maxResults: "250", timeZone: "America/Sao_Paulo" });
+  const j: any = await g(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(cal)}/events?${p}`);
+  if (!j) return null;
+  return (j.items || []).filter((e: any) => e.status !== "cancelled").map((e: any) => ({
+    id: e.id, titulo: e.summary || "(sem título)", inicio: e.start?.dateTime || `${e.start?.date}T12:00:00-03:00`, diaInteiro: !e.start?.dateTime,
+    local: e.location, link: e.htmlLink, meet: e.hangoutLink,
+  }));
+}
+
 // ---------- Drive ----------
 async function criarPasta(nome: string, pai?: string | null) {
   const j: any = await g("https://www.googleapis.com/drive/v3/files?fields=id,webViewLink", {
