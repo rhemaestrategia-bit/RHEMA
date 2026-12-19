@@ -67,7 +67,7 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
       <div className="titulo">
         <div>
           <p className="data">{ref === hoje ? dataBR(hoje, { weekday: "long", day: "numeric", month: "long" }) : `Semana de ${dataBR(diasSemana[0], { day: "2-digit", month: "2-digit" })} a ${dataBR(diasSemana[6], { day: "2-digit", month: "2-digit", year: "numeric" })}`}</p>
-          <h1>Minha semana</h1>
+          <h1>Dia a dia</h1>
         </div>
         <div className="row">
           <a className="icone-btn" href={`/painel?dia=${mudaSemana(-1)}`} title="Semana anterior" aria-label="Semana anterior"><ChevronLeft /></a>
@@ -182,52 +182,10 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
         );
       })()}
 
-      <Dobra titulo="Números da semana" icone={<Gauge />} resumo={<>{atrasadas.length > 0 && <span className="tag erro">{atrasadas.length} atrasada{atrasadas.length > 1 ? "s" : ""}</span>}<span className="tag">{brl(aReceber)} a receber</span></>}>
-      <div className="kpis" style={{ marginBottom: 0 }}>
-        <a href="/painel/producao?f=aprovacao" className="kpi ambar"><span className="rot"><Hourglass />Com o cliente</span><span className="big">{aprovacao.length}</span><span className="sub">esperando aprovação</span></a>
-        <a href="/painel/producao?f=revisar" className="kpi magenta"><span className="rot"><Eye />Para você revisar</span><span className="big">{revisao.length}</span><span className="sub">edições entregues</span></a>
-        <a href="/painel/producao?f=atrasados" className={`kpi ${atrasadas.length ? "rosa" : "menta"}`}><span className="rot"><AlertTriangle />Atrasadas</span><span className="big">{atrasadas.length}</span><span className="sub">{atrasadas.length ? "precisam de atenção" : "tudo em dia"}</span></a>
-        <a href="/painel/financeiro?aba=cobrancas" className="kpi ceu"><span className="rot"><Wallet />A receber no mês</span><span className="big">{brl(aReceber)}</span><span className="sub">{ativos || 0} clientes ativos</span></a>
-      </div>
-      </Dobra>
 
       <AtivarNotificacoes compacto />
       <Avisos perfilId={eu.id} limite={6} dobra />
 
-      {(contratosAlerta.length > 0 || (leadsAbertos || []).length > 0) && (
-        <>
-          {contratosAlerta.length > 0 && (
-            <Dobra titulo="Contratos para decidir" icone={<FileSignature />} resumo={<span className="tag warn">{contratosAlerta.length}</span>}>
-              {contratosAlerta.map((c: any) => {
-                const venc = c.fim < hoje;
-                const dd = Math.abs(Math.round((new Date(c.fim + "T12:00:00").getTime() - new Date(hoje + "T12:00:00").getTime()) / 864e5));
-                return (
-                  <div key={c.id} className="stack linha-item" style={{ gap: 8, alignItems: "stretch" }}>
-                    <div className="row between"><a href={`/painel/clientes/${c.cliente?.id}`}><b>{c.cliente?.nome}</b> · {c.titulo}</a><span className={`tag ${venc ? "erro" : "warn"}`}>{venc ? `Vencido há ${dd} dia(s)` : `Vence em ${dd} dia(s)`}</span></div>
-                    <form action={decidirRenovacao} className="row" style={{ gap: 6 }}>
-                      <input type="hidden" name="id" value={c.id} />
-                      <button className="btn sm" name="renovacao" value="renovar">Renovar</button>
-                      <button className="btn sec sm" name="renovacao" value="finalizar">Finalizado</button>
-                      <button className={`btn sec sm`} name="renovacao" value="indefinido">{c.renovacao === "indefinido" ? "Ainda não sei ✓" : "Ainda não sei"}</button>
-                    </form>
-                  </div>
-                );
-              })}
-            </Dobra>
-          )}
-          {(leadsAbertos || []).length > 0 && (
-            <Dobra titulo="Leads parados" icone={<Handshake />} resumo={<span className="tag warn">{leadsAbertos!.length}</span>}>
-              <a href="/painel/crm" className="btn sec sm" style={{ alignSelf: "flex-start" }}>Abrir CRM</a>
-              {leadsAbertos!.map((l) => (
-                <div key={l.id} className="linha-item">
-                  <span>{l.nome}{l.empresa && l.empresa !== l.nome ? ` · ${l.empresa}` : ""} <span className="tag warn">{Math.floor((Date.now() - new Date(l.atualizado_em).getTime()) / 864e5)} dias</span></span>
-                  <form action={registrarContato}><input type="hidden" name="id" value={l.id} /><button className="btn sec sm">Fiz contato</button></form>
-                </div>
-              ))}
-            </Dobra>
-          )}
-        </>
-      )}
 
       <>
         <Dobra titulo="Com você" icone={<Eye />} resumo={<span className={`tag ${revisao.length ? "brand" : "ok"}`}>{revisao.length ? `${revisao.length} p/ revisar` : "nada"}</span>}>

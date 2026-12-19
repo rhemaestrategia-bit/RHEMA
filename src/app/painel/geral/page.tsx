@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { brl, hojeISO, limitesMes, mesAtual, nomeMes, ETAPAS, FINALIZADAS, corCliente, dataBR } from "@/lib/format";
 import Avatar from "@/components/Avatar";
+import { decidirRenovacao, registrarContato } from "../actions-gestao";
 import { Barras } from "@/components/Graficos";
 import { ChevronLeft, ChevronRight, TrendingUp, BadgeDollarSign, ArrowDownCircle, PiggyBank, CalendarRange, Users, FileSignature, Repeat, Handshake, AlertTriangle, Wallet, Clapperboard, UserCog } from "lucide-react";
 
@@ -28,8 +29,8 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
   const em30 = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
   const [{ data: clientes }, { data: contratos }, { data: leads }, { data: tarefas }, { data: cobr }, { data: perfis }, { data: conf }] = await Promise.all([
     d.from("clientes").select("id,nome,cor,logo_url,status,tipo,valor_mensal"),
-    d.from("contratos").select("id,cliente_id,status,inicio,fim,valor,criado_em,titulo"),
-    d.from("leads").select("id,etapa,valor,atualizado_em"),
+    d.from("contratos").select("id,cliente_id,status,inicio,fim,valor,criado_em,titulo,renovacao"),
+    d.from("leads").select("id,nome,empresa,etapa,valor,atualizado_em"),
     d.from("tarefas").select("id,titulo,etapa,prazo,editor_id,data_publicacao,aprovado_em,cliente:clientes(id,nome,cor,logo_url)").or(`etapa.neq.publicado,data_publicacao.gte.${ini}`),
     d.from("cobrancas").select("valor,status,vencimento,competencia,pago_em").gte("competencia", `${ano}-01-01`).lte("competencia", `${ano}-12-31`),
     d.from("perfis").select("id,nome,email,papel,capacidade_semanal").eq("ativo", true),
@@ -42,10 +43,11 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
   const cts = contratos || [];
   const vigentes = cts.filter((c) => ["ativo", "assinado"].includes(c.status));
   const fechadosAno = cts.filter((c) => (c.inicio || c.criado_em || "").startsWith(ano) && c.status !== "cancelado" && c.status !== "rascunho").length;
-  const vencendo = vigentes.filter((c) => c.fim && c.fim <= em30).sort((a, b) => a.fim.localeCompare(b.fim));
+  const vencendo = vigentes.filter((c) => c.fim && c.fim <= em30 && c.renovacao !== "renovar").sort((a, b) => a.fim.localeCompare(b.fim));
   const semContrato = ativos.filter((c) => !vigentes.some((v) => v.cliente_id === c.id));
   const ls = leads || [];
   const emContato = ls.filter((l) => !["ganho", "perdido"].includes(l.etapa));
+  const parados = emContato.filter((l) => l.atualizado_em && l.atualizado_em < new Date(Date.now() - 14 * 864e5).toISOString()).sort((a, b) => a.atualizado_em.localeCompare(b.atualizado_em)).slice(0, 8);
   const ts = tarefas || [];
   const abertas = ts.filter((t) => !FINALIZADAS.includes(t.etapa));
   const atrasadas = abertas.filter((t) => t.prazo && t.prazo < hoje && t.etapa !== "aprovacao");
@@ -144,18 +146,36 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
         </section>
 
         <section className="card">
-          <div className="card-cab"><h2>Contratos</h2></div>
+          <div className="card-cab"><h2>Contratos para decidir</h2></div>
           {vencendo.length ? vencendo.map((c) => {
             const cli = cs.find((x) => x.id === c.cliente_id);
             const venc = c.fim < hoje;
             return (
-              <a key={c.id} href={`/painel/clientes/${c.cliente_id}?aba=contratos`} className="linha-item" style={{ color: "#fff" }}>
-                <span className="cli"><Avatar c={cli} size={24} /><span>{cli?.nome}</span></span>
-                <span className={`tag ${venc ? "erro" : "warn"}`}>{venc ? "venceu" : "vence"} {dataBR(c.fim, { day: "2-digit", month: "2-digit" })}</span>
-              </a>
+              <div key={c.id} className="stack linha-item" style={{ gap: 8, alignItems: "stretch" }}>
+                <div className="row between">
+                  <a href={`/painel/clientes/${c.cliente_id}?aba=contratos`} className="cli" style={{ color: "#fff" }}><Avatar c={cli} size={24} /><span>{cli?.nome}</span></a>
+                  <span className={`tag ${venc ? "erro" : "warn"}`}>{venc ? "venceu" : "vence"} {dataBR(c.fim, { day: "2-digit", month: "2-digit" })}</span>
+                </div>
+                <form action={decidirRenovacao} className="row" style={{ gap: 6 }}>
+                  <input type="hidden" name="id" value={c.id} />
+                  <button className="btn sm" name="renovacao" value="renovar">Renovar</button>
+                  <button className="btn sec sm" name="renovacao" value="finalizar">Finalizado</button>
+                  <button className="btn sec sm" name="renovacao" value="indefinido">{c.renovacao === "indefinido" ? "Ainda não sei ✓" : "Ainda não sei"}</button>
+                </form>
+              </div>
             );
           }) : <div className="vazio-box">Nenhum contrato vencendo nos próximos 30 dias.</div>}
           <div className="legenda"><span><i style={{ background: "#7ee2b8" }} />Vigentes <b style={{ color: "#fff" }}>{vigentes.length}</b></span><span><i style={{ background: "#ffc857" }} />Vencendo <b style={{ color: "#fff" }}>{vencendo.length}</b></span><span><i style={{ background: "#a78bfa" }} />Rascunhos <b style={{ color: "#fff" }}>{cts.filter((c) => c.status === "rascunho").length}</b></span></div>
+        </section>
+
+        <section className="card">
+          <div className="card-cab"><h2>Leads parados</h2><a href="/painel/crm" className="apagado">abrir CRM</a></div>
+          {parados.length ? parados.map((l) => (
+            <div key={l.id} className="linha-item">
+              <span>{l.nome}{l.empresa && l.empresa !== l.nome ? ` · ${l.empresa}` : ""} <span className="tag warn">{Math.floor((Date.now() - new Date(l.atualizado_em).getTime()) / 864e5)} dias</span></span>
+              <form action={registrarContato}><input type="hidden" name="id" value={l.id} /><button className="btn sec sm">Fiz contato</button></form>
+            </div>
+          )) : <div className="vazio-box">Nenhum lead parado há mais de 14 dias.</div>}
         </section>
 
         <section className="card">

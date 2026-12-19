@@ -45,6 +45,7 @@ export async function decidirRenovacao(fd: FormData) {
   if (decisao === "finalizar") upd.status = "concluido";
   await db().from("contratos").update(upd).eq("id", id);
   revalidatePath("/painel");
+  revalidatePath("/painel/geral");
 }
 
 export async function salvarEntregavel(fd: FormData) {
@@ -111,6 +112,7 @@ export async function registrarContato(fd: FormData) {
   await db().from("leads").update({ atualizado_em: new Date().toISOString() }).eq("id", s(fd, "id"));
   revalidatePath("/painel/crm");
   revalidatePath("/painel");
+  revalidatePath("/painel/geral");
 }
 
 export async function converterLead(fd: FormData) {
