@@ -74,20 +74,30 @@ export default async function Instagram({ igId, mes, clienteId }: { igId: string
             <div className={`kpi ${taxaSaida > 12 ? "rosa" : taxaSaida > 7 ? "ambar" : "menta"}`}><span className="rot">Taxa de saída</span><span className="big">{sViews ? `${taxaSaida.toFixed(1)}%` : "—"}</span><span className="sub">{taxaSaida > 12 ? "alta: o começo não está segurando" : taxaSaida > 7 ? "atenção" : "boa retenção"}</span></div>
             <div className="kpi"><span className="rot">Respostas e visitas</span><span className="big">{compacto(sResp)}</span><span className="sub">{compacto(sVisitas)} visitas ao perfil</span></div>
           </div>
-          <div className="stories">
-            {st.slice(0, 18).map((x) => {
-              const saida = x.views ? ((x.saidas || 0) / x.views) * 100 : 0;
-              return (
-                <a key={x.id} href={x.link || undefined} target="_blank" className="story">
-                  <div className="img">{x.capa ? <img src={x.capa} alt="" /> : null}<span className="dt">{new Date(x.publicado_em).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span></div>
-                  <div className="info">
-                    <span><Eye size={11} /> {compacto(x.views || 0)} · alc. {compacto(x.alcance || 0)}</span>
-                    <span style={{ color: saida > 12 ? "var(--rosa)" : saida > 7 ? "var(--ambar)" : "var(--menta)" }}>saída {saida.toFixed(0)}%</span>
-                    <span className="apagado">{x.respostas || 0} resp. · {x.avancos || 0} avanços</span>
-                  </div>
-                </a>
-              );
-            })}
+          <div className="tablebox">
+            <table>
+              <thead><tr><th>Publicado</th><th className="num">Visualizações</th><th className="num">Alcance</th><th className="num">Saídas</th><th className="num">Avanços</th><th className="num">Voltas</th><th className="num">Próximo perfil</th><th className="num">Respostas</th><th className="num">Compart.</th><th className="num">Visitas ao perfil</th><th className="num">Seguidores ganhos</th></tr></thead>
+              <tbody>
+                {st.map((x) => {
+                  const saida = x.views ? ((x.saidas || 0) / x.views) * 100 : 0;
+                  return (
+                    <tr key={x.id}>
+                      <td>{new Date(x.publicado_em).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} <span className="apagado">· {x.tipo}</span></td>
+                      <td className="num"><b>{compacto(x.views || 0)}</b></td>
+                      <td className="num">{compacto(x.alcance || 0)}</td>
+                      <td className="num"><b style={{ color: saida > 12 ? "var(--rosa)" : saida > 7 ? "var(--ambar)" : "var(--menta)" }}>{x.saidas || 0} · {saida.toFixed(0)}%</b></td>
+                      <td className="num">{x.avancos || 0}</td>
+                      <td className="num">{x.voltas || 0}</td>
+                      <td className="num">{x.proximo || 0}</td>
+                      <td className="num">{x.respostas || 0}</td>
+                      <td className="num">{x.compart || 0}</td>
+                      <td className="num">{x.visitas_perfil || 0}</td>
+                      <td className="num">{x.seguidores_ganhos || 0}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         </>
       ) : <div className="vazio-box">Nenhum story salvo neste mês ainda. A partir de agora, os stories do ar entram aqui todo dia.</div>}
