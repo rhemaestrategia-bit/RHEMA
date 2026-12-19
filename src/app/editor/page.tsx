@@ -1,3 +1,4 @@
+import IdentidadeMarca from "@/components/IdentidadeMarca";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/session";
 import { dataBR, etapaNome, hojeISO, limitesMes, mesAtual, nomeMes } from "@/lib/format";
@@ -14,7 +15,7 @@ export default async function Editor() {
   const mes = mesAtual();
   const { ini, prox } = limitesMes(mes);
   const [{ data: tarefas }, { data: aprovadas }, { data: eventos }] = await Promise.all([
-    d.from("tarefas").select("*,cliente:clientes(nome),marca:marcas(nome,ficha,drive_url)").eq("editor_id", p.id).in("etapa", ["roteiro", "gravacao", "edicao", "ajuste", "revisao"]).order("prazo", { ascending: true, nullsFirst: false }),
+    d.from("tarefas").select("*,cliente:clientes(nome),marca:marcas(nome,ficha,drive_url,cores,fonte_titulo,fonte_texto,logo_url)").eq("editor_id", p.id).in("etapa", ["roteiro", "gravacao", "edicao", "ajuste", "revisao"]).order("prazo", { ascending: true, nullsFirst: false }),
     d.from("tarefas").select("id").eq("editor_id", p.id).gte("aprovado_em", ini).lt("aprovado_em", prox),
     d.from("tarefa_eventos").select("tarefa_id,autor,mensagem,criado_em").eq("tipo", "comentario").order("criado_em", { ascending: false }).limit(200),
   ]);
@@ -54,7 +55,7 @@ export default async function Editor() {
             <p className="muted">{t.formato}{t.redes ? ` · ${t.redes}` : ""}{t.prazo ? ` · prazo ${dataBR(t.prazo, { weekday: "short", day: "2-digit", month: "2-digit" })}` : ""}</p>
             {t.briefing && <p style={{ whiteSpace: "pre-wrap" }}><b>Briefing:</b> {t.briefing}</p>}
             {coms.map((c, i) => <p key={i} className="aviso"><b>{c.autor}:</b> {c.mensagem}</p>)}
-            {t.marca?.ficha && <details><summary style={{ cursor: "pointer" }}><b>Ficha da marca</b></summary><p style={{ whiteSpace: "pre-wrap" }}>{t.marca.ficha}</p></details>}
+            {t.marca && (t.marca.ficha || t.marca.cores || t.marca.fonte_titulo) && <details><summary style={{ cursor: "pointer" }}><b>Identidade de {t.marca.nome}</b></summary><IdentidadeMarca m={t.marca} /></details>}
             <div className="row">
               {pasta ? <a className="btn sec" href={pasta} target="_blank">📁 Abrir pasta no Drive</a> : <span className="muted">Pasta do Drive ainda não cadastrada.</span>}
             </div>

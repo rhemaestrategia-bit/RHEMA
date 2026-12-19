@@ -474,3 +474,10 @@ create table if not exists tiktok_videos (
   criado_em timestamptz default now()
 );
 alter table tiktok_videos enable row level security;
+
+-- Identidade de cada marca/escola (agência parceira com várias escolas)
+alter table marcas add column if not exists fonte_titulo text;
+alter table marcas add column if not exists fonte_texto text;
+alter table marcas add column if not exists cores text;
+alter table marcas add column if not exists logo_url text;
+alter table marcas add column if not exists instagram text;

@@ -8,6 +8,7 @@ import { ArrowLeft, FolderOpen, Film, MessageCircle, CheckCircle2 } from "lucide
 import { salvarTarefa, apagar, moverTarefa, enviarCapa } from "../../actions";
 import ProgramarPost from "@/components/ProgramarPost";
 import ListaPublicacoes from "@/components/ListaPublicacoes";
+import IdentidadeMarca from "@/components/IdentidadeMarca";
 
 export default async function Tarefa({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ pub?: string }> }) {
   const { id } = await params;
@@ -18,7 +19,7 @@ export default async function Tarefa({ params, searchParams }: { params: Promise
   const [{ data: eventos }, { data: editores }, { data: marcas }, { data: servicos }] = await Promise.all([
     d.from("tarefa_eventos").select("*").eq("tarefa_id", id).order("criado_em", { ascending: false }),
     d.from("perfis").select("id,nome,email").eq("ativo", true),
-    d.from("marcas").select("id,nome").eq("cliente_id", t.cliente_id),
+    d.from("marcas").select("*").eq("cliente_id", t.cliente_id),
     d.from("servicos").select("id,nome").eq("ativo", true),
   ]);
   const link = `${await baseUrl()}/entrar?volta=/app/aprovacoes`;
@@ -73,6 +74,12 @@ export default async function Tarefa({ params, searchParams }: { params: Promise
         </section>
 
         <aside className="stack" style={{ gap: 16 }}>
+          {(() => { const mk = (marcas || []).find((m: any) => m.id === t.marca_id); return mk && (mk.cores || mk.fonte_titulo || mk.fonte_texto || mk.ficha || mk.logo_url) ? (
+            <section className="card">
+              <div className="cli">{mk.logo_url && <img src={mk.logo_url} alt="" className="avatar" style={{ width: 32, height: 32, objectFit: "cover" }} />}<h2 style={{ margin: 0 }}>{mk.nome}</h2></div>
+              <IdentidadeMarca m={mk} compacta />
+            </section>
+          ) : null; })()}
           <section className="card">
             <h2>Detalhes</h2>
             <label>Editor<select name="editor_id" defaultValue={t.editor_id || ""}><option value="">Sem editor</option>{(editores || []).map((e) => <option key={e.id} value={e.id}>{e.nome || e.email}</option>)}</select></label>

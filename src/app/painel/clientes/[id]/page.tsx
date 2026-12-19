@@ -5,6 +5,9 @@ import CopyButton from "@/components/CopyButton";
 import Confirm from "@/components/Confirm";
 import Avatar from "@/components/Avatar";
 import FotoPerfil from "@/components/FotoPerfil";
+import Janela from "@/components/Janela";
+import IdentidadeMarca, { listaCores } from "@/components/IdentidadeMarca";
+import { Plus, Pencil, FolderOpen } from "lucide-react";
 import { salvarCliente, novoCodigo, enviarLogo, removerLogo, apagarCliente, gerarCronograma, criarMarca, salvarMarca, criarGrade, gerarTarefasMes, apagar } from "../../actions";
 import { salvarContrato, salvarEntregavel, apagarGestao } from "../../actions-gestao";
 import { ETAPAS } from "@/lib/format";
@@ -169,22 +172,33 @@ export default async function Cliente({ params, searchParams }: { params: Promis
         </form>
       </section>
       <section className="card">
-        <h2>{c.tipo === "parceira" ? "Escolas (marcas)" : "Marcas"}</h2>
-        {(marcas || []).map((m) => (
-          <form key={m.id} action={salvarMarca} className="form" style={{ borderBottom: "1px solid var(--linha)", paddingBottom: 12 }}>
-            <input type="hidden" name="id" value={m.id} /><input type="hidden" name="cliente_id" value={c.id} />
-            <label>Nome<input name="nome" defaultValue={m.nome} /></label>
-            <label>Pasta no Drive<input name="drive_url" defaultValue={m.drive_url || ""} /></label>
-            <label className="wide">Ficha da marca (tom, cores, fontes, o que não pode) — o editor vê<textarea name="ficha" rows={2} defaultValue={m.ficha || ""} /></label>
-            <button className="btn sec sm">Salvar</button>
-          </form>
-        ))}
-        <form action={criarMarca} className="form">
-          <input type="hidden" name="cliente_id" value={c.id} />
-          <label>{c.tipo === "parceira" ? "Nova escola" : "Nova marca"}<input name="nome" required /></label>
-          <label>Pasta no Drive<input name="drive_url" /></label>
-          <button className="btn sec">Adicionar</button>
-        </form>
+        <div className="card-cab">
+          <h2>{c.tipo === "parceira" ? `Escolas (${(marcas || []).length})` : "Marcas"}</h2>
+          <Janela titulo={c.tipo === "parceira" ? "Nova escola" : "Nova marca"} className="btn sm" botao={<><Plus />{c.tipo === "parceira" ? "Nova escola" : "Nova marca"}</>}>
+            <FormMarca clienteId={c.id} />
+          </Janela>
+        </div>
+        <div className="marcas-grade">
+          {(marcas || []).map((m) => (
+            <div key={m.id} className="marca-card">
+              <div className="row between" style={{ flexWrap: "nowrap" }}>
+                <span className="cli">
+                  {m.logo_url ? <img src={m.logo_url} alt="" className="avatar" style={{ width: 40, height: 40, objectFit: "cover" }} /> : <span className="avatar ini" style={{ width: 40, height: 40, ["--c" as any]: listaCores(m.cores)[0] || corCliente(c) }}>{m.nome.slice(0, 2).toUpperCase()}</span>}
+                  <span className="stack" style={{ gap: 0 }}><b>{m.nome}</b>{m.instagram && <a href={`https://instagram.com/${m.instagram}`} target="_blank" className="apagado">@{m.instagram}</a>}</span>
+                </span>
+                <span className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
+                  {m.drive_url && <a href={m.drive_url} target="_blank" className="icone-btn sm" title="Pasta no Drive" aria-label="Pasta no Drive"><FolderOpen /></a>}
+                  <Janela titulo={`Editar ${m.nome}`} className="icone-btn sm" botao={<Pencil />}>
+                    <FormMarca clienteId={c.id} m={m} />
+                  </Janela>
+                  <form action={apagar}><input type="hidden" name="tabela" value="marcas" /><input type="hidden" name="id" value={m.id} /><input type="hidden" name="volta" value={`/painel/clientes/${c.id}?aba=conteudo`} /><Confirm /></form>
+                </span>
+              </div>
+              <IdentidadeMarca m={m} />
+            </div>
+          ))}
+          {!marcas?.length && <div className="vazio-box">{c.tipo === "parceira" ? "Cadastre as escolas com logo, cores e fontes: o editor vê tudo na peça." : "Nenhuma marca ainda."}</div>}
+        </div>
       </section>
         </>
       )}
@@ -342,5 +356,23 @@ export default async function Cliente({ params, searchParams }: { params: Promis
         </>
       )}
     </>
+  );
+}
+
+function FormMarca({ clienteId, m }: { clienteId: string; m?: any }) {
+  return (
+    <form action={m ? salvarMarca : criarMarca} className="form">
+      {m && <input type="hidden" name="id" value={m.id} />}
+      <input type="hidden" name="cliente_id" value={clienteId} />
+      <label>Nome<input name="nome" required defaultValue={m?.nome || ""} /></label>
+      <label>Instagram<input name="instagram" defaultValue={m?.instagram ? `@${m.instagram}` : ""} placeholder="@escola" /></label>
+      <label>Fonte dos títulos<input name="fonte_titulo" defaultValue={m?.fonte_titulo || ""} placeholder="Ex.: Montserrat" /></label>
+      <label>Fonte dos textos<input name="fonte_texto" defaultValue={m?.fonte_texto || ""} placeholder="Ex.: Open Sans" /></label>
+      <label className="wide">Cores (códigos separados por vírgula)<input name="cores" defaultValue={m?.cores || ""} placeholder="#1E3A8A, #FACC15, #FFFFFF" /></label>
+      <label>Logo<input type="file" name="logo_marca" accept="image/*" /></label>
+      <label>Pasta no Drive<input name="drive_url" defaultValue={m?.drive_url || ""} /></label>
+      <label className="wide">Regras da marca (tom, o que pode e o que não pode)<textarea name="ficha" rows={3} defaultValue={m?.ficha || ""} /></label>
+      <button className="btn">Salvar</button>
+    </form>
   );
 }

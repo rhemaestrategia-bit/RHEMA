@@ -120,7 +120,7 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
         return (
           <section className="card">
             <div className="card-cab">
-              <h2>Por cliente</h2>
+              <h2>Cronograma de posts</h2>
               <span className="row" style={{ gap: 6 }}>{urgTot > 0 && <span className="tag erro">{urgTot} urgente{urgTot > 1 ? "s" : ""}</span>}<span className={`tag ${totAg ? "warn" : "ok"}`}>{totAg ? `${totAg} p/ aprovar` : "aprovações em dia"}</span></span>
             </div>
             <div className="agendinha">

@@ -102,10 +102,24 @@ export async function novoCodigo(fd: FormData) {
   revalidatePath(`/painel/clientes/${id}`);
 }
 
+function dadosMarca(fd: FormData) {
+  const ig = (s(fd, "instagram") || "").replace(/^.*instagram\.com\//, "").replace(/[@/]/g, "").trim();
+  return { nome: s(fd, "nome"), drive_url: s(fd, "drive_url"), ficha: s(fd, "ficha"), fonte_titulo: s(fd, "fonte_titulo"), fonte_texto: s(fd, "fonte_texto"), cores: s(fd, "cores"), instagram: ig || null };
+}
+
+async function logoDaMarca(id: string, fd: FormData) {
+  const arq = fd.get("logo_marca") as File | null;
+  if (!arq || !arq.size || arq.size > 4 * 1024 * 1024 || !arq.type.startsWith("image/")) return;
+  const ext = (arq.type.split("/")[1] || "png").replace("jpeg", "jpg").replace(/[^a-z0-9]/g, "");
+  const url = await guardarImagem(`marcas/${id}-${Date.now()}.${ext}`, arq);
+  if (url) await db().from("marcas").update({ logo_url: url }).eq("id", id);
+}
+
 export async function criarMarca(fd: FormData) {
   await requireAdmin();
   const cliente_id = s(fd, "cliente_id")!;
-  await db().from("marcas").insert({ cliente_id, nome: s(fd, "nome"), drive_url: s(fd, "drive_url"), ficha: s(fd, "ficha") });
+  const { data: nova } = await db().from("marcas").insert({ cliente_id, ...dadosMarca(fd) }).select("id").single();
+  if (nova) await logoDaMarca(nova.id, fd);
   revalidatePath(`/painel/clientes/${cliente_id}`);
 }
 
@@ -113,7 +127,8 @@ export async function salvarMarca(fd: FormData) {
   await requireAdmin();
   const id = s(fd, "id")!;
   const cliente_id = s(fd, "cliente_id")!;
-  await db().from("marcas").update({ nome: s(fd, "nome"), drive_url: s(fd, "drive_url"), ficha: s(fd, "ficha") }).eq("id", id);
+  await db().from("marcas").update(dadosMarca(fd)).eq("id", id);
+  await logoDaMarca(id, fd);
   revalidatePath(`/painel/clientes/${cliente_id}`);
 }
 

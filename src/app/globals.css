@@ -451,3 +451,14 @@ dialog.janela .jb { padding: 20px; }
 .foto-cam { position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(20,7,38,.55); opacity: 0; transition: opacity .15s; color: #fff; }
 .foto-cam svg { width: 22px; height: 22px; }
 .foto-perfil label:hover .foto-cam, .foto-perfil label:focus-within .foto-cam { opacity: 1; }
+
+/* Escolas / marcas com identidade */
+.marcas-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.marca-card { background: rgba(255,255,255,.04); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.marca-card .cli b { color: #fff; }
+.ident { display: flex; flex-direction: column; gap: 10px; }
+.ident-cores { display: flex; gap: 6px; flex-wrap: wrap; }
+.ident-cores span { width: 44px; height: 44px; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.15); position: relative; display: flex; align-items: flex-end; }
+.ident-cores em { font-style: normal; font-size: 8px; font-weight: 700; background: rgba(0,0,0,.55); color: #fff; width: 100%; text-align: center; border-radius: 0 0 10px 10px; padding: 1px 0; }
+.ident-fonte { display: flex; flex-direction: column; gap: 2px; color: #fff; }
+.ident-fonte .apagado { font-size: 11px; }
