@@ -74,6 +74,8 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
         </div>
       </div>
 
+      <div className="ini-cols">
+        <div className="ini-lado">
       <div className="ini-marcar">
         <a href={linkAg(tGrav)}><Video size={20} /><b>Marcar gravação</b><small>Escolha dia e horário</small></a>
         <a href={linkAg(tReun)}><Users size={20} /><b>Marcar reunião</b><small>Online ou presencial</small></a>
@@ -97,7 +99,11 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
       {mostraFechamento && <Retrospectiva cliente={c} mes={mesAnterior} compacta />}
       {pedeNota && <AvaliarMes mes={mesAnterior} nomeMes={nomeAnt} />}
 
+        </div>
+        <div className="ini-cal">
       <CalendarioCliente mes={mesCron} nomeMes={nomeMes(mesCron)} itens={itens} hoje={hoje} cor={corCliente(c as any)} anterior={`/app?cron=${mesDe(-1)}#cronograma`} proximo={`/app?cron=${mesDe(1)}#cronograma`} />
+        </div>
+      </div>
 
 
       {!mostraFechamento && mesAnterior >= PRIMEIRO_MES && (

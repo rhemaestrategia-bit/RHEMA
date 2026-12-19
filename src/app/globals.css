@@ -749,3 +749,20 @@ a.en-kpi:hover { border-color: rgba(192,132,252,.45); }
 .ini-marcar a svg { color: #ff9f6b; }
 .ini-marcar a:nth-child(2) svg { color: #5ecbff; }
 .ini-marcar small { color: var(--suave); font-size: 12px; }
+/* App do cliente no computador */
+.ini-cols { display: flex; flex-direction: column; gap: 16px; }
+.ini-lado { display: flex; flex-direction: column; gap: 14px; }
+@media (min-width: 960px) {
+  .phone { max-width: 760px; margin: 0 0 0 max(250px, calc((100vw - 760px) / 2)); padding: 40px 40px 60px; }
+  .phone:has(.ini-cols) { max-width: 1120px; margin-left: max(250px, calc((100vw - 1120px + 220px) / 2)); }
+  .ini-cols { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); align-items: start; gap: 22px; }
+  .ini-cal { order: -1; position: sticky; top: 24px; }
+  .ini-cal .cc-dia { height: 78px; }
+  .ini-cal .cc-dia .n { font-size: 15px; }
+  .tabs { inset: 0 auto 0 0; width: 220px; padding: 24px 14px; justify-content: flex-start; align-items: stretch; flex-direction: column; }
+  .tabs::before { content: "Rhema"; font-weight: 800; font-size: 22px; padding: 6px 14px 22px; color: #fff; }
+  .tabs nav { display: flex; flex-direction: column; gap: 4px; max-width: none; background: transparent; border: 0; box-shadow: none; padding: 0; backdrop-filter: none; }
+  .tabs a { flex-direction: row; justify-content: flex-start; gap: 12px; padding: 12px 14px; font-size: 14px; border-radius: 14px; }
+  .tabs a:not(.on):hover { background: rgba(255,255,255,.06); color: #fff; }
+  .tabs::after { content: ""; position: fixed; inset: 0 auto 0 0; width: 220px; background: rgba(30, 12, 58, .7); border-right: 1px solid var(--linha); z-index: -1; }
+}
