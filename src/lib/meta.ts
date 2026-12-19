@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 
 export const META_APP_ID = process.env.META_APP_ID || "1150188607822437";
-export const META_CONFIG_ID = process.env.META_CONFIG_ID || "3373751136160800";
+export const META_CONFIG_ID = process.env.META_CONFIG_ID || "1924719035640584";
 const V = "v21.0";
 
 export async function tokenMeta(): Promise<string | null> {

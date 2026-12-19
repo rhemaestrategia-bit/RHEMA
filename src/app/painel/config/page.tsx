@@ -20,14 +20,14 @@ export default async function Config({ searchParams }: { searchParams: Promise<{
       <h1>Configurações</h1>
       <nav className="subtabs"><a href="/painel/config" className="on">Geral</a><a href="/painel/catalogo" className="">Catálogo de serviços</a></nav>
       <section className="card" id="meta">
-        <div className="card-cab"><h2>Meta · Facebook e Instagram</h2>{c?.meta_token && <span className="tag ok">Conectado</span>}</div>
+        <div className="card-cab"><h2>Meta · Facebook e Instagram</h2>{c?.meta_token && <span className={`tag ${c.meta_expira_em && new Date(c.meta_expira_em).getTime() - Date.now() < 10 * 864e5 ? "warn" : "ok"}`}>{c.meta_expira_em ? `Conectado até ${new Date(c.meta_expira_em).toLocaleDateString("pt-BR")}` : "Conectado"}</span>}</div>
         {sp.meta === "ok" && <p className="tag ok" style={{ alignSelf: "flex-start" }}>Meta conectado.</p>}
         {sp.meta === "salvo" && <p className="tag ok" style={{ alignSelf: "flex-start" }}>Ligações salvas.</p>}
         {sp.meta === "erro" && <p className="erro">Não deu para conectar. Tente de novo.</p>}
         {sp.meta === "sem-chave" && <p className="erro">Falta a chave secreta do app (META_APP_SECRET) na Vercel.</p>}
         {!c?.meta_token ? (
           <>
-            <p className="muted">Conecte com o Facebook que administra o portfólio <b>Raphaela | Marketing</b>. Na tela do Facebook, marque todas as páginas, contas de anúncio e Instagram dos clientes.</p>
+            <p className="muted">Conecte com o Facebook que administra as contas de anúncio dos clientes. A conexão vale cerca de 60 dias. Quando estiver perto de vencer, é só tocar em "Reconectar".</p>
             <a className="btn" href="/api/meta/conectar" style={{ alignSelf: "flex-start" }}>Conectar Meta</a>
           </>
         ) : (
