@@ -962,3 +962,4 @@ a.en-kpi:hover { border-color: rgba(192,132,252,.45); }
 :root { --grad-menu: linear-gradient(135deg, #6d28d9 0%, #7c3aed 60%, #8b5cf6 100%); }
 .side a.on { background: var(--grad-menu); box-shadow: 0 6px 18px rgba(109, 40, 217, .35); }
 .tabs a.on, .barra-mob .on { background: var(--grad-menu); }
+.entrada .lado { background: radial-gradient(120% 90% at 20% 10%, #7c3aed 0%, #5b21b6 45%, #3b0f86 100%); }
