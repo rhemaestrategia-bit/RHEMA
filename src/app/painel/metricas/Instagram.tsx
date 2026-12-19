@@ -1,6 +1,6 @@
 import { postsDoMes } from "@/lib/meta";
 import { compacto } from "@/lib/metricas";
-import { Instagram as IgIcon, Heart, MessageCircle, Bookmark, Send, Eye, Trophy } from "lucide-react";
+import { Camera as IgIcon, Heart, MessageCircle, Bookmark, Send, Eye, Trophy } from "lucide-react";
 
 export default async function Instagram({ igId, mes }: { igId: string; mes: string }) {
   let dados;
