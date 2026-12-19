@@ -782,7 +782,8 @@ export async function criarPastasPost(fd: FormData) {
   const { data: t } = await db().from("tarefas").select("id,cliente_id,titulo,formato,data_publicacao").eq("id", id).single();
   const r = t ? await pastaDaTarefa(t) : null;
   if (r) await guardarPastas(id, r);
-  redirect(`/painel/clientes/${cliente}?aba=cronograma&mes=${mes}${r ? "" : "&erro=drive"}#p-${id}`);
+  revalidatePath(`/painel/clientes/${cliente}`);
+  redirect(`/painel/clientes/${cliente}?aba=cronograma&mes=${mes}${r ? `&pastas=${id}` : "&erro=drive"}#p-${id}`);
 }
 
 /** Gera os posts da grade semanal para um mês e já cria as pastas no Drive (se estiver conectado). */

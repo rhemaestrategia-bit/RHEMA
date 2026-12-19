@@ -69,7 +69,7 @@ export default async function Cronograma({ c, mes, marcas, grade, sp }: { c: any
       <div className="cr-lista">
         {ord.map((t) => {
           const num = numeros.get(t.id);
-          const salvo = sp.salvo === t.id;
+          const salvo = sp.salvo === t.id || sp.pastas === t.id;
           return (
             <form key={`${t.id}-${t.data_publicacao}-${t.drive_url}-${t.pasta_exportar}-${t.titulo}`} action={salvarPostCronograma} className={`cr-post ${salvo ? "salvo" : ""}`} id={`p-${t.id}`}>
               <input type="hidden" name="id" value={t.id} /><input type="hidden" name="cliente_id" value={c.id} /><input type="hidden" name="mes" value={mes} />
