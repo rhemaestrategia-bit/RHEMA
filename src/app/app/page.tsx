@@ -2,103 +2,105 @@ import { db } from "@/lib/db";
 import { logoRhema } from "@/lib/marca";
 import Avatar from "@/components/Avatar";
 import { requireCliente } from "@/lib/session";
-import { dataBR, horaBR, limitesMes, mesAtual, nomeMes, statusCliente, FINALIZADAS } from "@/lib/format";
-import AtivarNotificacoes from "@/components/Notificacoes";
+import { brl, dataBR, horaBR, hojeISO, limitesMes, mesAtual, nomeMes, corCliente, FINALIZADAS } from "@/lib/format";
 import Retrospectiva from "@/components/Retrospectiva";
 import AvaliarMes from "@/components/AvaliarMes";
+import CalendarioCliente, { type ItemCal } from "@/components/CalendarioCliente";
 import { contratoDoCliente, aceitePendente } from "@/lib/contrato";
-import { ScrollText, FileText } from "lucide-react";
-import CronogramaMes from "@/components/CronogramaMes";
+import { numeracaoDoMes } from "@/lib/numeracao";
+import { CheckCircle2, Wallet, ScrollText, CalendarPlus, ChevronRight, Sparkles } from "lucide-react";
+
+const PRIMEIRO_MES = "2027-01";
 
 export default async function Inicio({ searchParams }: { searchParams: Promise<{ cron?: string }> }) {
   const c = await requireCliente();
   const sp = await searchParams;
-  const mesCron = /^\d{4}-\d{2}$/.test(sp.cron || "") ? sp.cron! : (mesAtual() < "2027-01" ? "2027-01" : mesAtual());
   const d = db();
+  const hoje = hojeISO();
   const mes = mesAtual();
-  const { ini, prox } = limitesMes(mes);
-  const [{ data: pend }, { data: doMes }, { data: comp }] = await Promise.all([
-    d.from("tarefas").select("titulo,token_aprovacao,data_publicacao,marca:marcas(nome)").eq("cliente_id", c.id).eq("etapa", "aprovacao").order("data_publicacao"),
-    d.from("tarefas").select("titulo,etapa,data_publicacao,formato,redes,extra,marca:marcas(nome)").eq("cliente_id", c.id).gte("data_publicacao", ini).lt("data_publicacao", prox).order("data_publicacao"),
-    d.from("compromissos").select("*").eq("cliente_id", c.id).gte("inicio", new Date().toISOString()).order("inicio").limit(1),
-  ]);
-  const plano = (doMes || []).filter((t) => !t.extra);
-  const feitas = plano.filter((t) => FINALIZADAS.includes(t.etapa)).length;
-  const pct = plano.length ? Math.round((feitas / plano.length) * 100) : 0;
-  const porFormato = new Map<string, [number, number]>();
-  plano.forEach((t) => {
-    const k = t.formato || "Conteúdo";
-    const [a, b] = porFormato.get(k) || [0, 0];
-    porFormato.set(k, [a + (FINALIZADAS.includes(t.etapa) ? 1 : 0), b + 1]);
-  });
-  const hoje = new Date().toISOString().slice(0, 10);
-  const proximos = (doMes || []).filter((t) => t.data_publicacao >= hoje).slice(0, 4);
-  const parceira = c.tipo === "parceira";
+  const mesCron = /^\d{4}-\d{2}$/.test(sp.cron || "") ? sp.cron! : (mes < PRIMEIRO_MES ? PRIMEIRO_MES : mes);
+  const { ini, prox } = limitesMes(mesCron);
   const [ya, ym] = mes.split("-").map(Number);
   const mesAnterior = new Date(Date.UTC(ya, ym - 2, 1)).toISOString().slice(0, 7);
-  const logoR = await logoRhema().catch(() => null);
-  const { data: aval } = await d.from("avaliacoes").select("nota").eq("cliente_id", c.id).eq("mes", mesAnterior).maybeSingle();
+  const [cy, cm] = mesCron.split("-").map(Number);
+  const mesDe = (n: number) => new Date(Date.UTC(cy, cm - 1 + n, 1)).toISOString().slice(0, 7);
+  const diaDoMes = Number(hoje.slice(8, 10));
+  const em5 = new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10);
+
+  const [{ count: nAprovar }, { data: doMes }, { data: comps }, { data: proxComp }, { data: abertas }, { data: aval }, contrato, logoR] = await Promise.all([
+    d.from("tarefas").select("id", { count: "exact", head: true }).eq("cliente_id", c.id).eq("etapa", "aprovacao"),
+    d.from("tarefas").select("id,titulo,etapa,data_publicacao,formato,cliente_id,criado_em,marca:marcas(nome)").eq("cliente_id", c.id).gte("data_publicacao", ini).lt("data_publicacao", prox).order("data_publicacao"),
+    d.from("compromissos").select("id,titulo,tipo,inicio").eq("cliente_id", c.id).gte("inicio", `${ini}T03:00:00Z`).lt("inicio", `${prox}T03:00:00Z`),
+    d.from("compromissos").select("titulo,tipo,inicio,local").eq("cliente_id", c.id).gte("inicio", new Date().toISOString()).order("inicio").limit(1),
+    d.from("cobrancas").select("valor,vencimento,competencia,descricao").eq("cliente_id", c.id).eq("status", "aberto").order("vencimento"),
+    d.from("avaliacoes").select("nota").eq("cliente_id", c.id).eq("mes", mesAnterior).maybeSingle(),
+    contratoDoCliente(c.id).catch(() => null),
+    logoRhema().catch(() => null),
+  ]);
+  const numeros = await numeracaoDoMes((doMes || []) as any[]);
+  const diaSP = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
+  const itens: ItemCal[] = [
+    ...(doMes || []).map((t: any) => ({ id: t.id, dia: t.data_publicacao, tipo: "post" as const, titulo: t.titulo, formato: (t.formato || "").replace(" (anúncio)", ""), situacao: (FINALIZADAS.includes(t.etapa) ? "pronto" : t.etapa === "aprovacao" ? "aprovar" : "fazer") as any, numero: numeros.get(t.id), marca: t.marca?.nome })),
+    ...(comps || []).map((x: any) => ({ id: x.id, dia: diaSP(x.inicio), tipo: "compromisso" as const, titulo: x.titulo, hora: horaBR(x.inicio), comp: x.tipo })),
+  ];
+
+  // O que precisa do cliente agora (só aparece quando existe)
+  const conta = (abertas || []).find((x) => x.vencimento <= em5);
+  const combinados = aceitePendente(contrato);
+  const mostraFechamento = mesAnterior >= PRIMEIRO_MES && diaDoMes <= 10;
+  const pedeNota = mesAnterior >= PRIMEIRO_MES && diaDoMes <= 15 && !aval;
+  const pendencias = (nAprovar || 0) + (conta ? 1 : 0) + (combinados ? 1 : 0);
   const nomeAnt = nomeMes(mesAnterior).split(" ")[0];
-  const contrato = await contratoDoCliente(c.id).catch(() => null);
+  const primeiroNome = (c.contato_nome || c.nome).split(" ")[0];
+  const hora = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", hour: "numeric", hour12: false }).format(new Date()));
+  const saudacao = hora < 12 ? "Bom dia" : hora < 18 ? "Boa tarde" : "Boa noite";
 
   return (
     <>
       <div className="row between">
-        <div className="brandmark row" style={{ fontSize: 24, gap: 10 }}>{logoR && <img src={logoR} alt="" style={{ width: 34, height: 34, borderRadius: "50%", objectFit: "cover" }} />}Rhema</div>
-        <span className="tag">{nomeMes(mes)}</span>
+        <div className="brandmark row" style={{ fontSize: 22, gap: 10 }}>{logoR && <img src={logoR} alt="" style={{ width: 30, height: 30, borderRadius: "50%", objectFit: "cover" }} />}Rhema</div>
+        <span className="apagado" style={{ fontSize: 13, textTransform: "capitalize" }}>{dataBR(hoje, { weekday: "long", day: "numeric", month: "short" })}</span>
       </div>
-      <h1 style={{ fontSize: 34, display: "flex", alignItems: "center", gap: 12 }}><Avatar c={c} size={44} />Olá, {(c.contato_nome || c.nome).split(" ")[0]}</h1>
 
-      {(pend || []).length > 0 && (
-        <a className="banner" href={"/app/aprovacoes"}>
-          <b style={{ fontSize: 16 }}>{pend!.length} {pend!.length === 1 ? "post aguardando" : "posts aguardando"} sua aprovação</b>
-          <span>Toque para ver e aprovar</span>
-        </a>
-      )}
-      {(pend || []).length > 1 && (
-        <div className="card">
-          {pend!.map((t: any) => (
-            <a key={t.token_aprovacao} href={"/app/aprovacoes"} className="row between">
-              <span>{t.titulo}{parceira && t.marca ? ` · ${t.marca.nome}` : ""}</span><span className="tag warn">Aprovar</span>
-            </a>
-          ))}
+      <div className="ini-ola">
+        <Avatar c={c} size={52} />
+        <div>
+          <h1>{saudacao}, {primeiroNome}</h1>
+          <p>{pendencias ? `${pendencias === 1 ? "Tem 1 coisa" : `Tem ${pendencias} coisas`} esperando você` : "Tudo em dia por aqui ✨"}</p>
+        </div>
+      </div>
+
+      {pendencias > 0 && (
+        <div className="ini-acoes">
+          {(nAprovar || 0) > 0 && <a href="/app/aprovacoes" className="ini-acao amarelo"><CheckCircle2 size={20} /><span><b>{nAprovar} {nAprovar === 1 ? "post para aprovar" : "posts para aprovar"}</b><small>Aprovando hoje, a gente já deixa programado</small></span><ChevronRight size={18} /></a>}
+          {conta && <a href="/app/financeiro" className={`ini-acao ${conta.vencimento < hoje ? "vermelho" : "lilas"}`}><Wallet size={20} /><span><b>{conta.vencimento < hoje ? "Pagamento vencido" : `Pagamento vence ${conta.vencimento === hoje ? "hoje" : dataBR(conta.vencimento, { day: "2-digit", month: "2-digit" })}`}</b><small>{brl(conta.valor)} · Pix com QR Code no app</small></span><ChevronRight size={18} /></a>}
+          {combinados && <a href="/app/info#combinados" className="ini-acao lilas"><ScrollText size={20} /><span><b>Leia e aceite os combinados</b><small>Leva um minuto</small></span><ChevronRight size={18} /></a>}
         </div>
       )}
 
-      {aceitePendente(contrato) && <a href="/app/contrato#combinados" className="banner-aviso"><ScrollText size={18} /><span><b>Leia e aceite os combinados do contrato</b><br />Leva um minuto e deixa tudo claro para os dois lados.</span></a>}
-      <CronogramaMes cliente={c} mes={mesCron} />
-      {mesAnterior >= "2027-01" && <Retrospectiva cliente={c} mes={mesAnterior} compacta />}
-      {mesAnterior >= "2027-01" && (!aval ? <AvaliarMes mes={mesAnterior} nomeMes={nomeAnt} /> : (
-        <section className="card nps-obrigado"><b className="nota">{aval.nota}</b><span><b>Obrigada pela avaliação de {nomeAnt}!</b><br /><span className="muted">Sua nota ajuda a gente a melhorar todo mês.</span></span></section>
-      ))}
+      {mostraFechamento && <Retrospectiva cliente={c} mes={mesAnterior} compacta />}
+      {pedeNota && <AvaliarMes mes={mesAnterior} nomeMes={nomeAnt} />}
 
-      {plano.length > 0 && (
-        <section className="card" style={{ flexDirection: "row", alignItems: "center", gap: 20 }}>
-          <div className="anel" role="img" aria-label={`${feitas} de ${plano.length} conteúdos entregues`}>
-            <svg width="112" height="112" viewBox="0 0 112 112">
-              <circle cx="56" cy="56" r="48" fill="none" stroke="#1b0833" strokeWidth="12" />
-              <circle cx="56" cy="56" r="48" fill="none" stroke="#fff" strokeWidth="12" strokeLinecap="round" strokeDasharray={`${(pct / 100) * 301.6} 301.6`} />
-            </svg>
-            <div><span><b>{feitas}</b><span className="muted">de {plano.length}</span></span></div>
-          </div>
-          <div className="stack" style={{ gap: 6 }}>
-            <h2>{nomeMes(mes).split(" ")[0].replace(/^./, (l) => l.toUpperCase())} até agora</h2>
-            {[...porFormato.entries()].map(([f, [a, b]]) => <span key={f} className="muted">{f}: {a} de {b}</span>)}
-          </div>
-        </section>
+      <CalendarioCliente mes={mesCron} nomeMes={nomeMes(mesCron)} itens={itens} hoje={hoje} cor={corCliente(c as any)} anterior={`/app?cron=${mesDe(-1)}#cronograma`} proximo={`/app?cron=${mesDe(1)}#cronograma`} />
+
+      <a href="/app/agenda" className="ini-agenda">
+        {proxComp?.[0] ? (
+          <>
+            <div className="datebox"><span>{dataBR(proxComp[0].inicio, { weekday: "short" }).replace(".", "").toUpperCase()}</span><b>{dataBR(proxComp[0].inicio, { day: "2-digit" })}</b></div>
+            <span className="tx"><small>Próximo compromisso</small><b>{proxComp[0].titulo} · {horaBR(proxComp[0].inicio)}</b>{proxComp[0].local && <small>{proxComp[0].local}</small>}</span>
+          </>
+        ) : (
+          <>
+            <span className="ic"><CalendarPlus size={20} /></span>
+            <span className="tx"><b>Marcar gravação ou reunião</b><small>Escolha um horário livre na agenda da Rhema</small></span>
+          </>
+        )}
+        <ChevronRight size={18} />
+      </a>
+
+      {!mostraFechamento && mesAnterior >= PRIMEIRO_MES && (
+        <a href={`/app/resultados?mes=${mesAnterior}`} className="ini-agenda"><span className="ic"><Sparkles size={20} /></span><span className="tx"><b>Retrospectiva de {nomeAnt}</b><small>O que foi publicado e os resultados</small></span><ChevronRight size={18} /></a>
       )}
-
-      <a href="/app/contrato" className="item"><span className="row" style={{ gap: 10 }}><FileText size={20} /><span><b>Contrato</b><br /><span className="muted">{aceitePendente(contrato) ? "Combinados esperando seu aceite" : "Documento, entregáveis e combinados"}</span></span></span><span className={`tag ${aceitePendente(contrato) ? "warn" : "brand"}`}>Abrir</span></a>
-      <a href="/app/agenda" className="item"><span><b>Agenda</b><br /><span className="muted">Gravações, reuniões e marcar horário</span></span><span className="tag brand">Abrir</span></a>
-      {comp?.[0] && (
-        <section className="card row" style={{ flexDirection: "row" }}>
-          <div className="datebox"><span>{dataBR(comp[0].inicio, { weekday: "short" }).replace(".", "").toUpperCase()}</span><b>{dataBR(comp[0].inicio, { day: "2-digit" })}</b></div>
-          <div><span className="muted">Próximo compromisso</span><br /><b>{comp[0].titulo} · {horaBR(comp[0].inicio)}</b>{comp[0].local && <><br /><span className="muted">{comp[0].local}</span></>}</div>
-        </section>
-      )}
-
-      <AtivarNotificacoes />
-      <a href="/sair" className="muted" style={{ textAlign: "center" }}>Sair</a>
     </>
   );
 }

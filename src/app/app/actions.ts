@@ -26,5 +26,5 @@ export async function aceitarCombinados(fd: FormData) {
   const quem = c.contato_nome || c.nome;
   await d.from("contratos").update({ aceito_em: new Date().toISOString(), aceito_por: quem }).eq("id", id);
   await notificar({ admins: true }, { titulo: `📜 ${c.nome} aceitou os combinados`, texto: `${quem} leu e concordou com "${ct.titulo}"`, url: `/painel/clientes/${c.id}?aba=contratos` });
-  revalidatePath("/app"); revalidatePath("/app/contrato");
+  revalidatePath("/app"); revalidatePath("/app/info");
 }

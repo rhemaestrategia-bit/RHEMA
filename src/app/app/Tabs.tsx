@@ -1,13 +1,14 @@
 "use client";
 import { usePathname } from "next/navigation";
-import { Home, CheckCircle2, Wallet, BarChart3 } from "lucide-react";
+import { Home, CheckCircle2, Wallet, BarChart3, Info } from "lucide-react";
 
-/** O cliente precisa de quatro coisas: cronograma (no Início), aprovar, métricas e pagamento. */
+/** O cliente precisa de o cronograma (Início), aprovar, métricas, pagamento e as informações fixas (Info). */
 const ABAS = [
   { href: "/app", nome: "Início", Icon: Home },
   { href: "/app/aprovacoes", nome: "Aprovar", Icon: CheckCircle2 },
   { href: "/app/resultados", nome: "Métricas", Icon: BarChart3 },
   { href: "/app/financeiro", nome: "Pagamento", Icon: Wallet },
+  { href: "/app/info", nome: "Info", Icon: Info },
 ];
 
 export default function Tabs(_: { parceira?: boolean }) {

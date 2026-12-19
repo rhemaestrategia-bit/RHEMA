@@ -186,3 +186,13 @@ export async function movimentarCaixinha(fd: FormData) {
   await db().from("caixinha_movimentos").insert({ caixinha_id: s(fd, "caixinha_id"), valor: sinal * Math.abs(valor), descricao: s(fd, "descricao") });
   revalidatePath("/painel/financeiro");
 }
+
+export async function salvarGrupoWhatsapp(fd: FormData) {
+  await requireAdmin();
+  const id = String(fd.get("id"));
+  const link = String(fd.get("grupo_whatsapp") || "").trim();
+  if (link && !/^https:\/\/(chat\.whatsapp\.com|wa\.me)\//.test(link)) throw new Error("Use o link de convite do grupo (https://chat.whatsapp.com/...)");
+  await db().from("clientes").update({ grupo_whatsapp: link || null }).eq("id", id);
+  revalidatePath(`/painel/clientes/${id}`);
+  redirect(`/painel/clientes/${id}?aba=acesso`);
+}

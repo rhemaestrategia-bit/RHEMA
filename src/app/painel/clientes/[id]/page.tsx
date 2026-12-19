@@ -13,6 +13,7 @@ import { Plus, Pencil, FolderOpen } from "lucide-react";
 import { salvarCliente, novoCodigo, enviarLogo, removerLogo, apagarCliente, gerarCronograma, criarMarca, salvarMarca, criarGrade, gerarTarefasMes, apagar } from "../../actions";
 import { salvarEditorPadrao } from "../../actions";
 import { COMBINADOS_MODELO, aceitePendente } from "@/lib/contrato";
+import { salvarGrupoWhatsapp } from "../../actions-gestao";
 import { salvarContrato, salvarEntregavel, apagarGestao } from "../../actions-gestao";
 import { ETAPAS } from "@/lib/format";
 
@@ -328,6 +329,11 @@ export default async function Cliente({ params, searchParams }: { params: Promis
           <CopyButton text={linkAcesso} label="Copiar link" className="btn sec sm" />
           <a className="btn zap" target="_blank" href={waLink(c.whatsapp, boasVindas)}>Enviar no WhatsApp</a>
         </div>
+        <form action={salvarGrupoWhatsapp} className="row" style={{ gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+          <input type="hidden" name="id" value={c.id} />
+          <label style={{ flex: 1, minWidth: 240 }}>Link do grupo do cliente no WhatsApp (aparece em Info, no app)<input name="grupo_whatsapp" defaultValue={c.grupo_whatsapp || ""} placeholder="https://chat.whatsapp.com/..." /></label>
+          <button className="btn sec sm" style={{ alignSelf: "flex-end" }}>Salvar</button>
+        </form>
       </section>
       <section className="card">
         <h2>Foto de perfil e cor</h2>
