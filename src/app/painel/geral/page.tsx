@@ -1,7 +1,8 @@
 import { db } from "@/lib/db";
 import { brl, hojeISO, limitesMes, mesAtual, nomeMes, ETAPAS, FINALIZADAS, corCliente, dataBR } from "@/lib/format";
 import Avatar from "@/components/Avatar";
-import { Users, FileSignature, Repeat, Handshake, AlertTriangle, Wallet, Clapperboard, UserCog } from "lucide-react";
+import { Barras } from "@/components/Graficos";
+import { ChevronLeft, ChevronRight, TrendingUp, BadgeDollarSign, ArrowDownCircle, PiggyBank, CalendarRange, Users, FileSignature, Repeat, Handshake, AlertTriangle, Wallet, Clapperboard, UserCog } from "lucide-react";
 
 const CRM = [["novo", "Novo", "#5ecbff"], ["contato", "Contato", "#a78bfa"], ["reuniao", "Reunião", "#e879f9"], ["proposta", "Proposta", "#ffc857"], ["negociacao", "Negociação", "#ff9f6b"], ["ganho", "Fechado", "#7ee2b8"], ["perdido", "Perdido", "#8a7aa8"]] as const;
 const STATUS = [["ativo", "Ativos", "#7ee2b8"], ["onboarding", "Começando", "#a78bfa"], ["pausado", "Pausados", "#ffc857"], ["encerrado", "Encerrados", "#6b5a8a"]] as const;
@@ -16,10 +17,12 @@ function Pilha({ itens, fmt }: { itens: { nome: string; v: number; cor: string; 
   );
 }
 
-export default async function VisaoGeral() {
+export default async function VisaoGeral({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
+  const sp = await searchParams;
   const d = db();
   const hoje = hojeISO();
-  const mes = mesAtual();
+  const mes = /^\d{4}-\d{2}$/.test(sp.mes || "") ? sp.mes! : mesAtual();
+  const mudaMes = (n: number) => { const [y, m] = mes.split("-").map(Number); const x = new Date(Date.UTC(y, m - 1 + n, 1)); return x.toISOString().slice(0, 7); };
   const { ini, prox } = limitesMes(mes);
   const ano = mes.slice(0, 4);
   const em30 = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
@@ -28,10 +31,11 @@ export default async function VisaoGeral() {
     d.from("contratos").select("id,cliente_id,status,inicio,fim,valor,criado_em,titulo"),
     d.from("leads").select("id,etapa,valor,atualizado_em"),
     d.from("tarefas").select("id,titulo,etapa,prazo,editor_id,data_publicacao,aprovado_em,cliente:clientes(id,nome,cor,logo_url)").or(`etapa.neq.publicado,data_publicacao.gte.${ini}`),
-    d.from("cobrancas").select("valor,status,vencimento,competencia").gte("competencia", `${ano}-01-01`),
+    d.from("cobrancas").select("valor,status,vencimento,competencia,pago_em").gte("competencia", `${ano}-01-01`).lte("competencia", `${ano}-12-31`),
     d.from("perfis").select("id,nome,email,papel,capacidade_semanal").eq("ativo", true),
     d.from("config").select("meta_clientes").eq("id", 1).single(),
   ]);
+  const { data: desp } = await d.from("despesas").select("valor,data,pago").gte("data", `${ano}-01-01`).lte("data", `${ano}-12-31`);
   const cs = clientes || [];
   const ativos = cs.filter((c) => c.status === "ativo");
   const mrr = ativos.filter((c) => c.tipo !== "parceira").reduce((a, c) => a + Number(c.valor_mensal || 0), 0);
@@ -49,10 +53,46 @@ export default async function VisaoGeral() {
   const doMes = cb.filter((c) => c.competencia >= ini && c.competencia < prox);
   const vencidas = cb.filter((c) => c.status === "aberto" && c.vencimento && c.vencimento < hoje);
   const meta = conf?.meta_clientes || 30;
+  const soma = (xs: any[]) => xs.reduce((a, c) => a + Number(c.valor || 0), 0);
+  const mesesAno = Array.from({ length: 12 }, (_, i) => `${ano}-${String(i + 1).padStart(2, "0")}`);
+  const cobDoMes = (m: string) => cb.filter((c) => (c.competencia || "").startsWith(m));
+  const despDoMes = (m: string) => (desp || []).filter((x) => (x.data || "").startsWith(m));
+  const faturadoMes = soma(doMes);
+  const recebidoMes = soma(doMes.filter((c) => c.status === "pago"));
+  const saidasMes = soma(despDoMes(mes));
+  const faturadoAno = soma(cb);
+  const recebidoAno = soma(cb.filter((c) => c.status === "pago"));
+  const saidasAno = soma(desp || []);
+  const mesAnt = mudaMes(-1);
+  const faturadoAnt = soma(cb.filter((c) => (c.competencia || "").startsWith(mesAnt)));
+  const variacao = mesAnt.startsWith(ano) && faturadoAnt ? ((faturadoMes - faturadoAnt) / faturadoAnt) * 100 : null;
 
   return (
     <>
-      <div className="titulo"><div><p className="data">{nomeMes(mes)}</p><h1>Visão geral</h1></div></div>
+      <div className="titulo">
+        <div><p className="data">{nomeMes(mes)}</p><h1>Visão geral</h1></div>
+        <div className="row">
+          <a className="icone-btn" href={`/painel/geral?mes=${mudaMes(-1)}`} title="Mês anterior" aria-label="Mês anterior"><ChevronLeft /></a>
+          <form className="row" style={{ gap: 6 }}><input type="month" name="mes" defaultValue={mes} style={{ width: 170 }} /><button className="btn sec sm">Ver</button></form>
+          <a className="icone-btn" href={`/painel/geral?mes=${mudaMes(1)}`} title="Próximo mês" aria-label="Próximo mês"><ChevronRight /></a>
+          {mes !== mesAtual() && <a className="btn sec sm" href="/painel/geral">Mês atual</a>}
+        </div>
+      </div>
+
+      <section className="card">
+        <div className="card-cab"><h2><TrendingUp size={16} style={{ verticalAlign: -2, marginRight: 6 }} />Faturamento da Rhema</h2><a href="/painel/financeiro" className="apagado">abrir financeiro</a></div>
+        <div className="kpis" style={{ marginBottom: 0 }}>
+          <div className="kpi"><span className="rot"><BadgeDollarSign />Faturado em {nomeMes(mes).split(" ")[0].toLowerCase()}</span><span className="big">{brl(faturadoMes)}</span><span className="sub">{variacao == null ? "cobranças do mês" : `${variacao >= 0 ? "▲" : "▼"} ${Math.abs(variacao).toFixed(0)}% vs mês anterior`}</span></div>
+          <div className="kpi menta"><span className="rot"><Wallet />Recebido</span><span className="big">{brl(recebidoMes)}</span><span className="sub">{faturadoMes ? `${Math.round((recebidoMes / faturadoMes) * 100)}% do faturado` : "—"}</span></div>
+          <div className="kpi rosa"><span className="rot"><ArrowDownCircle />Saídas</span><span className="big">{brl(saidasMes)}</span><span className="sub">despesas do mês</span></div>
+          <div className={`kpi ${recebidoMes - saidasMes >= 0 ? "ceu" : "rosa"}`}><span className="rot"><PiggyBank />Sobrou no mês</span><span className="big">{brl(recebidoMes - saidasMes)}</span><span className="sub">recebido − saídas</span></div>
+          <div className="kpi ambar"><span className="rot"><CalendarRange />Faturado em {ano}</span><span className="big">{brl(faturadoAno)}</span><span className="sub">{brl(recebidoAno)} recebido · {brl(saidasAno)} saídas</span></div>
+        </div>
+        <Barras meses={mesesAno} formato={(n) => brl(n).replace(",00", "")} series={[
+          { nome: "Recebido", cor: "#7ee2b8", v: mesesAno.map((m) => soma(cobDoMes(m).filter((c) => c.status === "pago"))) },
+          { nome: "A receber", cor: "#ffc857", v: mesesAno.map((m) => soma(cobDoMes(m).filter((c) => c.status === "aberto"))) },
+        ]} />
+      </section>
 
       <div className="kpis">
         <a href="/painel/clientes" className="kpi menta"><span className="rot"><Users />Clientes ativos</span><span className="big">{ativos.length}<span className="apagado" style={{ fontSize: 18 }}> / {meta}</span></span><div className="bar"><div style={{ width: `${Math.min(100, (ativos.length / meta) * 100)}%` }} /></div></a>
@@ -140,7 +180,7 @@ export default async function VisaoGeral() {
         </section>
 
         <section className="card">
-          <div className="card-cab"><h2>Dinheiro do mês</h2><a href="/painel/financeiro" className="apagado">abrir financeiro</a></div>
+          <div className="card-cab"><h2>Dinheiro de {nomeMes(mes).split(" ")[0].toLowerCase()}</h2><a href="/painel/financeiro" className="apagado">abrir financeiro</a></div>
           <Pilha itens={[
             { nome: "Recebido", v: doMes.filter((c) => c.status === "pago").reduce((a, c) => a + Number(c.valor), 0), cor: "#7ee2b8" },
             { nome: "A receber", v: doMes.filter((c) => c.status === "aberto" && !(c.vencimento && c.vencimento < hoje)).reduce((a, c) => a + Number(c.valor), 0), cor: "#ffc857" },

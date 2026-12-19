@@ -6,10 +6,11 @@ import Avisos from "@/components/Avisos";
 import { requireAdmin } from "@/lib/session";
 import Avatar from "@/components/Avatar";
 import { corCliente } from "@/lib/format";
-import { Plus, Hourglass, Eye, AlertTriangle, Wallet } from "lucide-react";
+import { Hourglass, Eye, AlertTriangle, Wallet, ChevronLeft, ChevronRight, Film, Image as Foto, GalleryHorizontal, Smartphone, CalendarClock, Video } from "lucide-react";
 import { decidirRenovacao, registrarContato } from "./actions-gestao";
 
-export default async function MinhaSemana() {
+export default async function MinhaSemana({ searchParams }: { searchParams: Promise<{ dia?: string; ver?: string }> }) {
+  const sp = await searchParams;
   const eu = await requireAdmin();
   const d = db();
   const hoje = hojeISO();
@@ -26,13 +27,16 @@ export default async function MinhaSemana() {
   ]);
 
   // Faixa da semana: segunda a domingo da semana atual
-  const base0 = new Date(hoje + "T12:00:00Z");
+  const ref = /^\d{4}-\d{2}-\d{2}$/.test(sp.dia || "") ? sp.dia! : hoje;
+  const base0 = new Date(ref + "T12:00:00Z");
   const seg = new Date(base0); seg.setUTCDate(base0.getUTCDate() - ((base0.getUTCDay() + 6) % 7));
   const diasSemana = Array.from({ length: 7 }, (_, i) => { const x = new Date(seg); x.setUTCDate(seg.getUTCDate() + i); return x.toISOString().slice(0, 10); });
-  const [{ data: posts }, { data: compsSemana }] = await Promise.all([
+  const [{ data: posts }, { data: compsSemana }, { data: progs }] = await Promise.all([
     d.from("tarefas").select("id,titulo,formato,etapa,data_publicacao,cliente:clientes(id,nome,cor,logo_url)").gte("data_publicacao", diasSemana[0]).lte("data_publicacao", diasSemana[6]),
-    d.from("compromissos").select("id,titulo,tipo,inicio,cliente:clientes(nome,cor)").gte("inicio", diasSemana[0]).lte("inicio", diasSemana[6] + "T23:59:59"),
+    d.from("compromissos").select("id,titulo,tipo,inicio,cliente:clientes(id,nome,cor,logo_url)").gte("inicio", diasSemana[0]).lte("inicio", diasSemana[6] + "T23:59:59"),
+    d.from("publicacoes").select("id,tipo,status,agendado_para,tarefa_id,cliente:clientes(id,nome,cor,logo_url)").neq("status", "cancelado").gte("agendado_para", `${diasSemana[0]}T03:00:00Z`).lte("agendado_para", `${diasSemana[6]}T23:59:59-03:00`),
   ]);
+  const mudaSemana = (n: number) => { const x = new Date(ref + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n * 7); return x.toISOString().slice(0, 10); };
   const diaDe = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
 
   const em30 = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
@@ -55,11 +59,14 @@ export default async function MinhaSemana() {
     <>
       <div className="titulo">
         <div>
-          <p className="data">{dataBR(hoje, { weekday: "long", day: "numeric", month: "long" })}</p>
+          <p className="data">{ref === hoje ? dataBR(hoje, { weekday: "long", day: "numeric", month: "long" }) : `Semana de ${dataBR(diasSemana[0], { day: "2-digit", month: "2-digit" })} a ${dataBR(diasSemana[6], { day: "2-digit", month: "2-digit", year: "numeric" })}`}</p>
           <h1>Minha semana</h1>
         </div>
         <div className="row">
-          <a className="btn" href="/painel/producao?nova=1"><Plus />Nova peça</a>
+          <a className="icone-btn" href={`/painel?dia=${mudaSemana(-1)}`} title="Semana anterior" aria-label="Semana anterior"><ChevronLeft /></a>
+          <form className="row" style={{ gap: 6 }}><input type="date" name="dia" defaultValue={ref} style={{ width: 160 }} /><button className="btn sec sm">Ver</button></form>
+          <a className="icone-btn" href={`/painel?dia=${mudaSemana(1)}`} title="Próxima semana" aria-label="Próxima semana"><ChevronRight /></a>
+          {ref !== hoje && <a className="btn sec sm" href="/painel">Hoje</a>}
         </div>
       </div>
 
@@ -84,6 +91,46 @@ export default async function MinhaSemana() {
           );
         })}
       </section>
+
+      {(() => {
+        const porId = new Map<string, any>();
+        for (const x of [...(posts || []), ...(compsSemana || []), ...(progs || [])] as any[]) if (x.cliente?.id) porId.set(x.cliente.id, x.cliente);
+        const clis = [...porId.values()].sort((a, b) => a.nome.localeCompare(b.nome));
+        if (!clis.length) return null;
+        const icone = (f?: string) => { const x = (f || "").toLowerCase(); return x.includes("carross") ? GalleryHorizontal : x.includes("foto") ? Foto : x.includes("story") ? Smartphone : x.includes("grava") ? Video : Film; };
+        const corEtapa: Record<string, string> = { publicado: "#7ee2b8", agendado: "#2dd4bf", aprovacao: "#ffc857", ajuste: "#ff7a9c", revisao: "#e879f9", edicao: "#a78bfa", gravacao: "#ff9f6b", roteiro: "#5ecbff" };
+        return (
+          <section className="card">
+            <div className="card-cab"><h2>Agenda por cliente</h2><span className="legenda"><span><i style={{ background: "#ffc857" }} />esperando aprovação</span><span><i style={{ background: "#2dd4bf" }} />programado</span><span><i style={{ background: "#7ee2b8" }} />publicado</span><span><i style={{ background: "#a78bfa" }} />em produção</span></span></div>
+            <div className="tablebox">
+              <table className="agenda-cli">
+                <thead><tr><th>Cliente</th>{diasSemana.map((dia) => <th key={dia} className={dia === hoje ? "hoje" : ""}>{dataBR(dia, { weekday: "short" }).replace(".", "")} {dia.slice(8, 10)}</th>)}</tr></thead>
+                <tbody>
+                  {clis.map((c) => (
+                    <tr key={c.id}>
+                      <td><a href={`/painel/clientes/${c.id}`} className="cli"><Avatar c={c} size={26} /><span>{c.nome}</span></a></td>
+                      {diasSemana.map((dia) => {
+                        const ps = (posts || []).filter((t: any) => t.cliente?.id === c.id && t.data_publicacao === dia);
+                        const cs = (compsSemana || []).filter((x: any) => x.cliente?.id === c.id && diaDe(x.inicio) === dia);
+                        const pg = (progs || []).filter((x: any) => x.cliente?.id === c.id && diaDe(x.agendado_para) === dia && !ps.some((t: any) => t.id === x.tarefa_id));
+                        return (
+                          <td key={dia} className={dia === hoje ? "hoje" : ""}>
+                            <div className="celula">
+                              {cs.map((x: any) => <a key={x.id} href="/painel/agenda" className="item-ag grav" title={x.titulo}><CalendarClock size={12} />{horaBR(x.inicio)} {x.tipo === "gravacao" ? "Gravação" : "Reunião"}</a>)}
+                              {ps.map((t: any) => { const I = icone(t.formato); return <a key={t.id} href={`/painel/tarefas/${t.id}`} className="item-ag" style={{ ["--e" as any]: corEtapa[t.etapa] || "#a78bfa" }} title={`${t.titulo} · ${t.etapa}`}><I size={12} />{t.formato || "Post"}</a>; })}
+                              {pg.map((x: any) => <a key={x.id} href="/painel/producao/programados" className="item-ag" style={{ ["--e" as any]: x.status === "publicado" ? "#7ee2b8" : "#2dd4bf" }}><CalendarClock size={12} />{new Date(x.agendado_para).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })} {x.tipo}</a>)}
+                            </div>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        );
+      })()}
 
       <div className="kpis">
         <a href="/painel/producao?f=aprovacao" className="kpi ambar"><span className="rot"><Hourglass />Com o cliente</span><span className="big">{aprovacao.length}</span><span className="sub">esperando aprovação</span></a>
