@@ -1,3 +1,4 @@
+import MarcaRhema from "@/components/MarcaRhema";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { horariosLivres, type Tipo } from "@/lib/agendamento";
@@ -22,7 +23,7 @@ export default async function Agendar({ params, searchParams }: { params: Promis
     const { data: comp } = await d.from("compromissos").select("titulo,inicio,link,local").eq("id", sp.ok).maybeSingle();
     return (
       <div className="phone" style={{ paddingBottom: 40 }}>
-        <div className="brandmark" style={{ fontSize: 24 }}>Rhema</div>
+        <div className="brandmark"><MarcaRhema tamanho={26} icone={34} /></div>
         <section className="card ok-card">
           <h1 style={{ fontSize: 28 }}>Agendado!</h1>
           {comp && <p style={{ fontSize: 17 }}><b>{dataBR(comp.inicio, { weekday: "long", day: "numeric", month: "long" })} às {horaBR(comp.inicio)}</b></p>}
@@ -41,7 +42,7 @@ export default async function Agendar({ params, searchParams }: { params: Promis
 
   return (
     <div className="phone" style={{ paddingBottom: 40 }}>
-      <div className="brandmark" style={{ fontSize: 24 }}>Rhema</div>
+      <div className="brandmark"><MarcaRhema tamanho={26} icone={34} /></div>
       <div className="stack" style={{ gap: 6 }}>
         <h1>{tipo.nome}</h1>
         <p className="muted">{tipo.descricao ? `${tipo.descricao}. ` : ""}{tipo.duracao_min} minutos, {tipo.online ? "online pelo Google Meet" : "presencial"}{cliente ? ` · ${cliente.nome}` : ""}</p>

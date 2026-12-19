@@ -1,5 +1,6 @@
 "use client";
 import { usePathname } from "next/navigation";
+import MarcaRhema from "@/components/MarcaRhema";
 import { Home, CheckCircle2, Wallet, BarChart3, Info } from "lucide-react";
 
 /** O cliente precisa de o cronograma (Início), aprovar, métricas, pagamento e as informações fixas (Info). */
@@ -15,6 +16,7 @@ export default function Tabs(_: { parceira?: boolean }) {
   const p = usePathname();
   return (
     <div className="tabs">
+      <div className="tabs-marca"><MarcaRhema tamanho={22} icone={30} /></div>
       <nav aria-label="Abas">
         {ABAS.map(({ href, nome, Icon }) => (
           <a key={href} href={href} className={p === href ? "on" : ""} aria-current={p === href ? "page" : undefined}>

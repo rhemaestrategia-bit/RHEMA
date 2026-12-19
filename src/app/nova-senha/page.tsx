@@ -1,3 +1,4 @@
+import MarcaRhema from "@/components/MarcaRhema";
 import { redirect } from "next/navigation";
 import { authClient } from "@/lib/db";
 import { definirSenha } from "../login/actions";
@@ -13,7 +14,7 @@ export default async function NovaSenha({ searchParams }: { searchParams: Promis
   return (
     <div className="center">
       <form action={definirSenha} className="card login">
-        <div className="brandmark">Rhema</div>
+        <div className="brandmark"><MarcaRhema tamanho={26} icone={34} /></div>
         <h2 style={{ fontSize: 22 }}>Crie sua senha</h2>
         <p className="muted">Para {data.user.email}. Depois disso, você entra sempre com e-mail e senha.</p>
         <label>Nova senha (mínimo 8 caracteres)<input name="senha" type="password" minLength={8} required autoComplete="new-password" /></label>

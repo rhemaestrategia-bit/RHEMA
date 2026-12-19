@@ -6,8 +6,8 @@ import { contasDeAnuncio, paginas } from "@/lib/meta";
 import { salvarLigacoesMeta, desconectarMeta, salvarTiktokClientes } from "../actions-meta";
 import Avatar from "@/components/Avatar";
 import FotoPerfil from "@/components/FotoPerfil";
-import { logoRhema } from "@/lib/marca";
-import { enviarLogoRhema, removerLogoRhema } from "../actions";
+import { logoRhema, pixImagem } from "@/lib/marca";
+import { enviarLogoRhema, removerLogoRhema, enviarPixImagem, removerPixImagem } from "../actions";
 
 export default async function Config({ searchParams }: { searchParams: Promise<{ google?: string; meta?: string; aba?: string; erro?: string; tiktok?: string }> }) {
   const sp = await searchParams;
@@ -15,6 +15,7 @@ export default async function Config({ searchParams }: { searchParams: Promise<{
   const { data: c } = await db().from("config").select("*").eq("id", 1).maybeSingle();
   const chaves = googleConfigurado();
   const logo = await logoRhema();
+  const pixImg = await pixImagem().catch(() => null);
   let contas: any[] = [], pags: any[] = [], erroMeta = "";
   if (c?.meta_token) {
     try { [contas, pags] = await Promise.all([contasDeAnuncio(), paginas()]); } catch (e: any) { erroMeta = e.message; }
@@ -141,6 +142,20 @@ export default async function Config({ searchParams }: { searchParams: Promise<{
           <label>Meta de faturamento do ano (R$)<input name="meta_anual" inputMode="decimal" defaultValue={c?.meta_anual ?? ""} /></label>
           <button className="btn">Salvar</button>
         </form>
+      </section>}
+
+      {aba === "geral" && <section className="card">
+        <h2>Imagem do Pix (QR Code)</h2>
+        <p className="muted">Aparece para o cliente na aba Pagamento, junto com o copia e cola.</p>
+        <div className="row" style={{ gap: 16, alignItems: "center", flexWrap: "wrap" }}>
+          {pixImg ? <img src={pixImg} alt="QR Code do Pix da Rhema" className="pix-img" style={{ width: 140 }} /> : <span className="vazio-box" style={{ width: 140, height: 140, display: "grid", placeItems: "center" }}>sem imagem</span>}
+          <form action={enviarPixImagem} className="row" style={{ flex: 1, minWidth: 240 }}>
+            <input type="file" name="pix" accept="image/*" required style={{ flex: 1, minWidth: 180 }} />
+            <button className="btn sm">{pixImg ? "Trocar imagem" : "Enviar imagem"}</button>
+          </form>
+          {pixImg && <form action={removerPixImagem}><button className="btn sec sm">Tirar imagem</button></form>}
+        </div>
+        {sp.erro === "pix" && <p className="erro">Use uma imagem (PNG ou JPG) de até 4 MB.</p>}
       </section>}
     </>
   );

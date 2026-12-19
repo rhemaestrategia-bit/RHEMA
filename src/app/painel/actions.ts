@@ -677,3 +677,27 @@ export async function atribuirEditorLote(fd: FormData) {
   revalidatePath("/editor");
   redirect(s(fd, "volta") || "/painel/producao?ver=editores");
 }
+
+export async function enviarPixImagem(fd: FormData) {
+  await requireAdmin();
+  const arq = fd.get("pix") as File | null;
+  if (!arq || !arq.size || arq.size > 4 * 1024 * 1024 || !arq.type.startsWith("image/")) redirect("/painel/config?erro=pix");
+  const d = db();
+  const { data } = await d.storage.from("logos").list("pix", { limit: 100 });
+  const antigos = (data || []).filter((f) => f.name && !f.name.startsWith(".")).map((f) => `pix/${f.name}`);
+  const ext = (arq.type.split("/")[1] || "png").replace("jpeg", "jpg").replace(/[^a-z0-9]/g, "");
+  const url = await guardarImagem(`pix/${Date.now()}.${ext}`, arq);
+  if (url && antigos.length) await d.storage.from("logos").remove(antigos);
+  revalidatePath("/app/financeiro");
+  redirect("/painel/config");
+}
+
+export async function removerPixImagem() {
+  await requireAdmin();
+  const d = db();
+  const { data } = await d.storage.from("logos").list("pix", { limit: 100 });
+  const nomes = (data || []).filter((f) => f.name && !f.name.startsWith(".")).map((f) => `pix/${f.name}`);
+  if (nomes.length) await d.storage.from("logos").remove(nomes);
+  revalidatePath("/app/financeiro");
+  redirect("/painel/config");
+}

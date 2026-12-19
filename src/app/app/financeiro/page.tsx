@@ -5,6 +5,7 @@ import { brl, dataBR, hojeISO, nomeMes, waLink } from "@/lib/format";
 import { pixCopiaECola } from "@/lib/pix";
 import CopyButton from "@/components/CopyButton";
 import { contratoDoCliente } from "@/lib/contrato";
+import { pixImagem } from "@/lib/marca";
 
 export default async function FinanceiroCliente() {
   const c = await requireCliente();
@@ -22,6 +23,7 @@ export default async function FinanceiroCliente() {
     aberta && conf?.chave_pix
       ? pixCopiaECola({ chave: conf.chave_pix, tipo: conf.pix_tipo || "cnpj", nome: conf.pix_nome || conf.nome_agencia || "Rhema", cidade: conf.pix_cidade || "Sao Paulo", valor: Number(aberta.valor), identificador: `RHEMA${aberta.competencia.slice(0, 7).replace("-", "")}` })
       : null;
+  const pixImg = await pixImagem().catch(() => null);
   const qr = codigo ? await QRCode.toDataURL(codigo, { margin: 1, width: 440, color: { dark: "#2e0f4f", light: "#ffffff" } }) : null;
   const mesTxt = aberta ? nomeMes(aberta.competencia.slice(0, 7)) : "";
   const textoZap = aberta ? `Oi, Rhema! Aqui é ${c.nome}. Segue o comprovante do Pix de ${mesTxt} (${brl(aberta.valor)}). 💜` : "";
@@ -43,11 +45,11 @@ export default async function FinanceiroCliente() {
             <span className={`tag ${aberta.vencimento < hoje ? "erro" : "warn"}`}>{aberta.vencimento < hoje ? "Vencida" : `Vence ${dataBR(aberta.vencimento, { day: "2-digit", month: "2-digit" })}`}</span>
           </div>
           <span className="big">{brl(aberta.valor)}</span>
-          {codigo ? (
+          {codigo || pixImg ? (
             <>
-              {qr && <img src={qr} alt="QR Code do Pix" style={{ width: 200, height: 200, borderRadius: 12, alignSelf: "center", background: "#fff", padding: 8 }} />}
-              <p className="muted" style={{ textAlign: "center" }}>Aponte a câmera do app do banco ou use o copia e cola. O valor já vai preenchido.</p>
-              <CopyButton text={codigo} label="Copiar Pix copia e cola" className="btn full" />
+              {pixImg ? <img src={pixImg} alt="QR Code do Pix da Rhema" className="pix-img" /> : qr && <img src={qr} alt="QR Code do Pix" style={{ width: 200, height: 200, borderRadius: 12, alignSelf: "center", background: "#fff", padding: 8 }} />}
+              <p className="muted" style={{ textAlign: "center" }}>{pixImg ? `Aponte a câmera do app do banco e digite o valor de ${brl(aberta.valor)}${codigo ? ", ou use o copia e cola, que já vai com o valor" : ""}.` : "Aponte a câmera do app do banco ou use o copia e cola. O valor já vai preenchido."}</p>
+              {codigo && <CopyButton text={codigo} label="Copiar Pix copia e cola" className="btn full" />}
               <p className="muted">Chave: {conf?.chave_pix}{conf?.pix_nome ? ` · ${conf.pix_nome}` : ""}</p>
             </>
           ) : (

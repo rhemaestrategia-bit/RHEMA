@@ -1,3 +1,4 @@
+import MarcaRhema from "@/components/MarcaRhema";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/session";
 import { brl, dataBR, hojeISO, limitesMes, mesAtual, nomeMes } from "@/lib/format";
@@ -81,7 +82,7 @@ export default async function Editor({ searchParams }: { searchParams: Promise<{
   return (
     <div className="ed-pagina">
       <div className="row between">
-        <div className="brandmark" style={{ fontSize: 22 }}>Rhema</div>
+        <div className="brandmark"><MarcaRhema tamanho={26} icone={34} /></div>
         <div className="row">
           {p.papel === "admin" && <a href="/painel" className="btn sec sm">Painel</a>}
           <a href="/sair" className="btn sec sm">Sair</a>

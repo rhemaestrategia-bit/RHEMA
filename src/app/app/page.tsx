@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { logoRhema } from "@/lib/marca";
+import MarcaRhema from "@/components/MarcaRhema";
 import Avatar from "@/components/Avatar";
 import { requireCliente } from "@/lib/session";
 import { brl, dataBR, horaBR, hojeISO, limitesMes, mesAtual, nomeMes, corCliente, FINALIZADAS } from "@/lib/format";
@@ -62,7 +63,7 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
   return (
     <>
       <div className="row between">
-        <div className="brandmark row" style={{ fontSize: 22, gap: 10 }}>{logoR && <img src={logoR} alt="" style={{ width: 30, height: 30, borderRadius: "50%", objectFit: "cover" }} />}Rhema</div>
+        <div className="brandmark"><MarcaRhema tamanho={20} icone={28} /></div>
         <span className="apagado" style={{ fontSize: 13 }}>{(() => { const t = dataBR(hoje, { weekday: "long", day: "numeric", month: "long" }); return t.charAt(0).toUpperCase() + t.slice(1); })()}</span>
       </div>
 

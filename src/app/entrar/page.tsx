@@ -1,3 +1,4 @@
+import MarcaRhema from "@/components/MarcaRhema";
 import { redirect } from "next/navigation";
 import { entrarComCodigo } from "./actions";
 import { getClienteId } from "@/lib/session";
@@ -9,7 +10,7 @@ export default async function Entrar({ searchParams }: { searchParams: Promise<{
   return (
     <div className="entrada">
       <div className="lado">
-        <div className="brandmark">Rhema</div>
+        <div className="brandmark"><MarcaRhema tamanho={26} icone={34} /></div>
         <h1>Seu conteúdo, em dia.</h1>
         <p className="muted" style={{ maxWidth: 360 }}>Aprove posts, acompanhe a agenda e veja seu financeiro num lugar só.</p>
       </div>

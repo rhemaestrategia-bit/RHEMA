@@ -1,3 +1,4 @@
+import MarcaRhema from "@/components/MarcaRhema";
 import { db } from "@/lib/db";
 import { criarSenhaPorLink } from "./actions";
 
@@ -19,7 +20,7 @@ export default async function CriarSenha({ params, searchParams }: { params: Pro
     <div className="center">
       {valido ? (
         <form action={criarSenhaPorLink} className="card login">
-          <div className="brandmark">Rhema</div>
+          <div className="brandmark"><MarcaRhema tamanho={26} icone={34} /></div>
           <h2 style={{ fontSize: 22 }}>Crie sua senha</h2>
           <p className="muted">Para {link!.email}. Depois disso, você entra sempre com e-mail e senha.</p>
           <input type="hidden" name="token" value={token} />
@@ -30,7 +31,7 @@ export default async function CriarSenha({ params, searchParams }: { params: Pro
         </form>
       ) : (
         <div className="card login">
-          <div className="brandmark">Rhema</div>
+          <div className="brandmark"><MarcaRhema tamanho={26} icone={34} /></div>
           <p className="erro">{erros.invalido}</p>
           <a className="btn full" href="/login">Ir para o login</a>
         </div>
