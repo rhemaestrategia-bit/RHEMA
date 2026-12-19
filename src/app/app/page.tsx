@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { logoRhema } from "@/lib/marca";
 import MarcaRhema from "@/components/MarcaRhema";
+import { BotaoRecarregar } from "@/components/AtualizarApp";
 import Avatar from "@/components/Avatar";
 import { requireCliente } from "@/lib/session";
 import { brl, dataBR, horaBR, hojeISO, limitesMes, mesAtual, nomeMes, corCliente, FINALIZADAS } from "@/lib/format";
@@ -57,7 +58,7 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
     <>
       <div className="row between">
         <div className="brandmark"><MarcaRhema tamanho={20} icone={28} /></div>
-        <span className="apagado" style={{ fontSize: 13 }}>{(() => { const t = dataBR(hoje, { weekday: "long", day: "numeric", month: "long" }); return t.charAt(0).toUpperCase() + t.slice(1); })()}</span>
+        <span className="row" style={{ gap: 10, flexWrap: "nowrap" }}><span className="apagado so-largo" style={{ fontSize: 13 }}>{(() => { const t = dataBR(hoje, { weekday: "long", day: "numeric", month: "long" }); return t.charAt(0).toUpperCase() + t.slice(1); })()}</span><BotaoRecarregar /></span>
       </div>
 
       <div className="ini-ola">

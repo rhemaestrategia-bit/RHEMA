@@ -12,8 +12,8 @@ self.addEventListener("push", (evento) => {
   evento.waitUntil(
     self.registration.showNotification(dados.titulo || "Rhema", {
       body: dados.texto || "",
-      icon: "/icon.svg",
-      badge: "/icon.svg",
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
       data: { url: dados.url || "/" },
     })
   );

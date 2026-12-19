@@ -20,9 +20,10 @@ export default function CalendarioOficial({ mes, nomeMes, cliente, arroba, subti
   const dia = (i: number) => { const x = new Date(Date.UTC(y, m - 1, 1 + i - offset)); return x.toISOString().slice(0, 10); };
   const total = posts.length;
   const prontos = posts.filter((p) => p.situacao === "pronto").length;
-  // tom do cartão pelo número do post, do mais escuro ao mais claro
-  const tom = (p: PostCal) => { const k = p.total && p.total > 1 ? ((p.n || 1) - 1) / (p.total - 1) : 0; return `color-mix(in srgb, #3b0f86 ${Math.round(100 - k * 62)}%, #c4b5fd)`; };
-  const claro = (p: PostCal) => p.total && p.total > 1 && ((p.n || 1) - 1) / (p.total - 1) > 0.72;
+  // Uma cor forte por post (Post 1 roxo escuro, depois as outras), para diferenciar de longe
+  const PALETA = ["#3b0f86", "#be185d", "#1d4ed8", "#0f766e", "#c2410c", "#7e22ce", "#a16207", "#0e7490", "#9f1239", "#4d7c0f", "#5b21b6", "#b45309"];
+  const tom = (p: PostCal) => PALETA[((p.n || 1) - 1) % PALETA.length];
+  const claro = (_p: PostCal) => false;
   const aprovar = posts.filter((p) => p.situacao === "aprovar").length;
   const pct = total ? Math.round((prontos / total) * 100) : 0;
   // Celular: semanas (seg a dom) só com os dias que têm algo

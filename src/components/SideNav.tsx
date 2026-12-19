@@ -1,6 +1,7 @@
 "use client";
 import MarcaRhema from "./MarcaRhema";
 import { usePathname } from "next/navigation";
+import { RefreshCw } from "lucide-react";
 import { LayoutDashboard, CalendarDays, Clapperboard, Users, CalendarClock, Target, Wallet, Settings, LogOut, BarChart3 } from "lucide-react";
 
 const ITENS = [
@@ -31,6 +32,7 @@ export default function SideNav({ nome, logo }: { nome: string; logo?: string | 
         )
       )}
       <div style={{ flex: 1, minHeight: 20 }} />
+      <button type="button" className="side-recarregar" onClick={() => location.reload()}><RefreshCw aria-hidden="true" /><span className="rotulo">Recarregar</span></button>
       <span className="quem">{nome}</span>
       <a href="/sair"><LogOut aria-hidden="true" /><span className="rotulo">Sair</span></a>
     </nav>

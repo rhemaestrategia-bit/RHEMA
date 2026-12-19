@@ -5,6 +5,7 @@ import { contratoDoCliente, aceitePendente } from "@/lib/contrato";
 import { aceitarCombinados } from "../actions";
 import CopyButton from "@/components/CopyButton";
 import GuiaApp from "@/components/GuiaApp";
+import { BotaoRecarregar } from "@/components/AtualizarApp";
 import { KeyRound, MessagesSquare, FileText, Package, ScrollText, ExternalLink, CheckCircle2, MessageCircle, LogOut } from "lucide-react";
 
 /** Info: tudo o que o cliente consulta de vez em quando, num lugar só. */
@@ -77,6 +78,7 @@ export default async function Info() {
       )}
 
       <GuiaApp />
+      <BotaoRecarregar rotulo="Recarregar e buscar atualização" />
       <a href="/sair" className="apagado row" style={{ gap: 6, justifyContent: "center" }}><LogOut size={15} />Sair do app</a>
     </>
   );
