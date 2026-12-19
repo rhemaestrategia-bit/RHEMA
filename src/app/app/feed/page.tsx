@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireCliente } from "@/lib/session";
 import { limitesMes, mesAtual, nomeMes, statusCliente, dataBR } from "@/lib/format";
@@ -21,6 +22,7 @@ function mover(mes: string, n: number) {
 
 export default async function Feed({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
   const c = await requireCliente();
+  if (c.tipo === "parceira") redirect("/app");
   const sp = await searchParams;
   const mes = sp.mes || mesAtual();
   const { ini, prox } = limitesMes(mes);

@@ -644,3 +644,17 @@ a.en-kpi:hover { border-color: rgba(192,132,252,.45); }
 .en-mao.pronto { background: rgba(126,226,184,.15); color: #7ee2b8; }
 .en-aval { margin: 0 0 6px; }
 @media (max-width: 760px) { .en-cab { display: none; } .en-linha { grid-template-columns: 1fr repeat(4, auto) auto; } .en-linha .en-feitos { grid-column: 1 / -1; order: 9; } }
+/* Contrato no app */
+.banner-aviso { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 18px; background: rgba(255,200,87,.1); border: 1px solid rgba(255,200,87,.35); color: inherit; text-decoration: none; }
+.banner-aviso svg { color: #ffc857; flex: none; margin-top: 2px; }
+.ct-dados { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.ct-dados div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.04); }
+.ct-dados span { font-size: 12px; color: var(--suave); }
+.ct-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.ct-grade div { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 12px; background: rgba(168,85,247,.1); font-size: 13px; }
+.ct-texto { white-space: pre-line; line-height: 1.6; margin: 0; max-height: 420px; overflow: auto; padding-right: 6px; }
+.ct-aceito { display: flex; align-items: center; gap: 8px; color: #7ee2b8; margin: 0; }
+.rt-prazo { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.rt-prazo div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.12); }
+.rt-prazo b { font-size: 20px; } .rt-prazo span { font-size: 12px; opacity: .85; }
+.rt-hero .rt-var { align-self: center; }

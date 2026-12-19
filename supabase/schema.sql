@@ -508,3 +508,21 @@ create table if not exists avaliacoes (
   unique (cliente_id, mes)
 );
 alter table avaliacoes enable row level security;
+-- Combinados do contrato que o cliente lê e aceita no app
+alter table contratos add column if not exists combinados text;
+alter table contratos add column if not exists combinados_em timestamptz;
+alter table contratos add column if not exists aceito_em timestamptz;
+alter table contratos add column if not exists aceito_por text;
+
+-- Quando a peça sai da produção (vai para o cliente ou fica pronta): base da pontualidade
+alter table tarefas add column if not exists entregue_em timestamptz;
+create or replace function tarefa_marca_entrega() returns trigger language plpgsql as $$
+begin
+  if new.entregue_em is null and new.etapa in ('aprovacao','agendado','publicado')
+     and coalesce(old.etapa,'') not in ('aprovacao','agendado','publicado') then
+    new.entregue_em := now();
+  end if;
+  return new;
+end $$;
+drop trigger if exists tarefa_marca_entrega on tarefas;
+create trigger tarefa_marca_entrega before update of etapa on tarefas for each row execute function tarefa_marca_entrega();

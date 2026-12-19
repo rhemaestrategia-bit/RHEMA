@@ -32,6 +32,14 @@ export async function salvarContrato(fd: FormData) {
     status: s(fd, "status") || "ativo",
     drive_url: s(fd, "drive_url"),
   };
+  // Combinados que o cliente aceita no app: mudou o texto → pede novo aceite (se marcado ou se ainda não tinha aceite)
+  const comb = String(fd.get("combinados") ?? "").trim();
+  if (fd.has("combinados")) {
+    const { data: antes } = id ? await db().from("contratos").select("combinados,aceito_em").eq("id", id).maybeSingle() : { data: null as any };
+    (dados as any).combinados = comb || null;
+    const mudou = (antes?.combinados || "").trim() !== comb;
+    if (comb && mudou && (!antes?.aceito_em || fd.get("novo_aceite"))) (dados as any).combinados_em = new Date().toISOString();
+  }
   const { error } = id ? await db().from("contratos").update(dados).eq("id", id) : await db().from("contratos").insert(dados);
   if (error) throw new Error(`Não foi possível salvar o contrato: ${error.message}`);
   // contrato encerrado não precisa mais de decisão de renovação

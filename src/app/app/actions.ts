@@ -15,3 +15,16 @@ export async function avaliarMes(fd: FormData) {
   await notificar({ admins: true }, { titulo: `${nota >= 9 ? "💜" : nota >= 7 ? "🙂" : "⚠️"} ${c.nome} deu nota ${nota}`, texto: comentario || "Avaliação do mês no app", url: "/painel" });
   revalidatePath("/app");
 }
+
+/** O cliente confirma que leu e concorda com os combinados do contrato. */
+export async function aceitarCombinados(fd: FormData) {
+  const c = await requireCliente();
+  const id = String(fd.get("id") || "");
+  const d = db();
+  const { data: ct } = await d.from("contratos").select("id,cliente_id,titulo").eq("id", id).maybeSingle();
+  if (!ct || ct.cliente_id !== c.id) return;
+  const quem = c.contato_nome || c.nome;
+  await d.from("contratos").update({ aceito_em: new Date().toISOString(), aceito_por: quem }).eq("id", id);
+  await notificar({ admins: true }, { titulo: `📜 ${c.nome} aceitou os combinados`, texto: `${quem} leu e concordou com "${ct.titulo}"`, url: `/painel/clientes/${c.id}?aba=contratos` });
+  revalidatePath("/app"); revalidatePath("/app/contrato");
+}

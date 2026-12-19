@@ -6,6 +6,8 @@ import { dataBR, horaBR, limitesMes, mesAtual, nomeMes, statusCliente, FINALIZAD
 import AtivarNotificacoes from "@/components/Notificacoes";
 import Retrospectiva from "@/components/Retrospectiva";
 import AvaliarMes from "@/components/AvaliarMes";
+import { contratoDoCliente, aceitePendente } from "@/lib/contrato";
+import { ScrollText } from "lucide-react";
 
 export default async function Inicio() {
   const c = await requireCliente();
@@ -34,6 +36,7 @@ export default async function Inicio() {
   const logoR = await logoRhema().catch(() => null);
   const { data: aval } = await d.from("avaliacoes").select("nota").eq("cliente_id", c.id).eq("mes", mesAnterior).maybeSingle();
   const nomeAnt = nomeMes(mesAnterior).split(" ")[0];
+  const contrato = await contratoDoCliente(c.id).catch(() => null);
 
   return (
     <>
@@ -59,6 +62,7 @@ export default async function Inicio() {
         </div>
       )}
 
+      {aceitePendente(contrato) && <a href="/app/contrato#combinados" className="banner-aviso"><ScrollText size={18} /><span><b>Leia e aceite os combinados do contrato</b><br />Leva um minuto e deixa tudo claro para os dois lados.</span></a>}
       <Retrospectiva cliente={c} mes={mesAnterior} compacta />
       {!aval ? <AvaliarMes mes={mesAnterior} nomeMes={nomeAnt} /> : (
         <section className="card nps-obrigado"><b className="nota">{aval.nota}</b><span><b>Obrigada pela avaliação de {nomeAnt}!</b><br /><span className="muted">Sua nota ajuda a gente a melhorar todo mês.</span></span></section>

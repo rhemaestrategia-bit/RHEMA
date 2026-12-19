@@ -12,6 +12,7 @@ import IdentidadeMarca, { listaCores } from "@/components/IdentidadeMarca";
 import { Plus, Pencil, FolderOpen } from "lucide-react";
 import { salvarCliente, novoCodigo, enviarLogo, removerLogo, apagarCliente, gerarCronograma, criarMarca, salvarMarca, criarGrade, gerarTarefasMes, apagar } from "../../actions";
 import { salvarEditorPadrao } from "../../actions";
+import { COMBINADOS_MODELO, aceitePendente } from "@/lib/contrato";
 import { salvarContrato, salvarEntregavel, apagarGestao } from "../../actions-gestao";
 import { ETAPAS } from "@/lib/format";
 
@@ -233,6 +234,7 @@ export default async function Cliente({ params, searchParams }: { params: Promis
                 <span className={`tag ${vencido ? "erro" : ["ativo", "assinado"].includes(ct.status) ? "ok" : ""}`}>{vencido ? "Vencido" : STATUS_CONTRATO[ct.status]}</span>
               </div>
               <span className="muted">{brl(ct.valor)}{ct.forma_pagamento ? ` · ${ct.forma_pagamento}` : ""} · {ct.inicio ? dataBR(ct.inicio) : "sem início"} — {ct.fim ? dataBR(ct.fim) : "sem término"}{ct.drive_url && <> · <a href={ct.drive_url} target="_blank">abrir no Drive</a></>}</span>
+              {ct.combinados?.trim() && (aceitePendente(ct) ? <span className="tag warn" style={{ alignSelf: "flex-start" }}>Combinados: aguardando aceite do cliente</span> : <span className="tag ok" style={{ alignSelf: "flex-start" }}>Combinados aceitos por {ct.aceito_por || "cliente"} em {dataBR(ct.aceito_em)}</span>)}
               {(ct.entregaveis || []).map((e: any) => {
                 const feitos = e.entregues_antes + contaEntregues(ct, e.formato);
                 const pct = e.quantidade ? Math.min(100, Math.round((feitos / e.quantidade) * 100)) : 0;
@@ -256,6 +258,8 @@ export default async function Cliente({ params, searchParams }: { params: Promis
                   <label>Fim<input type="date" name="fim" defaultValue={ct.fim || ""} /></label>
                   <label>Status<select name="status" defaultValue={ct.status}>{Object.entries(STATUS_CONTRATO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
                   <label className="wide">Link do contrato no Drive<input name="drive_url" defaultValue={ct.drive_url || ""} /></label>
+                  <label className="wide">Combinados (o cliente lê no app e toca em “Li e estou de acordo”)<textarea name="combinados" rows={10} defaultValue={ct.combinados || COMBINADOS_MODELO} /></label>
+                  {ct.aceito_em && <label className="wide row" style={{ gap: 8 }}><input type="checkbox" name="novo_aceite" style={{ width: 18, height: 18 }} />Mudei algo importante: pedir que o cliente aceite de novo</label>}
                   <button className="btn sec">Salvar contrato</button>
                 </form>
                 <form action={salvarEntregavel} className="form" style={{ marginTop: 10 }}>
@@ -282,6 +286,7 @@ export default async function Cliente({ params, searchParams }: { params: Promis
             <label>Fim<input type="date" name="fim" /></label>
             <label>Status<select name="status" defaultValue="ativo">{Object.entries(STATUS_CONTRATO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
             <label className="wide">Link do contrato no Drive<input name="drive_url" /></label>
+            <label className="wide">Combinados (o cliente lê no app e aceita)<textarea name="combinados" rows={10} defaultValue={COMBINADOS_MODELO} /></label>
             <button className="btn">Criar contrato</button>
           </form>
         </details>
