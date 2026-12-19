@@ -958,3 +958,7 @@ a.en-kpi:hover { border-color: rgba(192,132,252,.45); }
 .ed-pastas { display: flex; flex-direction: column; gap: 5px; }
 .ed-meta.falta { color: #ffd98a; }
 .cr-programar { background: linear-gradient(120deg, #22c55e, #14b8a6) !important; box-shadow: none; }
+/* Menu: item ativo em roxo (sem rosa) */
+:root { --grad-menu: linear-gradient(135deg, #6d28d9 0%, #7c3aed 60%, #8b5cf6 100%); }
+.side a.on { background: var(--grad-menu); box-shadow: 0 6px 18px rgba(109, 40, 217, .35); }
+.tabs a.on, .barra-mob .on { background: var(--grad-menu); }
