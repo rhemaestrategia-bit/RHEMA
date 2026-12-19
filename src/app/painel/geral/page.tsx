@@ -73,7 +73,7 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
         <div><p className="data">{nomeMes(mes)}</p><h1>Visão geral</h1></div>
         <div className="row">
           <a className="icone-btn" href={`/painel/geral?mes=${mudaMes(-1)}`} title="Mês anterior" aria-label="Mês anterior"><ChevronLeft /></a>
-          <form className="row" style={{ gap: 6 }}><input type="month" name="mes" defaultValue={mes} style={{ width: 170 }} /><button className="btn sec sm">Ver</button></form>
+          <form className="row" style={{ gap: 6 }}><input type="month" name="mes" defaultValue={mes} style={{ width: 200 }} /><button className="btn sec sm">Ver</button></form>
           <a className="icone-btn" href={`/painel/geral?mes=${mudaMes(1)}`} title="Próximo mês" aria-label="Próximo mês"><ChevronRight /></a>
           {mes !== mesAtual() && <a className="btn sec sm" href="/painel/geral">Mês atual</a>}
         </div>
@@ -81,7 +81,7 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
 
       <section className="card">
         <div className="card-cab"><h2><TrendingUp size={16} style={{ verticalAlign: -2, marginRight: 6 }} />Faturamento da Rhema</h2><a href="/painel/financeiro" className="apagado">abrir financeiro</a></div>
-        <div className="kpis" style={{ marginBottom: 0 }}>
+        <div className="kpis cinco" style={{ marginBottom: 0 }}>
           <div className="kpi"><span className="rot"><BadgeDollarSign />Faturado em {nomeMes(mes).split(" ")[0].toLowerCase()}</span><span className="big">{brl(faturadoMes)}</span><span className="sub">{variacao == null ? "cobranças do mês" : `${variacao >= 0 ? "▲" : "▼"} ${Math.abs(variacao).toFixed(0)}% vs mês anterior`}</span></div>
           <div className="kpi menta"><span className="rot"><Wallet />Recebido</span><span className="big">{brl(recebidoMes)}</span><span className="sub">{faturadoMes ? `${Math.round((recebidoMes / faturadoMes) * 100)}% do faturado` : "—"}</span></div>
           <div className="kpi rosa"><span className="rot"><ArrowDownCircle />Saídas</span><span className="big">{brl(saidasMes)}</span><span className="sub">despesas do mês</span></div>
