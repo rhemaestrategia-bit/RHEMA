@@ -4,6 +4,7 @@ import { calc, CAMPOS, compacto, mesesAte, variacao, type M } from "@/lib/metric
 import Avatar from "@/components/Avatar";
 import Seletor from "@/components/Seletor";
 import Campanhas from "./Campanhas";
+import Instagram from "./Instagram";
 import Janela from "@/components/Janela";
 import CopyButton from "@/components/CopyButton";
 import { Linha, Barras, Funil, Delta, rotMes } from "@/components/Graficos";
@@ -18,7 +19,7 @@ export default async function Metricas({ searchParams }: { searchParams: Promise
   const meses = mesesAte(mes, 6);
   const d = db();
   const [{ data: clientes }, { data: linhas }, { data: posts }] = await Promise.all([
-    d.from("clientes").select("id,nome,cor,logo_url,whatsapp,tipo,meta_ad_account").neq("status", "encerrado").order("nome"),
+    d.from("clientes").select("id,nome,cor,logo_url,whatsapp,tipo,meta_ad_account,instagram_id").neq("status", "encerrado").order("nome"),
     d.from("metricas").select("*").gte("competencia", `${meses[0]}-01`).lte("competencia", `${mes}-01`),
     d.from("tarefas").select("cliente_id,data_publicacao").eq("etapa", "publicado").gte("data_publicacao", `${meses[0]}-01`),
   ]);
@@ -180,6 +181,7 @@ export default async function Metricas({ searchParams }: { searchParams: Promise
         </>
       ) : <div className="vazio-box">Nenhum número de {nomeMes(mes)} ainda. Toque em "Lançar números" e preencha só o que tiver. O resto pode ficar em branco.</div>}
 
+      {cli.instagram_id && <Instagram igId={cli.instagram_id} mes={mes} />}
       {cli.meta_ad_account ? <Campanhas conta={cli.meta_ad_account} mes={mes} /> : <div className="vazio-box">Este cliente não tem conta de anúncio ligada. Ligue em Configurações → Meta para ver as campanhas.</div>}
     </>
   );

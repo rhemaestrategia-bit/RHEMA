@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 
 export const META_APP_ID = process.env.META_APP_ID || "1150188607822437";
-export const META_CONFIG_ID = process.env.META_CONFIG_ID || "1924719035640584";
+export const META_CONFIG_ID = process.env.META_CONFIG_ID || "1155167620662162";
 const V = "v21.0";
 
 export async function tokenMeta(): Promise<string | null> {
@@ -68,17 +68,14 @@ export async function insightsDoMes(contaId: string, mes: string) {
 /** Atualiza as métricas de anúncio de todos os clientes ligados a uma conta do Meta. */
 export async function sincronizarMes(mes: string) {
   const d = db();
-  const { data: cls } = await d.from("clientes").select("id,nome,meta_ad_account,instagram_id").not("meta_ad_account", "is", null);
+  const { data: cls } = await d.from("clientes").select("id,nome,meta_ad_account,instagram_id").or("meta_ad_account.not.is.null,instagram_id.not.is.null");
   const resultado: { cliente: string; ok: boolean; erro?: string }[] = [];
   for (const c of cls || []) {
     try {
-      const ins = await insightsDoMes(c.meta_ad_account, mes);
-      const linha: Record<string, any> = { cliente_id: c.id, competencia: `${mes}-01`, atualizado_em: new Date().toISOString(), ...(ins || { meta_investimento: 0 }) };
+      const ins = c.meta_ad_account ? await insightsDoMes(c.meta_ad_account, mes) : null;
+      const linha: Record<string, any> = { cliente_id: c.id, competencia: `${mes}-01`, atualizado_em: new Date().toISOString(), ...(c.meta_ad_account ? ins || { meta_investimento: 0 } : {}) };
       if (c.instagram_id) {
-        try {
-          const ig = await graph(c.instagram_id, { fields: "followers_count" });
-          if (ig.followers_count) linha.seguidores_ig = ig.followers_count;
-        } catch { /* sem permissão de Instagram ainda */ }
+        try { Object.assign(linha, await instagramDoMes(c.instagram_id, mes)); } catch { /* sem permissão de Instagram ainda */ }
       }
       const { data: existe } = await d.from("metricas").select("id").eq("cliente_id", c.id).eq("competencia", `${mes}-01`).maybeSingle();
       if (existe) await d.from("metricas").update(linha).eq("id", existe.id);
@@ -169,4 +166,52 @@ export async function melhoresAnuncios(contaId: string, desde: string, ate: stri
     try { const r = await graph(a.id, { fields: "creative{thumbnail_url,image_url}" }); a.thumb = r.creative?.image_url || r.creative?.thumbnail_url || null; } catch { /* sem miniatura */ }
   }));
   return top;
+}
+
+
+// ---------- Instagram ----------
+const unix = (iso: string) => Math.floor(new Date(iso + "T03:00:00Z").getTime() / 1000);
+
+/** Seguidores (agora), alcance, visualizações e interações do mês. */
+export async function instagramDoMes(igId: string, mes: string) {
+  const [a, m] = mes.split("-").map(Number);
+  const fim = new Date(Date.UTC(a, m, 1)).toISOString().slice(0, 10);
+  const hoje = new Date().toISOString().slice(0, 10);
+  const ate = fim <= hoje ? fim : new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+  const out: Record<string, number> = {};
+  if (mes === new Date().toISOString().slice(0, 7)) {
+    const p = await graph(igId, { fields: "followers_count" });
+    if (p.followers_count) out.seguidores_ig = p.followers_count;
+  }
+  const ins = await graph(`${igId}/insights`, { metric: "reach,views,total_interactions", period: "day", metric_type: "total_value", since: String(unix(`${mes}-01`)), until: String(unix(ate)) });
+  for (const x of ins.data || []) {
+    const v = Number(x.total_value?.value || 0);
+    if (x.name === "reach") out.alcance = v;
+    if (x.name === "views") out.visualizacoes = v;
+    if (x.name === "total_interactions") out.interacoes = v;
+  }
+  return out;
+}
+
+export type PostIG = { id: string; legenda: string; tipo: string; capa: string | null; link: string; data: string; curtidas: number; comentarios: number; alcance: number; views: number; salvos: number; compart: number; interacoes: number };
+
+/** Posts do mês com os números de cada um, do melhor para o pior. */
+export async function postsDoMes(igId: string, mes: string): Promise<{ perfil: any; posts: PostIG[] }> {
+  const perfil = await graph(igId, { fields: "username,name,profile_picture_url,followers_count,media_count" });
+  const midia = await todas(`${igId}/media`, { fields: "id,caption,media_type,media_product_type,thumbnail_url,media_url,permalink,timestamp,like_count,comments_count", limit: "50" });
+  const doMes = midia.filter((x: any) => (x.timestamp || "").slice(0, 7) === mes).slice(0, 40);
+  const posts: PostIG[] = await Promise.all(doMes.map(async (x: any) => {
+    let alcance = 0, views = 0, salvos = 0, compart = 0, interacoes = 0;
+    try {
+      const i = await graph(`${x.id}/insights`, { metric: x.media_product_type === "STORY" ? "reach,views" : "reach,views,saved,shares,total_interactions" });
+      for (const m of i.data || []) {
+        const v = Number(m.values?.[0]?.value ?? m.total_value?.value ?? 0);
+        if (m.name === "reach") alcance = v; if (m.name === "views") views = v; if (m.name === "saved") salvos = v;
+        if (m.name === "shares") compart = v; if (m.name === "total_interactions") interacoes = v;
+      }
+    } catch { /* post sem insights */ }
+    const tipo = x.media_product_type === "REELS" ? "Reels" : x.media_type === "CAROUSEL_ALBUM" ? "Carrossel" : x.media_type === "VIDEO" ? "Vídeo" : x.media_product_type === "STORY" ? "Story" : "Foto";
+    return { id: x.id, legenda: (x.caption || "").slice(0, 120), tipo, capa: x.thumbnail_url || x.media_url || null, link: x.permalink, data: x.timestamp, curtidas: Number(x.like_count || 0), comentarios: Number(x.comments_count || 0), alcance, views, salvos, compart, interacoes: interacoes || Number(x.like_count || 0) + Number(x.comments_count || 0) + salvos + compart };
+  }));
+  return { perfil, posts: posts.sort((p, q) => q.interacoes - p.interacoes) };
 }
