@@ -35,7 +35,7 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
     d.from("tarefas").select("id,titulo,etapa,prazo,editor_id,data_publicacao,aprovado_em,cliente:clientes(id,nome,cor,logo_url)").or(`etapa.neq.publicado,data_publicacao.gte.${ini}`),
     d.from("cobrancas").select("valor,status,vencimento,competencia,pago_em").gte("competencia", `${ano}-01-01`).lte("competencia", `${ano}-12-31`),
     d.from("perfis").select("id,nome,email,papel,capacidade_semanal").eq("ativo", true),
-    d.from("config").select("meta_clientes").eq("id", 1).single(),
+    d.from("config").select("meta_clientes,meta_anual").eq("id", 1).single(),
   ]);
   const { data: desp } = await d.from("despesas").select("valor,data,pago").gte("data", `${ano}-01-01`).lte("data", `${ano}-12-31`);
   const cs = clientes || [];
@@ -68,6 +68,11 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
   const saidasAno = soma(desp || []);
   const mesAnt = mudaMes(-1);
   const faturadoAnt = soma(cb.filter((c) => (c.competencia || "").startsWith(mesAnt)));
+  const metaAno = Number(conf?.meta_anual || 0);
+  const pctMeta = metaAno ? Math.min(100, Math.round((recebidoAno / metaAno) * 100)) : 0;
+  const mesesRestantes = mes.startsWith(ano) ? 12 - Number(mes.slice(5, 7)) + 1 : 12;
+  const faltaMeta = Math.max(0, metaAno - recebidoAno);
+  const curto = (v: number) => v >= 1000 ? `R$ ${(v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: v >= 100000 ? 0 : 1 })} mil` : brl(v).replace(",00", "");
   const variacao = mesAnt.startsWith(ano) && faturadoAnt ? ((faturadoMes - faturadoAnt) / faturadoAnt) * 100 : null;
 
   return (
@@ -84,14 +89,29 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
 
       <section className="card">
         <div className="card-cab"><h2><TrendingUp size={16} style={{ verticalAlign: -2, marginRight: 6 }} />Faturamento da Rhema</h2><a href="/painel/financeiro" className="apagado">abrir financeiro</a></div>
-        <div className="kpis cinco" style={{ marginBottom: 0 }}>
+        <div className="meta-ano">
+          <div className="ma-txt">
+            <span className="rot"><CalendarRange size={15} />Recebido em {ano}</span>
+            <b>{brl(recebidoAno)}</b>
+            <small>{metaAno ? `${pctMeta}% da meta de ${brl(metaAno)}` : <>Defina a meta do ano em <a href="/painel/config">Configurações</a></>}</small>
+          </div>
+          {metaAno > 0 && (
+            <div className="ma-barra">
+              <div className="ma-trilho"><i style={{ width: `${pctMeta}%` }} /></div>
+              <div className="row between apagado" style={{ fontSize: 12.5 }}>
+                <span>{faltaMeta ? `Faltam ${brl(faltaMeta)}${mesesRestantes > 0 ? ` · ${brl(faltaMeta / mesesRestantes)} por mês` : ""}` : "Meta batida 🎉"}</span>
+                <span>{brl(faturadoAno - recebidoAno)} a receber · {brl(saidasAno)} de saídas</span>
+              </div>
+            </div>
+          )}
+        </div>
+        <div className="kpis quatro" style={{ marginBottom: 0 }}>
           <div className="kpi"><span className="rot"><BadgeDollarSign />Faturado em {nomeMes(mes).split(" ")[0].toLowerCase()}</span><span className="big">{brl(faturadoMes)}</span><span className="sub">{variacao == null ? "cobranças do mês" : `${variacao >= 0 ? "▲" : "▼"} ${Math.abs(variacao).toFixed(0)}% vs mês anterior`}</span></div>
           <div className="kpi menta"><span className="rot"><Wallet />Recebido</span><span className="big">{brl(recebidoMes)}</span><span className="sub">{faturadoMes ? `${Math.round((recebidoMes / faturadoMes) * 100)}% do faturado` : "—"}</span></div>
           <div className="kpi rosa"><span className="rot"><ArrowDownCircle />Saídas</span><span className="big">{brl(saidasMes)}</span><span className="sub">despesas do mês</span></div>
           <div className={`kpi ${recebidoMes - saidasMes >= 0 ? "ceu" : "rosa"}`}><span className="rot"><PiggyBank />Sobrou no mês</span><span className="big">{brl(recebidoMes - saidasMes)}</span><span className="sub">recebido − saídas</span></div>
-          <div className="kpi ambar"><span className="rot"><CalendarRange />Faturado em {ano}</span><span className="big">{brl(recebidoAno)}</span><span className="sub">só o que entrou · {brl(faturadoAno - recebidoAno)} previsto · {brl(saidasAno)} saídas</span></div>
         </div>
-        <Barras meses={mesesAno} formato={(n) => brl(n).replace(",00", "")} series={[
+        <Barras meses={mesesAno} formato={curto} series={[
           { nome: "Recebido", cor: "#7ee2b8", v: mesesAno.map((m) => soma(cobDoMes(m).filter((c) => c.status === "pago"))) },
           { nome: "A receber", cor: "#ffc857", v: mesesAno.map((m) => soma(cobDoMes(m).filter((c) => c.status === "aberto"))) },
         ]} />

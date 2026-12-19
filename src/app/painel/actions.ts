@@ -15,7 +15,11 @@ const s = (fd: FormData, k: string) => {
 const n = (fd: FormData, k: string) => {
   const v = s(fd, k);
   if (v == null) return null;
-  const num = v.includes(",") ? Number(v.replace(/\./g, "").replace(",", ".")) : Number(v);
+  // aceita "200.000", "200.000,00", "200 mil", "R$ 1.500" e "1500.50"
+  let t = v.toLowerCase().replace(/r\$|\s/g, "");
+  const mil = /mil$/.test(t); t = t.replace(/mil$/, "");
+  const num0 = t.includes(",") ? Number(t.replace(/\./g, "").replace(",", ".")) : /^\d{1,3}(\.\d{3})+$/.test(t) ? Number(t.replace(/\./g, "")) : Number(t);
+  const num = mil ? num0 * 1000 : num0;
   return Number.isFinite(num) ? num : 0;
 };
 
