@@ -27,7 +27,7 @@ export default async function Cobranca({ params, searchParams }: { params: Promi
   const logo = await logoRhema().catch(() => null);
   const doMes = (tarefas || []).filter((t: any) => { const ref = t.prazo || t.data_publicacao; return ref && ref >= ini && ref < prox; });
   const eps = doMes.filter(ehPodcast), vids = doMes.filter((t) => !ehPodcast(t));
-  const diarias = (gravs || []).map((g: any) => ({ data: g.inicio, desc: `${g.marca?.nome ? `${g.marca.nome} – ` : ""}${g.titulo}`, valor: Number(g.preco_cliente || vDiaria) }));
+  const diarias = (gravs || []).map((g: any) => ({ data: g.inicio, desc: `${g.marca?.nome ? `${g.marca.nome} – ` : ""}${String(g.titulo).replace(/^Diária de gravação · /, "")}`, valor: Number(g.preco_cliente || vDiaria) }));
   const totDiarias = diarias.reduce((a, x) => a + x.valor, 0);
   const totEdicao = eps.length * vPodcast + vids.length * vVideo;
   const porEscola = new Map<string, { v: number; e: number }>();
