@@ -605,3 +605,42 @@ dialog.janela .jb { padding: 20px; }
 .rt-ver { color: #fff; font-weight: 700; font-size: 13px; align-self: flex-start; }
 .rt.compacta .rt-hero b { font-size: 46px; }
 .ag-comp { display: flex; gap: 14px; align-items: flex-start; background: rgba(255,255,255,.05); border-radius: 16px; padding: 12px 14px; }
+.nps h2 { margin: 0; }
+.nps-notas { display: grid; grid-template-columns: repeat(11, 1fr); gap: 5px; }
+.nps-n { aspect-ratio: 1; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); color: inherit; font-weight: 700; font-size: 14px; cursor: pointer; padding: 0; }
+.nps-n.on.baixo { background: #ff7a9c; color: #1a0b22; border-color: transparent; }
+.nps-n.on.medio { background: #ffc857; color: #1a0b22; border-color: transparent; }
+.nps-n.on.alto { background: #7ee2b8; color: #1a0b22; border-color: transparent; }
+.nps-n:focus-visible { outline: 2px solid #c084fc; outline-offset: 2px; }
+.nps-obrigado { display: flex; align-items: center; gap: 12px; }
+.nps-obrigado b.nota { font-size: 26px; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.08); }
+/* Entregas dos clientes: números */
+.en-kpis { display: grid; grid-template-columns: 1.4fr repeat(5, 1fr); gap: 10px; }
+@media (max-width: 1100px) { .en-kpis { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 620px) { .en-kpis { grid-template-columns: repeat(2, 1fr); } }
+.en-kpi { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 18px; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.07); color: inherit; text-decoration: none; }
+a.en-kpi:hover { border-color: rgba(192,132,252,.45); }
+.en-kpi > span:first-child { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.en-kpi b { font-size: 30px; line-height: 1.1; }
+.en-kpi b small { font-size: 16px; opacity: .55; font-weight: 600; }
+.en-kpi.destaque { background: linear-gradient(135deg, rgba(168,85,247,.28), rgba(168,85,247,.06)); border-color: rgba(192,132,252,.35); }
+.barra { display: block; height: 6px; border-radius: 4px; background: rgba(255,255,255,.08); overflow: hidden; }
+.barra i { display: block; height: 100%; background: #7ee2b8; border-radius: 4px; }
+.cor-ok { color: #7ee2b8; } .cor-warn { color: #ffc857; } .cor-erro { color: #ff7a9c; } .cor-brand { color: #e879f9; }
+.en-tab { display: flex; flex-direction: column; }
+.en-cab, .en-linha { display: grid; grid-template-columns: minmax(160px, 1.6fr) 1.2fr .6fr .6fr .6fr .6fr minmax(90px, auto); gap: 10px; align-items: center; }
+.en-cab { font-size: 12px; color: var(--suave); padding: 0 6px 6px; }
+.en-linha { padding: 10px 6px; border-top: 1px solid rgba(255,255,255,.06); cursor: pointer; list-style: none; }
+.en-linha::-webkit-details-marker { display: none; }
+.en-linha > span:nth-child(n+3):nth-child(-n+6) { font-weight: 700; font-size: 15px; }
+.en-linha .cli { color: #fff; }
+.en-feitos { display: flex; flex-direction: column; gap: 4px; }
+.en-cli .seta { transition: transform .2s; color: var(--suave); }
+.en-cli[open] .seta { transform: rotate(180deg); }
+.en-cli[open] > .en-linha { background: rgba(255,255,255,.03); border-radius: 10px; }
+.en-mao { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.08); white-space: nowrap; }
+.en-mao.voce { background: rgba(232,121,249,.18); color: #f0abfc; }
+.en-mao.cliente { background: rgba(255,200,87,.16); color: #ffc857; }
+.en-mao.pronto { background: rgba(126,226,184,.15); color: #7ee2b8; }
+.en-aval { margin: 0 0 6px; }
+@media (max-width: 760px) { .en-cab { display: none; } .en-linha { grid-template-columns: 1fr repeat(4, auto) auto; } .en-linha .en-feitos { grid-column: 1 / -1; order: 9; } }

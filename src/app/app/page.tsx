@@ -5,6 +5,7 @@ import { requireCliente } from "@/lib/session";
 import { dataBR, horaBR, limitesMes, mesAtual, nomeMes, statusCliente, FINALIZADAS } from "@/lib/format";
 import AtivarNotificacoes from "@/components/Notificacoes";
 import Retrospectiva from "@/components/Retrospectiva";
+import AvaliarMes from "@/components/AvaliarMes";
 
 export default async function Inicio() {
   const c = await requireCliente();
@@ -31,6 +32,8 @@ export default async function Inicio() {
   const [ya, ym] = mes.split("-").map(Number);
   const mesAnterior = new Date(Date.UTC(ya, ym - 2, 1)).toISOString().slice(0, 7);
   const logoR = await logoRhema().catch(() => null);
+  const { data: aval } = await d.from("avaliacoes").select("nota").eq("cliente_id", c.id).eq("mes", mesAnterior).maybeSingle();
+  const nomeAnt = nomeMes(mesAnterior).split(" ")[0];
 
   return (
     <>
@@ -57,6 +60,9 @@ export default async function Inicio() {
       )}
 
       <Retrospectiva cliente={c} mes={mesAnterior} compacta />
+      {!aval ? <AvaliarMes mes={mesAnterior} nomeMes={nomeAnt} /> : (
+        <section className="card nps-obrigado"><b className="nota">{aval.nota}</b><span><b>Obrigada pela avaliação de {nomeAnt}!</b><br /><span className="muted">Sua nota ajuda a gente a melhorar todo mês.</span></span></section>
+      )}
 
       {plano.length > 0 && (
         <section className="card" style={{ flexDirection: "row", alignItems: "center", gap: 20 }}>

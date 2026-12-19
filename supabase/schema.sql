@@ -495,3 +495,16 @@ begin
 end $f$;
 drop trigger if exists tarefa_editor_padrao on tarefas;
 create trigger tarefa_editor_padrao before insert on tarefas for each row execute function tarefa_editor_padrao();
+
+-- Avaliação mensal (NPS) feita pelo cliente no app
+create table if not exists avaliacoes (
+  id uuid primary key default gen_random_uuid(),
+  cliente_id uuid not null references clientes(id) on delete cascade,
+  mes text not null,               -- 'YYYY-MM' avaliado
+  nota int not null check (nota between 0 and 10),
+  comentario text,
+  autor text,
+  criado_em timestamptz not null default now(),
+  unique (cliente_id, mes)
+);
+alter table avaliacoes enable row level security;
