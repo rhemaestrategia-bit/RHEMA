@@ -67,10 +67,10 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
 
       {aceitePendente(contrato) && <a href="/app/contrato#combinados" className="banner-aviso"><ScrollText size={18} /><span><b>Leia e aceite os combinados do contrato</b><br />Leva um minuto e deixa tudo claro para os dois lados.</span></a>}
       <CronogramaMes cliente={c} mes={mesCron} />
-      <Retrospectiva cliente={c} mes={mesAnterior} compacta />
-      {!aval ? <AvaliarMes mes={mesAnterior} nomeMes={nomeAnt} /> : (
+      {mesAnterior >= "2027-01" && <Retrospectiva cliente={c} mes={mesAnterior} compacta />}
+      {mesAnterior >= "2027-01" && (!aval ? <AvaliarMes mes={mesAnterior} nomeMes={nomeAnt} /> : (
         <section className="card nps-obrigado"><b className="nota">{aval.nota}</b><span><b>Obrigada pela avaliação de {nomeAnt}!</b><br /><span className="muted">Sua nota ajuda a gente a melhorar todo mês.</span></span></section>
-      )}
+      ))}
 
       {plano.length > 0 && (
         <section className="card" style={{ flexDirection: "row", alignItems: "center", gap: 20 }}>

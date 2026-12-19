@@ -33,7 +33,7 @@ export default async function Resultados({ searchParams }: { searchParams: Promi
           {[...new Set([mesAnterior, ...ultimas.map((l) => l.competencia.slice(0, 7))])].filter((m) => m < agora || m === agora).sort().reverse().slice(0, 6).map((m) => <a key={m} href={`/app/resultados?mes=${m}`} className={`chip sem-av ${m === mes ? "on" : ""}`}>{nomeMes(m)}</a>)}
         </nav>
       )}
-      <Retrospectiva cliente={c} mes={mes} />
+      {mes >= "2027-01" && <Retrospectiva cliente={c} mes={mes} />}
       {!a ? <p className="muted">Os números de alcance e seguidores entram assim que o relatório do mês for fechado.</p> : (
         <>
           {atual?.destaque && <div className="banner"><b>Destaque do mês</b><span>{atual.destaque}</span></div>}
