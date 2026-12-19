@@ -3,7 +3,7 @@ export type M = Record<string, any> & { competencia: string };
 export const CAMPOS = {
   organico: [
     ["seguidores_ig", "Seguidores Instagram"], ["seguidores_tiktok", "Seguidores TikTok"], ["seguidores_outros", "Seguidores outras redes"],
-    ["alcance", "Alcance (contas alcançadas)"], ["visualizacoes", "Visualizações"], ["interacoes", "Interações (curtidas, comentários, salvos)"], ["cliques_bio", "Cliques no link da bio"],
+    ["alcance", "Alcance (contas alcançadas)"], ["visualizacoes", "Visualizações"], ["interacoes", "Interações (curtidas, comentários, salvos)"], ["cliques_bio", "Cliques no link da bio"], ["novos_seguidores", "Novos seguidores no mês"], ["deixaram_seguir", "Deixaram de seguir"],
   ],
   meta: [["meta_investimento", "Investimento (R$)"], ["meta_alcance", "Alcance"], ["meta_cliques", "Cliques no link"], ["meta_leads", "Leads"], ["meta_conversas", "Conversas no WhatsApp"]],
   google: [["google_investimento", "Investimento (R$)"], ["google_impressoes", "Impressões"], ["google_cliques", "Cliques"], ["google_conversoes", "Conversões"]],

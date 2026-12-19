@@ -1,7 +1,7 @@
 import { postsDoMes, instagramDoMes, capturarStories } from "@/lib/meta";
 import { db } from "@/lib/db";
 import { compacto } from "@/lib/metricas";
-import { MousePointerClick, Camera as IgIcon, Heart, MessageCircle, Bookmark, Send, Eye, Trophy } from "lucide-react";
+import { UserPlus, MousePointerClick, Camera as IgIcon, Heart, MessageCircle, Bookmark, Send, Eye, Trophy } from "lucide-react";
 
 export default async function Instagram({ igId, mes, clienteId }: { igId: string; mes: string; clienteId: string }) {
   let dados;
@@ -38,6 +38,7 @@ export default async function Instagram({ igId, mes, clienteId }: { igId: string
       </div>
 
       <div className="kpis">
+        <div className="kpi menta"><span className="rot"><UserPlus />Novos seguidores</span><span className="big">{conta.novos_seguidores != null ? `+${compacto(conta.novos_seguidores)}` : "—"}</span><span className="sub">{conta.deixaram_seguir != null ? `${compacto(conta.deixaram_seguir)} deixaram de seguir · saldo ${(conta.novos_seguidores || 0) - conta.deixaram_seguir >= 0 ? "+" : ""}${compacto((conta.novos_seguidores || 0) - conta.deixaram_seguir)}` : "no mês"}</span></div>
         <div className="kpi magenta"><span className="rot">Posts no mês</span><span className="big">{posts.length}</span><span className="sub">{tipos.map((t) => `${t.n} ${t.tipo.toLowerCase()}`).join(" · ")}</span></div>
         <div className="kpi"><span className="rot">Interações nos posts</span><span className="big">{compacto(totalInter)}</span><span className="sub">{posts.length ? `${compacto(totalInter / posts.length)} por post` : ""}</span></div>
         <div className="kpi ceu"><span className="rot">Alcance somado</span><span className="big">{compacto(totalAlc)}</span><span className="sub">{posts.length ? `${compacto(totalAlc / posts.length)} por post` : ""}</span></div>

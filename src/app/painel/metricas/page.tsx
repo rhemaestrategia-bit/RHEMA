@@ -149,7 +149,7 @@ export default async function Metricas({ searchParams }: { searchParams: Promise
       {a ? (
         <>
           <div className="kpis">
-            <div className="kpi" style={{ ["--k" as any]: cor }}><span className="rot"><Users />Seguidores</span><span className="big">{compacto(a.seguidores)}</span><span className="sub"><Delta p={variacao(a.seguidores, b?.seguidores)} /> vs {rotMes(anterior)}</span></div>
+            <div className="kpi" style={{ ["--k" as any]: cor }}><span className="rot"><Users />Seguidores</span><span className="big">{compacto(a.seguidores)}</span><span className="sub">{atual?.novos_seguidores ? `+${compacto(atual.novos_seguidores)} novos no mês ` : ""}<Delta p={variacao(a.seguidores, b?.seguidores)} /></span></div>
             <div className="kpi ceu"><span className="rot"><Eye />Alcance</span><span className="big">{compacto(a.alcance)}</span><span className="sub"><Delta p={variacao(a.alcance, b?.alcance)} /> vs {rotMes(anterior)}</span></div>
             <div className="kpi magenta"><span className="rot"><Heart />Engajamento</span><span className="big">{a.engajamento ? `${a.engajamento.toFixed(1)}%` : "—"}</span><span className="sub">{compacto(a.interacoes)} interações · {publicados} posts{a.cliquesBio ? ` · ${compacto(a.cliquesBio)} cliques na bio` : ""}</span></div>
             <div className="kpi menta"><span className="rot"><Target />Leads</span><span className="big">{a.leads || "—"}</span><span className="sub"><Delta p={variacao(a.leads, b?.leads)} /> vs {rotMes(anterior)}</span></div>

@@ -191,6 +191,15 @@ export async function instagramDoMes(igId: string, mes: string) {
     if (x.name === "views") out.visualizacoes = v;
     if (x.name === "total_interactions") out.interacoes = v;
   }
+  // Novos seguidores e quem deixou de seguir no mês
+  try {
+    const f = await graph(`${igId}/insights`, { metric: "follows_and_unfollows", period: "day", metric_type: "total_value", breakdown: "follow_type", since: String(unix(`${mes}-01`)), until: String(unix(ate)) });
+    for (const r of f.data?.[0]?.total_value?.breakdowns?.[0]?.results || []) {
+      const t = r.dimension_values?.[0];
+      if (t === "FOLLOWER") out.novos_seguidores = Number(r.value || 0);
+      if (t === "NON_FOLLOWER") out.deixaram_seguir = Number(r.value || 0);
+    }
+  } catch { /* conta com menos de 100 seguidores não tem esse dado */ }
   // Cliques no link da bio (e nos botões de contato do perfil)
   for (const metrica of ["profile_links_taps", "website_clicks"]) {
     try {

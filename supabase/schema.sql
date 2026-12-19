@@ -430,3 +430,4 @@ create table if not exists stories_ig (
   atualizado_em timestamptz not null default now()
 );
 alter table stories_ig enable row level security;
+alter table metricas add column if not exists novos_seguidores int, add column if not exists deixaram_seguir int;
