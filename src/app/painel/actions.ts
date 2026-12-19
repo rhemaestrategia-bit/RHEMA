@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { limitesMes, mesAtual, nomeMes, brl, PALETA_CLIENTES } from "@/lib/format";
 import { notificar } from "@/lib/notify";
-import { criarEvento, pastaDaTarefa } from "@/lib/google";
+import { criarEvento, apagarEvento, pastaDaTarefa } from "@/lib/google";
 
 const s = (fd: FormData, k: string) => {
   const v = fd.get(k);
@@ -122,6 +122,10 @@ export async function apagar(fd: FormData) {
   const tabela = s(fd, "tabela")!;
   const permitidas = ["marcas", "grade_semanal", "contrato_itens", "compromissos", "servicos", "convites", "valores_editor", "tarefas", "cobrancas"];
   if (!permitidas.includes(tabela)) return;
+  if (tabela === "compromissos") {
+    const { data: comp } = await db().from("compromissos").select("google_event_id").eq("id", s(fd, "id")).maybeSingle();
+    if (comp?.google_event_id) await apagarEvento(comp.google_event_id).catch(() => null);
+  }
   await db().from(tabela).delete().eq(tabela === "convites" ? "email" : "id", s(fd, "id"));
   const volta = s(fd, "volta");
   if (tabela === "tarefas") redirect(volta || "/painel/producao");
