@@ -8,9 +8,9 @@ export const nomeTipo = (id?: string | null) => TIPOS_EDICAO.find((t) => t.id ==
 
 export function tipoEdicao(t: { tipo_edicao?: string | null; formato?: string | null; titulo?: string | null }) {
   if (t.tipo_edicao) return t.tipo_edicao;
-  const f = `${t.formato || ""} ${t.titulo || ""}`.toLowerCase();
-  if (/epis[oó]dio completo|podcast completo/.test(f)) return "podcast";
-  if (/corte|recorte|chamada/.test(f)) return "corte";
+  const f = (t.formato || "").toLowerCase(), tit = (t.titulo || "").toLowerCase();
+  if (/epis[oó]dio completo|podcast completo/.test(f) || /epis[oó]dio completo/.test(tit)) return "podcast";
+  if (/^(corte|chamada|recorte)/.test(f) || /\b(corte|recorte|chamada)\b/.test(tit)) return "corte";
   return "padrao";
 }
 
