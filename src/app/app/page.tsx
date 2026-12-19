@@ -6,9 +6,9 @@ import { requireCliente } from "@/lib/session";
 import { brl, dataBR, horaBR, hojeISO, limitesMes, mesAtual, nomeMes, corCliente, FINALIZADAS } from "@/lib/format";
 import Retrospectiva from "@/components/Retrospectiva";
 import AvaliarMes from "@/components/AvaliarMes";
-import CalendarioCliente, { type ItemCal } from "@/components/CalendarioCliente";
+import CalendarioOficial from "@/components/CalendarioOficial";
+import { dadosCalendario } from "@/lib/calendario";
 import { contratoDoCliente, aceitePendente } from "@/lib/contrato";
-import { numeracaoDoMes } from "@/lib/numeracao";
 import { CheckCircle2, Wallet, ScrollText, CalendarPlus, ChevronRight, Sparkles, Video, Users } from "lucide-react";
 
 const PRIMEIRO_MES = "2027-01";
@@ -28,10 +28,8 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
   const diaDoMes = Number(hoje.slice(8, 10));
   const em5 = new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10);
 
-  const [{ count: nAprovar }, { data: doMes }, { data: comps }, { data: proxComp }, { data: abertas }, { data: aval }, contrato, logoR] = await Promise.all([
+  const [{ count: nAprovar }, { data: proxComp }, { data: abertas }, { data: aval }, contrato, logoR] = await Promise.all([
     d.from("tarefas").select("id", { count: "exact", head: true }).eq("cliente_id", c.id).eq("etapa", "aprovacao"),
-    d.from("tarefas").select("id,titulo,etapa,data_publicacao,formato,cliente_id,criado_em,marca:marcas(nome)").eq("cliente_id", c.id).gte("data_publicacao", ini).lt("data_publicacao", prox).order("data_publicacao"),
-    d.from("compromissos").select("id,titulo,tipo,inicio").eq("cliente_id", c.id).gte("inicio", `${ini}T03:00:00Z`).lt("inicio", `${prox}T03:00:00Z`),
     d.from("compromissos").select("titulo,tipo,inicio,local").eq("cliente_id", c.id).gte("inicio", new Date().toISOString()).order("inicio").limit(1),
     d.from("cobrancas").select("valor,vencimento,competencia,descricao").eq("cliente_id", c.id).eq("status", "aberto").order("vencimento"),
     d.from("avaliacoes").select("nota").eq("cliente_id", c.id).eq("mes", mesAnterior).maybeSingle(),
@@ -42,12 +40,7 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
   const tipoDe = (re: RegExp) => (tiposAg || []).find((x) => re.test(`${x.nome} ${x.slug}`.toLowerCase()));
   const tGrav = tipoDe(/grava/), tReun = tipoDe(/reuni|call|conversa/);
   const linkAg = (t?: { slug: string }) => t ? `/agendar/${t.slug}?c=${c.id}` : "/app/agenda";
-  const numeros = await numeracaoDoMes((doMes || []) as any[]);
-  const diaSP = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
-  const itens: ItemCal[] = [
-    ...(doMes || []).map((t: any) => ({ id: t.id, dia: t.data_publicacao, tipo: "post" as const, titulo: t.titulo, formato: (t.formato || "").replace(" (anúncio)", ""), situacao: (FINALIZADAS.includes(t.etapa) ? "pronto" : t.etapa === "aprovacao" ? "aprovar" : "fazer") as any, numero: numeros.get(t.id), marca: t.marca?.nome })),
-    ...(comps || []).map((x: any) => ({ id: x.id, dia: diaSP(x.inicio), tipo: "compromisso" as const, titulo: x.titulo, hora: horaBR(x.inicio), comp: x.tipo })),
-  ];
+  const cal = await dadosCalendario(c, mesCron);
 
   // O que precisa do cliente agora (só aparece quando existe)
   const conta = (abertas || []).find((x) => x.vencimento <= em5);
@@ -102,7 +95,8 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
 
         </div>
         <div className="ini-cal">
-      <CalendarioCliente mes={mesCron} nomeMes={nomeMes(mesCron)} itens={itens} hoje={hoje} cor={corCliente(c as any)} anterior={`/app?cron=${mesDe(-1)}#cronograma`} proximo={`/app?cron=${mesDe(1)}#cronograma`} />
+      <CalendarioOficial mes={mesCron} nomeMes={nomeMes(mesCron)} cliente={c.nome} arroba={cal.arroba} subtitulo={cal.subtitulo} posts={cal.posts} eventos={cal.eventos} hoje={hoje} anterior={`/app?cron=${mesDe(-1)}#cronograma`} proximo={`/app?cron=${mesDe(1)}#cronograma`} />
+      <a href={`/calendario/${c.id}?mes=${mesCron}`} className="apagado" style={{ fontSize: 13, textAlign: "center" }}>Baixar o calendário de {nomeMes(mesCron).split(" ")[0]} em PDF</a>
         </div>
       </div>
 

@@ -356,6 +356,8 @@ export async function salvarTarefa(fd: FormData) {
       preco_cliente: n(fd, "preco_cliente"),
     })
     .eq("id", id);
+  // Campos do calendário do cliente (separados: se a coluna ainda não existir, o resto salva igual)
+  if (fd.has("categoria")) await d.from("tarefas").update({ categoria: s(fd, "categoria"), detalhe: s(fd, "detalhe"), etiqueta: s(fd, "etiqueta") }).eq("id", id);
   if (antes && etapa && antes.etapa !== etapa) await evento(id, p.nome || p.email, "etapa", `→ ${etapa}`);
   const ed = s(fd, "editor_id");
   await avisarTarefa(id, antes?.etapa !== etapa ? etapa : null, ed && ed !== antes?.editor_id ? ed : null);

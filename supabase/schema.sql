@@ -530,3 +530,8 @@ create trigger tarefa_marca_entrega before update of etapa on tarefas for each r
 -- Entregáveis do contrato como lista escrita (sem contagem automática)
 alter table contratos add column if not exists entregaveis_texto text;
 alter table clientes add column if not exists grupo_whatsapp text;
+
+-- Calendário oficial do cliente (como o PDF): categoria, detalhe e etiqueta de cada post
+alter table tarefas add column if not exists categoria text;
+alter table tarefas add column if not exists detalhe text;
+alter table tarefas add column if not exists etiqueta text;

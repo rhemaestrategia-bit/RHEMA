@@ -66,6 +66,12 @@ export default async function Tarefa({ params, searchParams }: { params: Promise
         <input type="hidden" name="etapa" value={t.etapa} />
         <section className="card">
           <label>Título<input name="titulo" defaultValue={t.titulo} required /></label>
+          <fieldset className="cal-campos">
+            <legend>No calendário do cliente</legend>
+            <label>Categoria<input name="categoria" defaultValue={t.categoria || ""} placeholder="Parceria, Dica, Bastidores..." /></label>
+            <label>Detalhe<input name="detalhe" defaultValue={t.detalhe || ""} placeholder="Prof. Bárbara e Allan" /></label>
+            <label>Etiqueta<input name="etiqueta" defaultValue={t.etiqueta || ""} placeholder="Collab Made in Brazil" /></label>
+          </fieldset>
           <label>Briefing ou roteiro<textarea name="briefing" rows={5} defaultValue={t.briefing || ""} placeholder="O que precisa ter no vídeo, falas, referências..." /></label>
           <label>Legenda <span className="apagado">(o cliente vê na aprovação)</span><textarea name="legenda" rows={5} defaultValue={t.legenda || ""} /></label>
           <div className="form">
