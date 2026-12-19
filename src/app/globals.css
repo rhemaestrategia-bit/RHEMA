@@ -957,3 +957,4 @@ a.en-kpi:hover { border-color: rgba(192,132,252,.45); }
 @media (max-width: 760px) { .cr-campos { grid-template-columns: 1fr 1fr; } .cr-pastas { grid-template-columns: 1fr; } }
 .ed-pastas { display: flex; flex-direction: column; gap: 5px; }
 .ed-meta.falta { color: #ffd98a; }
+.cr-programar { background: linear-gradient(120deg, #22c55e, #14b8a6) !important; box-shadow: none; }

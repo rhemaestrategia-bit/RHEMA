@@ -1,11 +1,11 @@
 import { db } from "@/lib/db";
-import { dataBR, limitesMes, nomeMes, etapaNome, FINALIZADAS } from "@/lib/format";
+import { dataBR, horaBR, limitesMes, nomeMes, etapaNome, FINALIZADAS } from "@/lib/format";
 import { numeracaoDoMes } from "@/lib/numeracao";
 import { googleConectado } from "@/lib/google";
 import { CampoMes } from "@/components/Campos";
 import Confirm from "@/components/Confirm";
 import { salvarPostCronograma, criarPostCronograma, criarPastasPost, gerarMesCronograma, apagar } from "../../actions";
-import { FolderOpen, FolderInput, Palette, Plus, Wand2, ChevronLeft, ChevronRight, FolderPlus, AlertTriangle, CheckCircle2, ExternalLink } from "lucide-react";
+import { FolderOpen, FolderInput, Palette, Plus, Wand2, ChevronLeft, ChevronRight, FolderPlus, AlertTriangle, CheckCircle2, ExternalLink, CalendarClock } from "lucide-react";
 
 /** Cronograma do cliente montado post por post: o que publica em cada dia e as pastas que o editor usa. */
 export default async function Cronograma({ c, mes, marcas, grade, sp }: { c: any; mes: string; marcas: any[]; grade: any[]; sp: Record<string, string | undefined> }) {
@@ -13,10 +13,12 @@ export default async function Cronograma({ c, mes, marcas, grade, sp }: { c: any
   const { ini, prox } = limitesMes(mes);
   const [y, m] = mes.split("-").map(Number);
   const mesDe = (n: number) => new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7);
-  const [{ data: ts }, drive] = await Promise.all([
+  const [{ data: ts }, drive, { data: pubs }] = await Promise.all([
     d.from("tarefas").select("*,marca:marcas(id,nome,drive_url)").eq("cliente_id", c.id).gte("data_publicacao", ini).lt("data_publicacao", prox).order("data_publicacao"),
     googleConectado().catch(() => null),
+    d.from("publicacoes").select("tarefa_id,status,agendado_para").eq("cliente_id", c.id).neq("status", "cancelado").gte("agendado_para", `${ini}T00:00:00Z`).lt("agendado_para", `${prox}T12:00:00Z`),
   ]);
+  const pubDe = (id: string) => (pubs || []).find((x: any) => x.tarefa_id === id);
   const posts = (ts || []) as any[];
   const numeros = await numeracaoDoMes(posts);
   const ord = [...posts].sort((a, b) => a.data_publicacao.localeCompare(b.data_publicacao) || Number((numeros.get(a.id) || "0/").split("/")[0]) - Number((numeros.get(b.id) || "0/").split("/")[0]));
@@ -101,6 +103,9 @@ export default async function Cronograma({ c, mes, marcas, grade, sp }: { c: any
               <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
                 <button className="btn sm">Salvar post</button>
                 {drive && (!t.drive_url || !t.pasta_exportar) && <button className="btn sec sm" formAction={criarPastasPost}><FolderPlus size={14} />Criar as pastas no Drive</button>}
+                {(() => { const pb = pubDe(t.id); if (pb) return <a className="btn sec sm" href={`/painel/tarefas/${t.id}#publicar`}><CalendarClock size={14} />{pb.status === "publicado" ? "Publicado" : `Programado ${dataBR(pb.agendado_para, { day: "2-digit", month: "2-digit" })} às ${horaBR(pb.agendado_para)}`}</a>;
+                  if (["aprovacao", "agendado", "revisao"].includes(t.etapa) || t.arquivo_url) return <a className="btn sm cr-programar" href={`/painel/tarefas/${t.id}#publicar`}><CalendarClock size={14} />Programar</a>;
+                  return null; })()}
               </div>
             </form>
           );

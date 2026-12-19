@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { enderecoDeEnvio, agendarPublicacao } from "@/app/painel/actions-publicar";
-import { Upload, CalendarClock } from "lucide-react";
+import { Upload, CalendarClock, FolderInput } from "lucide-react";
 
 type Midia = { url: string; caminho: string; video: boolean };
 
@@ -18,7 +18,21 @@ function enviar(url: string, arq: File, progresso: (p: number) => void) {
   });
 }
 
-export default function ProgramarPost({ tarefaId, legenda, dataSugerida, formato }: { tarefaId: string; legenda: string; dataSugerida?: string | null; formato?: string | null }) {
+const idDaPasta = (u?: string | null) => (u || "").match(/folders\/([\w-]+)/)?.[1] || null;
+
+function carregarPicker(): Promise<any> {
+  return new Promise((ok, falha) => {
+    const w = window as any;
+    if (w.google?.picker) return ok(w.google.picker);
+    const s = document.createElement("script");
+    s.src = "https://apis.google.com/js/api.js";
+    s.onload = () => w.gapi.load("picker", { callback: () => ok(w.google.picker), onerror: falha });
+    s.onerror = () => falha(new Error("Não deu para abrir o Drive"));
+    document.head.appendChild(s);
+  });
+}
+
+export default function ProgramarPost({ tarefaId, legenda, dataSugerida, formato, pastaExportar }: { tarefaId: string; legenda: string; dataSugerida?: string | null; formato?: string | null; pastaExportar?: string | null }) {
   const f = (formato || "").toLowerCase();
   const [tipo, setTipo] = useState(f.includes("carrossel") ? "carrossel" : f.includes("story") ? "story" : f.includes("foto") ? "foto" : "reels");
   const [arquivos, setArquivos] = useState<File[]>([]);
@@ -28,6 +42,44 @@ export default function ProgramarPost({ tarefaId, legenda, dataSugerida, formato
   const form = useRef<HTMLFormElement>(null);
   const pronto = useRef(false);
   const hoje = new Date().toISOString().slice(0, 10);
+
+  const [baixando, setBaixando] = useState<string | null>(null);
+
+  /** Abre o seletor do Google já na pasta Exportação; o arquivo escolhido é baixado aqui e enviado como se fosse do computador. */
+  async function escolherDoDrive() {
+    setErro("");
+    try {
+      const r = await fetch("/api/google/token", { cache: "no-store" });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.erro === "google" ? "Conecte o Google em Configurações → Integrações." : "Sem acesso ao Drive.");
+      const picker = await carregarPicker();
+      const vista = new picker.DocsView(picker.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(false).setMode(picker.DocsViewMode.LIST);
+      const pasta = idDaPasta(pastaExportar);
+      if (pasta) vista.setParent(pasta);
+      const b = new picker.PickerBuilder().addView(vista).setOAuthToken(j.token).setAppId(j.app).setLocale("pt-BR").setTitle("Escolha o arquivo final")
+        .setCallback(async (dados: any) => {
+          if (dados.action !== picker.Action.PICKED) return;
+          const docs = dados.docs || [];
+          const out: File[] = [];
+          for (let i = 0; i < docs.length; i++) {
+            const doc = docs[i];
+            setBaixando(`Baixando do Drive ${i + 1}/${docs.length}: ${doc.name}`);
+            const resp = await fetch(`https://www.googleapis.com/drive/v3/files/${doc.id}?alt=media&supportsAllDrives=true`, { headers: { Authorization: `Bearer ${j.token}` } });
+            if (!resp.ok) throw new Error(`Não deu para baixar "${doc.name}" do Drive (${resp.status}).`);
+            const blob = await resp.blob();
+            out.push(new File([blob], doc.name, { type: doc.mimeType || blob.type }));
+          }
+          setBaixando(null);
+          if (out.length) setArquivos(out);
+        });
+      if (j.chave) b.setDeveloperKey(j.chave);
+      if (tipo === "carrossel") b.enableFeature(picker.Feature.MULTISELECT_ENABLED);
+      b.build().setVisible(true);
+    } catch (e: any) {
+      setBaixando(null);
+      setErro(e.message || "Não deu para abrir o Drive");
+    }
+  }
 
   async function aoEnviar(e: React.FormEvent<HTMLFormElement>) {
     if (pronto.current) return; // segunda passada: deixa o formulário ir para o servidor
@@ -66,7 +118,12 @@ export default function ProgramarPost({ tarefaId, legenda, dataSugerida, formato
       </label>
       <label>Dia<input type="date" name="data" required min={hoje} defaultValue={dataSugerida && dataSugerida >= hoje ? dataSugerida : hoje} /></label>
       <label>Horário<input type="time" name="hora" required defaultValue="18:00" /></label>
-      <label className="wide">Arquivo final{tipo === "carrossel" ? " (até 10, na ordem)" : ""}
+      <div className="wide stack" style={{ gap: 6 }}>
+        <button type="button" className="btn sec" onClick={escolherDoDrive}><FolderInput size={16} />Escolher da pasta Exportação (Drive)</button>
+        {baixando && <span className="apagado">{baixando}</span>}
+        {!baixando && arquivos.length > 0 && <span className="apagado">Pronto para programar: {arquivos.map((a) => a.name).join(", ")}</span>}
+      </div>
+      <label className="wide">Ou envie do computador{tipo === "carrossel" ? " (até 10, na ordem)" : ""}
         <input type="file" multiple={tipo === "carrossel"} accept={tipo === "foto" ? "image/jpeg,image/png" : tipo === "reels" ? "video/mp4,video/quicktime" : "image/*,video/mp4,video/quicktime"} onChange={(e) => setArquivos([...(e.target.files || [])])} />
       </label>
       {tipo !== "story" && <label className="wide">Legenda<textarea name="legenda" rows={5} defaultValue={legenda} maxLength={2200} /></label>}

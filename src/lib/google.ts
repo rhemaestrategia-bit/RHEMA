@@ -50,7 +50,7 @@ export async function googleConectado() {
   return data?.google_refresh_token ? { email: data.google_email as string | null } : null;
 }
 
-async function tokenAcesso(): Promise<string | null> {
+export async function tokenAcesso(): Promise<string | null> {
   if (!googleConfigurado()) return null;
   if (cache && cache.ate > Date.now() + 60_000) return cache.token;
   const { data } = await db().from("config").select("google_refresh_token").eq("id", 1).single();
