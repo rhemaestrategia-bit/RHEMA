@@ -12,11 +12,14 @@ import { ChevronLeft, ChevronRight, FolderOpen, CheckCircle2, Clock, Wallet, Fil
 export const dynamic = "force-dynamic";
 const FEITAS = ["revisao", "aprovacao", "ajuste", "agendado", "publicado"];
 
-export default async function Editor({ searchParams }: { searchParams: Promise<{ de?: string; editor?: string }> }) {
+export default async function Editor({ searchParams }: { searchParams: Promise<{ de?: string; editor?: string; cliente?: string }> }) {
   const p = await requireStaff();
   const sp = await searchParams;
   const d = db();
   const editorId = p.papel === "admin" && sp.editor ? sp.editor : p.id;
+  // Prévia para a admin: mostra as peças de um cliente como o editor veria
+  const previa = p.papel === "admin" && sp.cliente ? sp.cliente : null;
+  const extra = (sp.editor ? `&editor=${sp.editor}` : "") + (previa ? `&cliente=${previa}` : "");
   const hoje = hojeISO();
   // semana de segunda a sexta
   const ref = /^\d{4}-\d{2}-\d{2}$/.test(sp.de || "") ? sp.de! : hoje;
@@ -28,12 +31,13 @@ export default async function Editor({ searchParams }: { searchParams: Promise<{
   const { ini, prox } = limitesMes(mes);
   const [{ data: ed }, { data: todas }, { data: valores }] = await Promise.all([
     d.from("perfis").select("id,nome,email").eq("id", editorId).maybeSingle(),
-    d.from("tarefas").select("id,titulo,formato,tipo_edicao,etapa,prazo,data_publicacao,drive_url,arquivo_url,briefing,editado_em,valor_editor,cliente_id,cliente:clientes(nome),marca:marcas(nome,cores,logo_url,drive_url,ficha,fonte_titulo,fonte_texto)").eq("editor_id", editorId).or(`and(prazo.gte.${ini},prazo.lt.${prox}),and(prazo.is.null,data_publicacao.gte.${ini},data_publicacao.lt.${prox}),and(editado_em.is.null,prazo.lt.${ini})`),
+    d.from("tarefas").select("id,titulo,formato,tipo_edicao,etapa,prazo,data_publicacao,drive_url,arquivo_url,briefing,editado_em,valor_editor,cliente_id,cliente:clientes(nome),marca:marcas(nome,cores,logo_url,drive_url,ficha,fonte_titulo,fonte_texto)").eq(previa ? "cliente_id" : "editor_id", previa || editorId).or(`and(prazo.gte.${ini},prazo.lt.${prox}),and(prazo.is.null,data_publicacao.gte.${ini},data_publicacao.lt.${prox}),and(editado_em.is.null,prazo.lt.${ini})`),
     d.from("valores_editor").select("*").eq("editor_id", editorId),
   ]);
+  const valoresUsados = previa && !(valores || []).length ? [{ editor_id: editorId, formato: "padrao", valor: 30 }, { editor_id: editorId, formato: "podcast", valor: 70 }, { editor_id: editorId, formato: "corte", valor: 20 }] : valores || [];
   const dia = (t: any) => t.prazo || t.data_publicacao;
   const feita = (t: any) => FEITAS.includes(t.etapa) || !!t.editado_em;
-  const valor = (t: any) => t.valor_editor != null ? Number(t.valor_editor) : valorEdicao(t, editorId, valores || []);
+  const valor = (t: any) => t.valor_editor != null ? Number(t.valor_editor) : valorEdicao(t, editorId, valoresUsados);
   const doMes = (todas || []).filter((t: any) => dia(t) >= ini && dia(t) < prox);
   const editadas = doMes.filter(feita);
   const pendentes = doMes.filter((t) => !feita(t));
@@ -84,11 +88,11 @@ export default async function Editor({ searchParams }: { searchParams: Promise<{
         </div>
       </div>
       <div className="titulo">
-        <div><p className="data">Editor: {ed?.nome || ed?.email} · {nomeMes(mes)}</p><h1>Controle de edições</h1></div>
+        <div><p className="data">{previa ? "Prévia do painel do editor" : `Editor: ${ed?.nome || ed?.email}`} · {nomeMes(mes)}</p><h1>Controle de edições</h1></div>
         <div className="row">
-          <a className="icone-btn" href={`/editor?de=${desloca(-1)}${sp.editor ? `&editor=${sp.editor}` : ""}`} aria-label="Semana anterior"><ChevronLeft /></a>
-          <form className="row" style={{ gap: 6 }}>{sp.editor && <input type="hidden" name="editor" value={sp.editor} />}<CampoData name="de" valor={dias[0]} rotulo="Semana de" /><button className="btn sec sm">Atualizar</button></form>
-          <a className="icone-btn" href={`/editor?de=${desloca(1)}${sp.editor ? `&editor=${sp.editor}` : ""}`} aria-label="Próxima semana"><ChevronRight /></a>
+          <a className="icone-btn" href={`/editor?de=${desloca(-1)}${extra}`} aria-label="Semana anterior"><ChevronLeft /></a>
+          <form className="row" style={{ gap: 6 }}>{sp.editor && <input type="hidden" name="editor" value={sp.editor} />}{previa && <input type="hidden" name="cliente" value={previa} />}<CampoData name="de" valor={dias[0]} rotulo="Semana de" /><button className="btn sec sm">Atualizar</button></form>
+          <a className="icone-btn" href={`/editor?de=${desloca(1)}${extra}`} aria-label="Próxima semana"><ChevronRight /></a>
         </div>
       </div>
 
