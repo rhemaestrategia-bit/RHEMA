@@ -391,3 +391,8 @@ dialog.janela .jb { padding: 20px; }
 .ag-info { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .ag-info .tag { display: inline-flex; align-items: center; gap: 5px; }
 @media (max-width: 760px) { .ag-linha { grid-template-columns: 1fr; } }
+.agendinha-box > summary { list-style: none; cursor: pointer; margin: 0; }
+.agendinha-box > summary::-webkit-details-marker { display: none; }
+.agendinha-box .seta { transition: transform .2s; color: var(--suave); }
+.agendinha-box[open] .seta { transform: rotate(180deg); }
+.agendinha-box[open] > summary { margin-bottom: 10px; }

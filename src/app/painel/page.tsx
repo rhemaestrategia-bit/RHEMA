@@ -6,7 +6,7 @@ import Avisos from "@/components/Avisos";
 import { requireAdmin } from "@/lib/session";
 import Avatar from "@/components/Avatar";
 import { corCliente } from "@/lib/format";
-import { Hourglass, Eye, AlertTriangle, Wallet, ChevronLeft, ChevronRight, Film, Image as Foto, GalleryHorizontal, Smartphone, CalendarClock, Video } from "lucide-react";
+import { Hourglass, Eye, AlertTriangle, Wallet, ChevronLeft, ChevronRight, Film, Image as Foto, GalleryHorizontal, Smartphone, CalendarClock, Video, ChevronDown } from "lucide-react";
 import { decidirRenovacao, registrarContato } from "./actions-gestao";
 
 export default async function MinhaSemana({ searchParams }: { searchParams: Promise<{ dia?: string; ver?: string }> }) {
@@ -114,10 +114,11 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
           return { c, aguardando, urg, programados, aprovados, producao, prox, semana, peso };
         }).sort((a, b) => b.peso - a.peso || a.c.nome.localeCompare(b.c.nome));
         const totAg = linhas.reduce((a, l) => a + l.aguardando.length, 0);
+        const urgTot = linhas.reduce((a, l) => a + l.urg.length, 0);
         const link = `${base}/entrar?volta=/app/aprovacoes`;
         return (
-          <section className="card">
-            <div className="card-cab"><h2><Hourglass size={16} style={{ verticalAlign: -2, marginRight: 6 }} />Agendinha dos clientes</h2><span className="apagado">{totAg ? `${totAg} esperando aprovação` : "nada esperando aprovação"} · próximos 30 dias</span></div>
+          <details className="card agendinha-box">
+            <summary className="card-cab"><h2><Hourglass size={16} style={{ verticalAlign: -2, marginRight: 6 }} />Agendinha dos clientes</h2><span className="row" style={{ gap: 8 }}>{urgTot > 0 && <span className="tag erro">{urgTot} urgente{urgTot > 1 ? "s" : ""}</span>}<span className={`tag ${totAg ? "warn" : "ok"}`}>{totAg ? `${totAg} p/ aprovar` : "aprovações em dia"}</span><ChevronDown size={18} className="seta" /></span></summary>
             <div className="agendinha">
               {linhas.map(({ c, aguardando, urg, programados, aprovados, producao, prox, semana }) => {
                 const n = aguardando.length;
@@ -141,7 +142,7 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
                 );
               })}
             </div>
-          </section>
+          </details>
         );
       })()}
 
