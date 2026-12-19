@@ -19,7 +19,8 @@ export async function perfilPublico(usuario: string) {
   const html = await r.text();
   const j = dadosDaPagina(html);
   const ui = j?.__DEFAULT_SCOPE__?.["webapp.user-detail"]?.userInfo;
-  return { status: r.status, tamanho: html.length, achou: !!ui, seguidores: ui?.stats?.followerCount ?? ui?.statsV2?.followerCount, curtidas: ui?.stats?.heartCount ?? ui?.statsV2?.heartCount, videos: ui?.stats?.videoCount ?? ui?.statsV2?.videoCount, nome: ui?.user?.nickname, secUid: ui?.user?.secUid, foto: ui?.user?.avatarThumb };
+  const ud = j?.__DEFAULT_SCOPE__?.["webapp.user-detail"];
+  return { status: r.status, tamanho: html.length, temScript: html.includes("__UNIVERSAL_DATA_FOR_REHYDRATION__"), chaves: j ? Object.keys(j.__DEFAULT_SCOPE__ || {}) : null, codigo: ud?.statusCode, msg: ud?.statusMsg, achou: !!ui, seguidores: ui?.stats?.followerCount ?? ui?.statsV2?.followerCount, curtidas: ui?.stats?.heartCount ?? ui?.statsV2?.heartCount, videos: ui?.stats?.videoCount ?? ui?.statsV2?.videoCount, nome: ui?.user?.nickname, secUid: ui?.user?.secUid, foto: ui?.user?.avatarThumb };
 }
 
 /** Números públicos de um vídeo pelo link. */
