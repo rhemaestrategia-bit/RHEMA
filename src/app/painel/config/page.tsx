@@ -1,5 +1,8 @@
 import { db } from "@/lib/db";
 import { metaDoAno } from "@/lib/format";
+import { PROVEDORES, iaLigada } from "@/lib/ia";
+import { salvarIaPadrao } from "../actions-ia";
+import TestarIA from "@/components/TestarIA";
 import { salvarConfig } from "../actions";
 import { desconectarGoogle, salvarAgendaGoogle } from "../actions-google";
 import { googleConfigurado } from "@/lib/google";
@@ -27,6 +30,23 @@ export default async function Config({ searchParams }: { searchParams: Promise<{
       <h1>Configurações</h1>
       <nav className="subtabs"><a href="/painel/config" className={aba === "geral" ? "on" : ""}>Geral</a><a href="/painel/config?aba=integracoes" className={aba === "integracoes" ? "on" : ""}>Integrações</a><a href="/painel/config/equipe">Equipe</a></nav>
       {aba === "integracoes" && <>
+      <section className="card" id="ia">
+        <div className="card-cab"><h2>Inteligência artificial</h2><span className="apagado">legendas, roteiros, pautas, análise do mês e mensagens do CRM</span></div>
+        <div className="ia-provs">
+          {PROVEDORES.map((p) => (
+            <div key={p.id} className={`ia-prov ${iaLigada(p.id) ? "on" : ""}`}>
+              <b>{p.nome}</b>
+              <span className="apagado" style={{ fontSize: 12 }}>{iaLigada(p.id) ? `ligado · ${p.modelo}` : <>desligado · coloque <code>{p.env}</code> no Vercel</>}</span>
+              {iaLigada(p.id) && <TestarIA provedor={p.id} />}
+            </div>
+          ))}
+        </div>
+        <form action={salvarIaPadrao} className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+          <label style={{ minWidth: 240 }}>IA padrão<select name="ia_padrao" defaultValue={c?.ia_padrao || "claude"}>{PROVEDORES.map((p) => <option key={p.id} value={p.id}>{p.nome}{iaLigada(p.id) ? "" : " (desligado)"}</option>)}</select></label>
+          <button className="btn sec sm" style={{ alignSelf: "flex-end" }}>Salvar</button>
+        </form>
+        <p className="apagado" style={{ margin: 0, fontSize: 12.5 }}>Se a IA padrão não responder, a plataforma usa a próxima que estiver ligada.</p>
+      </section>
       <section className="card" id="meta">
         <div className="card-cab"><h2>Meta · Facebook e Instagram</h2>{c?.meta_token && <span className={`tag ${c.meta_expira_em && new Date(c.meta_expira_em).getTime() - Date.now() < 10 * 864e5 ? "warn" : "ok"}`}>{c.meta_expira_em ? `Conectado até ${new Date(c.meta_expira_em).toLocaleDateString("pt-BR")}` : "Conectado"}</span>}</div>
         {sp.meta === "ok" && <p className="tag ok" style={{ alignSelf: "flex-start" }}>Meta conectado.</p>}

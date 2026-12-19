@@ -1,0 +1,136 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { db } from "@/lib/db";
+import { requireAdmin } from "@/lib/session";
+import { gerarTexto, type Provedor } from "@/lib/ia";
+import { limitesMes, nomeMes, brl, FINALIZADAS } from "@/lib/format";
+
+type Res = { ok: true; texto: string; provedor: string } | { ok: false; erro: string };
+const nomeProv: Record<string, string> = { claude: "Claude", gemini: "Gemini", muse: "Muse Spark" };
+
+async function provedorPadrao(escolhido?: string | null): Promise<Provedor | null> {
+  if (escolhido) return escolhido as Provedor;
+  const { data } = await db().from("config").select("*").eq("id", 1).single();
+  return (data?.ia_padrao as Provedor) || null;
+}
+async function rodar(prompt: string, sistema: string, provedor?: string | null, maxTokens?: number): Promise<Res> {
+  try {
+    const r = await gerarTexto({ prompt, sistema, provedor: await provedorPadrao(provedor), maxTokens });
+    return { ok: true, texto: r.texto, provedor: nomeProv[r.provedor] };
+  } catch (e: any) {
+    return { ok: false, erro: e?.message || "A IA não respondeu. Tente de novo." };
+  }
+}
+
+/** Contexto da marca: nome, nicho, ficha da marca/escola e posts recentes publicados. */
+async function contextoCliente(clienteId: string, marcaId?: string | null) {
+  const d = db();
+  const [{ data: c }, { data: m }, { data: recentes }] = await Promise.all([
+    d.from("clientes").select("*").eq("id", clienteId).single(),
+    marcaId ? d.from("marcas").select("*").eq("id", marcaId).maybeSingle() : d.from("marcas").select("*").eq("cliente_id", clienteId).limit(1).maybeSingle(),
+    d.from("tarefas").select("titulo,formato,legenda").eq("cliente_id", clienteId).in("etapa", FINALIZADAS).order("data_publicacao", { ascending: false }).limit(8),
+  ]);
+  const linhas = [
+    `Cliente: ${c?.nome}${c?.tipo === "parceira" ? " (agência parceira; o conteúdo é da escola indicada)" : ""}`,
+    m?.nome && m.nome !== c?.nome ? `Marca/escola: ${m.nome}` : "",
+    c?.nicho ? `Nicho: ${c.nicho}` : "",
+    m?.instagram ? `Instagram: ${m.instagram}` : "",
+    m?.ficha ? `Sobre a marca e o tom de voz:\n${m.ficha}` : "",
+    (recentes || []).length ? `Temas publicados recentemente: ${(recentes || []).map((r) => r.titulo).join("; ")}` : "",
+    (recentes || []).find((r) => r.legenda) ? `Exemplo de legenda já aprovada:\n${(recentes || []).find((r) => r.legenda)!.legenda}` : "",
+  ].filter(Boolean);
+  return { c, m, texto: linhas.join("\n") };
+}
+
+/** Legenda, roteiro ou tema de um post. */
+export async function iaPost(tarefaId: string, tipo: "legenda" | "roteiro" | "tema", extra = "", provedor?: string): Promise<Res> {
+  await requireAdmin();
+  const { data: t } = await db().from("tarefas").select("*").eq("id", tarefaId).single();
+  if (!t) return { ok: false, erro: "Post não encontrado" };
+  const ctx = await contextoCliente(t.cliente_id, t.marca_id);
+  const post = [
+    `Formato: ${t.formato || "post"}`,
+    `Data de publicação: ${t.data_publicacao || "—"}`,
+    /·\s*\d{2}\/\d{2}$/.test(t.titulo) ? "" : `Tema: ${t.titulo}`,
+    t.categoria ? `Categoria: ${t.categoria}` : "", t.detalhe ? `Detalhe: ${t.detalhe}` : "",
+    t.briefing ? `Briefing/roteiro:\n${t.briefing}` : "",
+    t.legenda && tipo !== "legenda" ? `Legenda atual:\n${t.legenda}` : "",
+    extra ? `Pedido da equipe: ${extra}` : "",
+  ].filter(Boolean).join("\n");
+  const pedidos = {
+    legenda: "Escreva a legenda do Instagram para este post. Gancho forte na primeira linha, texto curto e escaneável, chamada para ação no final e no máximo 5 hashtags relevantes. Se for Story, escreva só 1 ou 2 frases.",
+    roteiro: "Escreva um roteiro de vídeo curto (Reels de 30 a 60 segundos) para este post: gancho dos primeiros 3 segundos, falas em tópicos curtos, sugestões de cena entre colchetes e o encerramento com chamada para ação.",
+    tema: "Sugira 5 temas curtos (até 7 palavras cada) para este post, um por linha, sem numeração.",
+  };
+  return rodar(`${ctx.texto}\n\nPost:\n${post}\n\n${pedidos[tipo]}`, "Você é a redatora de social media da Rhema.", provedor, tipo === "roteiro" ? 1500 : 900);
+}
+
+/** Pautas do mês: um tema para cada post ainda sem tema. Devolve uma linha por post, na ordem das datas. */
+export async function iaPautas(clienteId: string, mes: string, extra = "", provedor?: string): Promise<Res & { ids?: string[] }> {
+  await requireAdmin();
+  const { ini, prox } = limitesMes(mes);
+  const { data: ts } = await db().from("tarefas").select("id,titulo,formato,data_publicacao,categoria,marca:marcas(nome)").eq("cliente_id", clienteId).gte("data_publicacao", ini).lt("data_publicacao", prox).order("data_publicacao");
+  const vazios = (ts || []).filter((t: any) => /·\s*\d{2}\/\d{2}$/.test(t.titulo) || !t.titulo);
+  if (!vazios.length) return { ok: false, erro: "Todos os posts do mês já têm tema." };
+  const ctx = await contextoCliente(clienteId);
+  const ja = (ts || []).filter((t: any) => !vazios.includes(t)).map((t: any) => t.titulo);
+  const lista = vazios.map((t: any, i: number) => `${i + 1}. ${t.data_publicacao} · ${t.formato || "post"}${t.marca?.nome ? ` · ${t.marca.nome}` : ""}`).join("\n");
+  const r = await rodar(`${ctx.texto}\n${ja.length ? `Temas já definidos neste mês: ${ja.join("; ")}\n` : ""}Mês: ${nomeMes(mes)}. Considere datas comemorativas do Brasil que combinem com a marca.\n${extra ? `Pedido da equipe: ${extra}\n` : ""}\nSugira um tema curto (até 7 palavras) para cada um destes posts, variando os assuntos:\n${lista}\n\nResponda com exatamente ${vazios.length} linhas, uma por post, na mesma ordem, só o tema, sem numeração.`, "Você é a estrategista de conteúdo da Rhema.", provedor, 900);
+  return r.ok ? { ...r, ids: vazios.map((t: any) => t.id) } : r;
+}
+
+/** Grava os temas escolhidos nos posts (um por linha, na ordem). */
+export async function aplicarPautas(fd: FormData) {
+  await requireAdmin();
+  const ids: string[] = JSON.parse(String(fd.get("ids") || "[]"));
+  const temas = String(fd.get("temas") || "").split("\n").map((l) => l.replace(/^\s*[\d\-•*.)]+\s*/, "").trim()).filter(Boolean);
+  const d = db();
+  for (let i = 0; i < ids.length && i < temas.length; i++) await d.from("tarefas").update({ titulo: temas[i].slice(0, 140) }).eq("id", ids[i]);
+  const cliente = String(fd.get("cliente_id")), mes = String(fd.get("mes"));
+  revalidatePath(`/painel/clientes/${cliente}`);
+  const { redirect } = await import("next/navigation");
+  redirect(`/painel/clientes/${cliente}?aba=cronograma&mes=${mes}&pautas=${Math.min(ids.length, temas.length)}`);
+}
+
+/** Análise do mês para o cliente (aparece na retrospectiva). */
+export async function iaAnalise(clienteId: string, mes: string, extra = "", provedor?: string): Promise<Res> {
+  await requireAdmin();
+  const d = db();
+  const [ya, ym] = mes.split("-").map(Number);
+  const antes = new Date(Date.UTC(ya, ym - 2, 1)).toISOString().slice(0, 7);
+  const { ini, prox } = limitesMes(mes);
+  const [{ data: mets }, { data: ts }, ctx] = await Promise.all([
+    d.from("metricas").select("*").eq("cliente_id", clienteId).in("competencia", [`${mes}-01`, `${antes}-01`]),
+    d.from("tarefas").select("titulo,formato,etapa").eq("cliente_id", clienteId).gte("data_publicacao", ini).lt("data_publicacao", prox),
+    contextoCliente(clienteId),
+  ]);
+  const a = (mets || []).find((x) => x.competencia.startsWith(mes)), b = (mets || []).find((x) => x.competencia.startsWith(antes));
+  const campos = ["seguidores_ig", "seguidores_tiktok", "alcance", "visualizacoes", "interacoes", "meta_investimento", "meta_leads", "meta_conversas", "meta_cliques"];
+  const nums = campos.filter((k) => a?.[k] != null).map((k) => `${k}: ${a[k]}${b?.[k] != null ? ` (mês anterior: ${b[k]})` : ""}`).join("\n");
+  const pub = (ts || []).filter((t) => FINALIZADAS.includes(t.etapa));
+  const r = await rodar(`${ctx.texto}\n\nMês: ${nomeMes(mes)}\nConteúdos publicados: ${pub.length} de ${(ts || []).length} previstos (${pub.map((t) => t.titulo).slice(0, 20).join("; ")})\nNúmeros do mês:\n${nums || "sem números lançados"}\n${a?.meta_investimento ? `Investimento em anúncios: ${brl(a.meta_investimento)}` : ""}\n${extra ? `Pedido da equipe: ${extra}` : ""}\n\nEscreva a análise do mês para o cliente, em até 120 palavras: o que funcionou, o que melhorar e o foco do próximo mês. Use só os números acima, sem inventar. Tom próximo e positivo, sem exagero.`, "Você é a estrategista da Rhema que fecha o relatório do mês.", provedor, 700);
+  if (r.ok) await d.from("metricas").upsert({ cliente_id: clienteId, competencia: `${mes}-01`, analise_ia: r.texto }, { onConflict: "cliente_id,competencia" });
+  revalidatePath("/painel/metricas");
+  return r;
+}
+
+/** Mensagem de WhatsApp para um lead do CRM. */
+export async function iaLead(leadId: string, extra = "", provedor?: string): Promise<Res> {
+  await requireAdmin();
+  const { data: l } = await db().from("leads").select("*").eq("id", leadId).single();
+  if (!l) return { ok: false, erro: "Lead não encontrado" };
+  const dias = Math.floor((Date.now() - new Date(l.atualizado_em).getTime()) / 864e5);
+  return rodar(`Lead: ${l.nome}${l.empresa ? ` (${l.empresa})` : ""}\nEtapa no funil: ${l.etapa}\nOrigem: ${l.origem || "—"}\nModalidade: ${l.modalidade || "—"}${l.valor ? ` · proposta de ${brl(l.valor)}` : ""}\nÚltimo contato há ${dias} dias\nObservações: ${l.observacoes || "—"}\n${extra ? `Objetivo desta mensagem: ${extra}` : "Objetivo: avançar para a próxima etapa do funil."}\n\nEscreva uma mensagem curta de WhatsApp (até 5 linhas), em nome da Rhema, simpática e direta, com uma pergunta no final para facilitar a resposta. Sem parecer robô.`, "Você é a comercial da Rhema.", provedor, 500);
+}
+
+/** Testa uma IA (Configurações). */
+export async function iaTestar(provedor: string): Promise<Res> {
+  await requireAdmin();
+  return rodar("Responda só: Tudo certo por aqui ✨", "", provedor, 50);
+}
+
+export async function salvarIaPadrao(fd: FormData) {
+  await requireAdmin();
+  await db().from("config").update({ ia_padrao: String(fd.get("ia_padrao") || "claude") }).eq("id", 1);
+  revalidatePath("/painel/config");
+}

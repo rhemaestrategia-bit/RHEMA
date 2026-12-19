@@ -74,6 +74,7 @@ export default async function Retrospectiva({ cliente, mes, compacta }: { client
         </div>
       )}
       {atual?.destaque && <p className="rt-destaque"><Sparkles size={14} /> {atual.destaque}</p>}
+      {!compacta && atual?.analise_ia && <p className="rt-analise">{atual.analise_ia}</p>}
       {compacta && <a href={`/app/resultados?mes=${mes}`} className="rt-ver">Ver retrospectiva completa →</a>}
     </section>
   );

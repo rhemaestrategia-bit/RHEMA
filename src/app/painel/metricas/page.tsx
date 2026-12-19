@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import BotaoIA from "@/components/BotaoIA";
 import { CampoMes, CampoData } from "@/components/Campos";
 import { brl, mesAtual, nomeMes, corCliente, waLink } from "@/lib/format";
 import { calc, CAMPOS, compacto, mesesAte, variacao, type M } from "@/lib/metricas";
@@ -170,6 +171,11 @@ export default async function Metricas({ searchParams }: { searchParams: Promise
           </div>
 
           {atual?.destaque && <div className="banner"><b>Destaque do mês</b><span>{atual.destaque}</span></div>}
+          <section className="card">
+            <div className="card-cab"><h2>Análise do mês (vai para o cliente)</h2></div>
+            {atual?.analise_ia ? <p style={{ whiteSpace: "pre-wrap", margin: 0 }}>{atual.analise_ia}</p> : <p className="muted" style={{ margin: 0 }}>A IA escreve um resumo do mês com os números lançados: o que funcionou, o que melhorar e o foco do próximo mês. Aparece na retrospectiva do cliente.</p>}
+            <BotaoIA tipo="analise" clienteId={cli.id} mes={mes} rotulo={atual?.analise_ia ? "Reescrever análise" : "Escrever análise do mês"} />
+          </section>
 
           <div className="duas">
             <section className="card"><div className="card-cab"><h2>Seguidores</h2><span className="apagado">6 meses</span></div><Linha pontos={serie("seguidores")} cor={cor} /></section>

@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import BotaoIA from "@/components/BotaoIA";
 import { brl, waLink, iniciais } from "@/lib/format";
 import Confirm from "@/components/Confirm";
 import Janela from "@/components/Janela";
@@ -108,6 +109,7 @@ export default async function CRM({ searchParams }: { searchParams: Promise<{ ve
               <span style={{ flex: 1 }} />
               <form action={apagarGestao}><input type="hidden" name="tabela" value="leads" /><input type="hidden" name="id" value={aberto.id} /><input type="hidden" name="volta" value="/painel/crm" /><input type="hidden" name="ir" value={voltaCrm} /><Confirm msg="Apagar este lead?" /></form>
             </div>
+            <BotaoIA tipo="lead" leadId={aberto.id} telefone={aberto.telefone} rotulo="Sugerir mensagem de WhatsApp" />
             <form key={[aberto.etapa, aberto.modalidade, aberto.valor, aberto.origem, aberto.proximo_contato].join("|")} action={salvarLead} className="form">
               <input type="hidden" name="id" value={aberto.id} /><input type="hidden" name="volta" value={voltaCrm} />
               <CamposLead l={aberto} vendedores={vendedores} />

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import BotaoIA from "@/components/BotaoIA";
 import { db } from "@/lib/db";
 import { baseUrl, dataBR, ETAPAS, horaBR, waLink, etapaCor, etapaNome } from "@/lib/format";
 import CopyButton from "@/components/CopyButton";
@@ -66,6 +67,7 @@ export default async function Tarefa({ params, searchParams }: { params: Promise
         <input type="hidden" name="etapa" value={t.etapa} />
         <section className="card">
           <label>Título<input name="titulo" defaultValue={t.titulo} required /></label>
+          <div className="wide"><BotaoIA tipo="tema" tarefaId={t.id} /></div>
           <fieldset className="cal-campos">
             <legend>No calendário do cliente</legend>
             <label>Categoria<input name="categoria" defaultValue={t.categoria || ""} placeholder="Parceria, Dica, Bastidores..." /></label>
@@ -73,7 +75,9 @@ export default async function Tarefa({ params, searchParams }: { params: Promise
             <label>Etiqueta<input name="etiqueta" defaultValue={t.etiqueta || ""} placeholder="Collab Made in Brazil" /></label>
           </fieldset>
           <label>Briefing ou roteiro<textarea name="briefing" rows={5} defaultValue={t.briefing || ""} placeholder="O que precisa ter no vídeo, falas, referências..." /></label>
+          <div className="wide"><BotaoIA tipo="roteiro" tarefaId={t.id} alvo="briefing" /></div>
           <label>Legenda <span className="apagado">(o cliente vê na aprovação)</span><textarea name="legenda" rows={5} defaultValue={t.legenda || ""} /></label>
+          <div className="wide"><BotaoIA tipo="legenda" tarefaId={t.id} alvo="legenda" /></div>
           <div className="form">
             <label>1 · Material para editar (pasta do Drive)<input name="drive_url" defaultValue={t.drive_url || ""} placeholder="https://drive.google.com/..." /></label>
             <label>2 · Pasta de exportação (onde salvar o editado)<input name="pasta_exportar" defaultValue={t.pasta_exportar || ""} placeholder="https://drive.google.com/..." /></label>

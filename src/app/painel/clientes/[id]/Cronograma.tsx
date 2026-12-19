@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import BotaoIA from "@/components/BotaoIA";
 import { dataBR, horaBR, limitesMes, nomeMes, etapaNome, FINALIZADAS } from "@/lib/format";
 import { numeracaoDoMes } from "@/lib/numeracao";
 import { googleConectado } from "@/lib/google";
@@ -53,6 +54,8 @@ export default async function Cronograma({ c, mes, marcas, grade, sp }: { c: any
           <a className="btn sec sm" href="#novo-post"><Plus size={15} />Post fora da grade</a>
           <a className="btn sec sm" href={`/calendario/${c.id}?mes=${mes}`} target="_blank">Ver como o cliente vê (PDF)</a>
         </div>
+        {posts.some((t) => !temTitulo(t)) && <BotaoIA tipo="pautas" clienteId={c.id} mes={mes} />}
+        {sp.pautas && <span className="tag ok" style={{ alignSelf: "flex-start" }}>{sp.pautas} temas aplicados</span>}
         <p className="apagado" style={{ margin: 0, fontSize: 13 }}>{drive ? <>Drive conectado ({drive.email || "conta da Rhema"}). Cada post novo ganha a pasta <b>{c.nome} / Vídeos / {mes.slice(5, 7)} · {nomeMes(mes).split(" ")[0].replace(/^./, (l: string) => l.toUpperCase())} {mes.slice(0, 4)} / Reels 1 · dd-mm</b>, com a subpasta <b>Exportação</b> dentro.{c.drive_url && <> <a href={c.drive_url} target="_blank">Abrir a pasta do cliente</a></>}</> : "Conecte o Google em Configurações → Integrações para a plataforma criar as pastas no Drive sozinha. Ou cole os links à mão em cada post."}</p>
       </section>
 
@@ -85,6 +88,7 @@ export default async function Cronograma({ c, mes, marcas, grade, sp }: { c: any
                 <label>Formato<input name="formato" defaultValue={t.formato || ""} placeholder="Reels" /></label>
                 {varias && <label>Escola / marca<select name="marca_id" defaultValue={t.marca_id || ""}><option value="">—</option>{marcas.map((mk) => <option key={mk.id} value={mk.id}>{mk.nome}</option>)}</select></label>}
                 <label className="largo">Tema do post<input name="titulo" defaultValue={temTitulo(t) ? t.titulo : ""} placeholder="Ex.: Uma música em dois instrumentos" /></label>
+                <div className="largo"><BotaoIA tipo="tema" tarefaId={t.id} /></div>
                 <label>Categoria<input name="categoria" defaultValue={t.categoria || ""} placeholder="Parceria, Dica..." /></label>
                 <label>Detalhe<input name="detalhe" defaultValue={t.detalhe || ""} placeholder="Prof. Bárbara e Allan" /></label>
                 <label>Etiqueta<input name="etiqueta" defaultValue={t.etiqueta || ""} placeholder="Collab Made in Brazil" /></label>
@@ -99,7 +103,7 @@ export default async function Cronograma({ c, mes, marcas, grade, sp }: { c: any
                   <span className="cr-link"><input name="pasta_exportar" defaultValue={t.pasta_exportar || ""} placeholder="Cole o link da pasta do Drive" />{t.pasta_exportar && <a href={t.pasta_exportar} target="_blank" className="icone-btn sm" aria-label="Abrir pasta de exportação"><ExternalLink /></a>}</span>
                 </label>
               </div>
-              <details className="cr-brief"><summary>Briefing / roteiro {t.briefing ? "✓" : ""}</summary><textarea name="briefing" rows={4} defaultValue={t.briefing || ""} placeholder="O que precisa ter no vídeo, falas, referências..." /></details>
+              <details className="cr-brief"><summary>Briefing / roteiro {t.briefing ? "✓" : ""}</summary><textarea name="briefing" rows={4} defaultValue={t.briefing || ""} placeholder="O que precisa ter no vídeo, falas, referências..." /><BotaoIA tipo="roteiro" tarefaId={t.id} alvo="briefing" /></details>
               <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
                 <button className="btn sm">Salvar post</button>
                 {drive && (!t.drive_url || !t.pasta_exportar) && <button className="btn sec sm" formAction={criarPastasPost}><FolderPlus size={14} />Criar as pastas no Drive</button>}

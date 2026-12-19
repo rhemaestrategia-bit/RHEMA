@@ -542,3 +542,7 @@ update config set metas_ano = coalesce(metas_ano, '{}'::jsonb) || jsonb_build_ob
 
 -- Pasta de exportação de cada post (onde o editor salva o vídeo editado). drive_url = pasta do material para editar.
 alter table tarefas add column if not exists pasta_exportar text;
+
+-- IA: provedor padrão e análise do mês escrita pela IA
+alter table config add column if not exists ia_padrao text default 'claude';
+alter table metricas add column if not exists analise_ia text;
