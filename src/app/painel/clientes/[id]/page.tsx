@@ -66,6 +66,7 @@ export default async function Cliente({ params, searchParams }: { params: Promis
         <div className="row">
           <a className="btn sec" href={`/painel/producao?cliente=${c.id}`}>Ver produção</a>
           <a className="btn sec" href={`/painel/metricas?cliente=${c.id}`}>Métricas</a>
+          <a className="btn sec" target="_blank" href={`/api/ver-app?cliente=${c.id}`}>Ver app do cliente</a>
           <a className="btn zap" target="_blank" href={waLink(c.whatsapp, boasVindas)}>Enviar acesso</a>
           <form action={apagarCliente}><input type="hidden" name="id" value={c.id} /><Confirm titulo="Apagar cliente" msg={`Apagar ${c.nome} de vez? Somem junto as tarefas, contratos, cobranças, grade e métricas dele. Se ele só saiu, prefira mudar o status para Encerrado.`} /></form>
         </div>
