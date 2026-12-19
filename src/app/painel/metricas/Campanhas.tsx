@@ -53,7 +53,7 @@ export default async function Campanhas({ conta, mes }: { conta: string; mes: st
             <div className="bom">
               <b className="row" style={{ gap: 6, color: "var(--menta)" }}><Trophy size={16} />Melhor campanha</b>
               <span><b>{melhor.nome}</b></span>
-              <span className="muted">{melhor.resultados} {melhor.rotuloResultado} a {brl(melhor.custoResultado)} cada{pior && pior.id !== melhor.id ? ` · ${Math.round((pior.custoResultado / melhor.custoResultado - 1) * 100)}% mais barata que "${pior.nome}"` : ""}</span>
+              <span className="muted">{melhor.resultados} {melhor.rotuloResultado} a {brl(melhor.custoResultado)} cada{pior && pior.id !== melhor.id ? ` · a mais cara, "${pior.nome}", sai a ${brl(pior.custoResultado)} (${Math.round((pior.custoResultado / melhor.custoResultado - 1) * 100)}% a mais)` : ""}</span>
             </div>
           )}
           {alertas.length > 0 && (
@@ -74,7 +74,7 @@ export default async function Campanhas({ conta, mes }: { conta: string; mes: st
                 const [st, cor] = STATUS[c.status] || [c.status, "#9d84c4"];
                 return (
                   <tr key={c.id}>
-                    <td><span className="row" style={{ gap: 8, flexWrap: "nowrap" }}><span className="camp-status" style={{ background: cor }} title={st} /><span><b>{c.nome}</b><br /><span className="apagado">{st}</span></span></span></td>
+                    <td style={{ minWidth: 280 }}><span className="row" style={{ gap: 8, flexWrap: "nowrap" }}><span className="camp-status" style={{ background: cor }} title={st} /><span><b>{c.nome}</b><br /><span className="apagado">{st}</span></span></span></td>
                     <td><span className="tag">{c.objetivo}</span></td>
                     <td className="num">{c.orcamento ? `${brl(c.orcamento)}${c.tipoOrcamento === "dia" ? "/dia" : ""}` : "—"}</td>
                     <td className="num">{brl(c.gasto)}</td>
