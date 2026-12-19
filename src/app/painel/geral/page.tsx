@@ -69,7 +69,7 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
   const mesAnt = mudaMes(-1);
   const faturadoAnt = soma(cb.filter((c) => (c.competencia || "").startsWith(mesAnt)));
   const metaAno = metaDoAno(conf, ano);
-  const pctMeta = metaAno ? Math.min(100, Math.round((recebidoAno / metaAno) * 100)) : 0;
+  const pctMeta = metaAno ? Math.round((recebidoAno / metaAno) * 100) : 0;
   const mesesRestantes = mes.startsWith(ano) ? 12 - Number(mes.slice(5, 7)) + 1 : 12;
   const faltaMeta = Math.max(0, metaAno - recebidoAno);
   const curto = (v: number) => v >= 1000 ? `R$ ${(v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: v >= 100000 ? 0 : 1 })} mil` : brl(v).replace(",00", "");
@@ -97,9 +97,9 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
           </div>
           {metaAno > 0 && (
             <div className="ma-barra">
-              <div className="ma-trilho"><i style={{ width: `${pctMeta}%` }} /></div>
+              <div className="ma-trilho"><i style={{ width: `${Math.min(100, pctMeta)}%` }} /></div>
               <div className="row between apagado" style={{ fontSize: 12.5 }}>
-                <span>{faltaMeta ? `Faltam ${brl(faltaMeta)}${mesesRestantes > 0 ? ` · ${brl(faltaMeta / mesesRestantes)} por mês` : ""}` : "Meta batida 🎉"}</span>
+                <span>{faltaMeta ? `Faltam ${brl(faltaMeta)}${mesesRestantes > 0 ? ` · ${brl(faltaMeta / mesesRestantes)} por mês` : ""}` : `Meta batida 🎉 · ${brl(recebidoAno - metaAno)} acima`}</span>
                 <span>{brl(faturadoAno - recebidoAno)} a receber · {brl(saidasAno)} de saídas</span>
               </div>
             </div>
