@@ -1,9 +1,12 @@
 import { postsDoMes, instagramDoMes, capturarStories } from "@/lib/meta";
 import { db } from "@/lib/db";
+import Janela from "@/components/Janela";
+import { importarCsvInstagram } from "../actions-metricas";
+import { Upload } from "lucide-react";
 import { compacto } from "@/lib/metricas";
 import { UserPlus, MousePointerClick, Camera as IgIcon, Heart, MessageCircle, Bookmark, Send, Eye, Trophy } from "lucide-react";
 
-export default async function Instagram({ igId, mes, clienteId }: { igId: string; mes: string; clienteId: string }) {
+export default async function Instagram({ igId, mes, clienteId, csv }: { igId: string; mes: string; clienteId: string; csv?: { status?: string; importados?: string; ignorados?: string } }) {
   let dados;
   try { dados = await postsDoMes(igId, mes); } catch (e: any) {
     return <div className="vazio-box">Não deu para ler o Instagram agora: {e.message}. Se acabou de liberar, reconecte o Meta em Configurações.</div>;
@@ -66,7 +69,30 @@ export default async function Instagram({ igId, mes, clienteId }: { igId: string
         </div>
       ) : <div className="vazio-box">Nenhum post neste mês.</div>}
 
-      <div className="card-cab" style={{ marginTop: 8 }}><h3>Stories</h3><span className="apagado">o Meta só guarda os números por 24h, então a plataforma salva os stories todo dia</span></div>
+      <div className="card-cab" style={{ marginTop: 8 }} id="stories">
+        <div><h3>Stories</h3><span className="apagado">salvos todo dia pela plataforma · os antigos você importa pelo CSV</span></div>
+        <Janela titulo="Importar stories do Instagram (CSV)" className="btn sec sm" botao={<><Upload />Importar CSV</>}>
+          <form action={importarCsvInstagram} className="stack">
+            <input type="hidden" name="cliente_id" value={clienteId} /><input type="hidden" name="mes" value={mes} />
+            <ol className="muted" style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 4 }}>
+              <li>No Meta Business Suite, abra <b>Insights → Conteúdo</b>.</li>
+              <li>Filtre por <b>Stories</b> e escolha o período.</li>
+              <li>Clique em <b>Exportar dados</b> e escolha CSV.</li>
+              <li>Envie o arquivo aqui ou cole o conteúdo.</li>
+            </ol>
+            <label>Arquivo CSV<input type="file" name="arquivo" accept=".csv,text/csv" /></label>
+            <label>ou cole o conteúdo<textarea name="texto" rows={5} placeholder="Identificação do post,Horário de publicação,Tipo de post,Visualizações,Alcance,..." /></label>
+            <label>Como as datas estão no arquivo
+              <select name="formato_data" defaultValue="auto"><option value="auto">Descobrir sozinho (padrão do Meta: mês/dia/ano)</option><option value="dmy">dia/mês/ano</option></select>
+            </label>
+            <p className="apagado">Entram só as linhas de story. Se um story já estiver salvo, os números dele são atualizados.</p>
+            <button className="btn">Importar</button>
+          </form>
+        </Janela>
+      </div>
+      {csv?.status === "ok" && <span className="tag ok" style={{ alignSelf: "flex-start" }}>{csv.importados} stories importados{Number(csv.ignorados) ? ` · ${csv.ignorados} linhas que não eram story ficaram de fora` : ""}</span>}
+      {csv?.status === "colunas" && <p className="erro">Não achei as colunas de data e visualizações/alcance nesse arquivo. Confira se é a exportação de Conteúdo do Meta Business Suite.</p>}
+      {csv?.status === "vazio" && <p className="erro">Envie um arquivo ou cole o conteúdo do CSV.</p>}
       {st.length ? (
         <>
           <div className="kpis">
@@ -77,7 +103,7 @@ export default async function Instagram({ igId, mes, clienteId }: { igId: string
           </div>
           <div className="tablebox">
             <table>
-              <thead><tr><th>Publicado</th><th className="num">Visualizações</th><th className="num">Alcance</th><th className="num">Saídas</th><th className="num">Avanços</th><th className="num">Voltas</th><th className="num">Próximo perfil</th><th className="num">Respostas</th><th className="num">Compart.</th><th className="num">Visitas ao perfil</th><th className="num">Seguidores ganhos</th></tr></thead>
+              <thead><tr><th>Publicado</th><th className="num">Visualizações</th><th className="num">Alcance</th><th className="num">Saídas</th><th className="num">Avanços</th><th className="num">Voltas</th><th className="num">Próximo perfil</th><th className="num">Respostas</th><th className="num">Compart.</th><th className="num">Cliques no link</th><th className="num">Visitas ao perfil</th><th className="num">Seguidores ganhos</th></tr></thead>
               <tbody>
                 {st.map((x) => {
                   const saida = x.views ? ((x.saidas || 0) / x.views) * 100 : 0;
@@ -92,6 +118,7 @@ export default async function Instagram({ igId, mes, clienteId }: { igId: string
                       <td className="num">{x.proximo || 0}</td>
                       <td className="num">{x.respostas || 0}</td>
                       <td className="num">{x.compart || 0}</td>
+                      <td className="num">{x.cliques_link || 0}</td>
                       <td className="num">{x.visitas_perfil || 0}</td>
                       <td className="num">{x.seguidores_ganhos || 0}</td>
                     </tr>

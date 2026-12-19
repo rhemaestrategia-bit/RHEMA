@@ -13,7 +13,7 @@ import { salvarMetricas } from "../actions-metricas";
 
 const META = "#5ecbff", GOOGLE = "#ffc857";
 
-export default async function Metricas({ searchParams }: { searchParams: Promise<{ cliente?: string; mes?: string; camp?: string }> }) {
+export default async function Metricas({ searchParams }: { searchParams: Promise<{ cliente?: string; mes?: string; camp?: string; csv?: string; importados?: string; ignorados?: string }> }) {
   const sp = await searchParams;
   const mes = sp.mes || mesAtual();
   const meses = mesesAte(mes, 6);
@@ -181,7 +181,7 @@ export default async function Metricas({ searchParams }: { searchParams: Promise
         </>
       ) : <div className="vazio-box">Nenhum número de {nomeMes(mes)} ainda. Toque em "Lançar números" e preencha só o que tiver. O resto pode ficar em branco.</div>}
 
-      {cli.instagram_id && <Instagram igId={cli.instagram_id} mes={mes} clienteId={cli.id} />}
+      {cli.instagram_id && <Instagram igId={cli.instagram_id} mes={mes} clienteId={cli.id} csv={{ status: sp.csv, importados: sp.importados, ignorados: sp.ignorados }} />}
       {cli.meta_ad_account ? <Campanhas conta={cli.meta_ad_account} mes={mes} clienteId={cli.id} todas={sp.camp === "todas"} vendas={atual?.vendas ?? null} faturamento={atual?.faturamento_cliente ?? null} /> : <div className="vazio-box">Este cliente não tem conta de anúncio ligada. Ligue em Configurações → Meta para ver as campanhas.</div>}
     </>
   );
