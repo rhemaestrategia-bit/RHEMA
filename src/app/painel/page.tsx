@@ -2,7 +2,6 @@ import { db } from "@/lib/db";
 import { baseUrl, brl, dataBR, hojeISO, horaBR, limitesMes, mesAtual, waLink, FINALIZADAS, etapaNome } from "@/lib/format";
 import CopyButton from "@/components/CopyButton";
 import AtivarNotificacoes from "@/components/Notificacoes";
-import Avisos from "@/components/Avisos";
 import { requireAdmin } from "@/lib/session";
 import Avatar from "@/components/Avatar";
 import Dobra from "@/components/Dobra";
@@ -199,7 +198,6 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
       })()}
 
       <AtivarNotificacoes compacto />
-      <Avisos perfilId={eu.id} limite={6} dobra />
 
 
       <>
