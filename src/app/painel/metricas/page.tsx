@@ -5,6 +5,7 @@ import Avatar from "@/components/Avatar";
 import Seletor from "@/components/Seletor";
 import Campanhas from "./Campanhas";
 import Instagram from "./Instagram";
+import TikTok from "./TikTok";
 import Publico from "./Publico";
 import { importarRelatorioTexto } from "../actions-metricas";
 import { ClipboardPaste } from "lucide-react";
@@ -16,13 +17,13 @@ import { salvarMetricas } from "../actions-metricas";
 
 const META = "#5ecbff", GOOGLE = "#ffc857";
 
-export default async function Metricas({ searchParams }: { searchParams: Promise<{ cliente?: string; mes?: string; camp?: string; csv?: string; importados?: string; ignorados?: string; rel?: string; achados?: string }> }) {
+export default async function Metricas({ searchParams }: { searchParams: Promise<{ cliente?: string; mes?: string; camp?: string; csv?: string; importados?: string; ignorados?: string; rel?: string; achados?: string; tt?: string; ttf?: string }> }) {
   const sp = await searchParams;
   const mes = sp.mes || mesAtual();
   const meses = mesesAte(mes, 6);
   const d = db();
   const [{ data: clientes }, { data: linhas }, { data: posts }] = await Promise.all([
-    d.from("clientes").select("id,nome,cor,logo_url,whatsapp,tipo,meta_ad_account,instagram_id").neq("status", "encerrado").order("nome"),
+    d.from("clientes").select("id,nome,cor,logo_url,whatsapp,tipo,meta_ad_account,instagram_id,tiktok_usuario").neq("status", "encerrado").order("nome"),
     d.from("metricas").select("*").gte("competencia", `${meses[0]}-01`).lte("competencia", `${mes}-01`),
     d.from("tarefas").select("cliente_id,data_publicacao").eq("etapa", "publicado").gte("data_publicacao", `${meses[0]}-01`),
   ]);
@@ -196,6 +197,7 @@ export default async function Metricas({ searchParams }: { searchParams: Promise
       {sp.rel === "nada" && <p className="erro">Não achei números nesse texto. Confira se colou o relatório inteiro.</p>}
       {atual?.relatorio_ig && <Publico r={atual.relatorio_ig} />}
       {cli.instagram_id && <Instagram igId={cli.instagram_id} mes={mes} clienteId={cli.id} csv={{ status: sp.csv, importados: sp.importados, ignorados: sp.ignorados }} />}
+      {cli.tiktok_usuario && <TikTok clienteId={cli.id} usuario={cli.tiktok_usuario} mes={mes} atual={atual} anterior={doMes(cli.id, anterior)} volta={`/painel/metricas?cliente=${cli.id}&mes=${mes}`} msg={{ ok: sp.tt, falha: sp.ttf }} />}
       {cli.meta_ad_account ? <Campanhas conta={cli.meta_ad_account} mes={mes} clienteId={cli.id} todas={sp.camp === "todas"} vendas={atual?.vendas ?? null} faturamento={atual?.faturamento_cliente ?? null} /> : <div className="vazio-box">Este cliente não tem conta de anúncio ligada. Ligue em Configurações → Meta para ver as campanhas.</div>}
     </>
   );

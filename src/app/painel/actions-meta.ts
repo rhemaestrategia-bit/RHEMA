@@ -22,3 +22,16 @@ export async function desconectarMeta() {
   await db().from("config").update({ meta_token: null, meta_conectado_em: null }).eq("id", 1);
   revalidatePath("/painel/config");
 }
+
+export async function salvarTiktokClientes(fd: FormData) {
+  await requireAdmin();
+  const { usuarioDoLink, sincronizarTiktok } = await import("@/lib/tiktok");
+  const d = db();
+  for (const id of fd.getAll("cliente").map(String)) {
+    const u = usuarioDoLink(String(fd.get(`tt_${id}`) || ""));
+    await d.from("clientes").update({ tiktok_usuario: u || null }).eq("id", id);
+  }
+  await sincronizarTiktok().catch(() => null);
+  revalidatePath("/painel/config");
+  redirect("/painel/config?aba=integracoes&tiktok=salvo#tiktok");
+}

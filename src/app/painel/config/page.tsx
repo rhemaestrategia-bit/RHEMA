@@ -3,15 +3,15 @@ import { salvarConfig } from "../actions";
 import { desconectarGoogle, salvarAgendaGoogle } from "../actions-google";
 import { googleConfigurado } from "@/lib/google";
 import { contasDeAnuncio, paginas } from "@/lib/meta";
-import { salvarLigacoesMeta, desconectarMeta } from "../actions-meta";
+import { salvarLigacoesMeta, desconectarMeta, salvarTiktokClientes } from "../actions-meta";
 import Avatar from "@/components/Avatar";
 import FotoPerfil from "@/components/FotoPerfil";
 import { logoRhema } from "@/lib/marca";
 import { enviarLogoRhema, removerLogoRhema } from "../actions";
 
-export default async function Config({ searchParams }: { searchParams: Promise<{ google?: string; meta?: string; aba?: string; erro?: string }> }) {
+export default async function Config({ searchParams }: { searchParams: Promise<{ google?: string; meta?: string; aba?: string; erro?: string; tiktok?: string }> }) {
   const sp = await searchParams;
-  const aba = sp.aba === "integracoes" || sp.google || sp.meta ? "integracoes" : "geral";
+  const aba = sp.aba === "integracoes" || sp.google || sp.meta || sp.tiktok ? "integracoes" : "geral";
   const { data: c } = await db().from("config").select("*").eq("id", 1).maybeSingle();
   const chaves = googleConfigurado();
   const logo = await logoRhema();
@@ -19,7 +19,7 @@ export default async function Config({ searchParams }: { searchParams: Promise<{
   if (c?.meta_token) {
     try { [contas, pags] = await Promise.all([contasDeAnuncio(), paginas()]); } catch (e: any) { erroMeta = e.message; }
   }
-  const { data: clientesMeta } = await db().from("clientes").select("id,nome,cor,logo_url,meta_ad_account,meta_page_id,instagram_id").neq("status", "encerrado").order("nome");
+  const { data: clientesMeta } = await db().from("clientes").select("id,nome,cor,logo_url,meta_ad_account,meta_page_id,instagram_id,tiktok_usuario").neq("status", "encerrado").order("nome");
   return (
     <>
       <h1>Configurações</h1>
@@ -66,6 +66,21 @@ export default async function Config({ searchParams }: { searchParams: Promise<{
             <form action={desconectarMeta}><button className="btn sec sm">Desconectar</button></form>
           </>
         )}
+      </section>
+
+      <section className="card" id="tiktok">
+        <div className="card-cab"><h2>TikTok</h2>{sp.tiktok === "salvo" && <span className="tag ok">Salvo e atualizado</span>}</div>
+        <p className="muted">Coloque o @ ou o link do perfil público. Todo dia a plataforma lê seguidores, curtidas e vídeos do perfil, e os números de cada vídeo que você adicionar em Métricas.</p>
+        <form action={salvarTiktokClientes} className="stack" style={{ gap: 8 }}>
+          {(clientesMeta || []).map((cl: any) => (
+            <div key={cl.id} className="linha-item">
+              <input type="hidden" name="cliente" value={cl.id} />
+              <span className="cli"><Avatar c={cl} size={26} /><span>{cl.nome}</span></span>
+              <input name={`tt_${cl.id}`} defaultValue={cl.tiktok_usuario ? `@${cl.tiktok_usuario}` : ""} placeholder="@usuario ou tiktok.com/@usuario" style={{ maxWidth: 280 }} />
+            </div>
+          ))}
+          <button className="btn" style={{ alignSelf: "flex-start" }}>Salvar e atualizar</button>
+        </form>
       </section>
 
       <section className="card" id="google">

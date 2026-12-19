@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getStaff } from "@/lib/session";
 import { mesAtual } from "@/lib/format";
 import { sincronizarMes } from "@/lib/meta";
+import { sincronizarTiktok } from "@/lib/tiktok";
 
 export const maxDuration = 60;
 
@@ -15,11 +16,12 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const mes = url.searchParams.get("mes") || mesAtual();
   const r = await sincronizarMes(mes);
+  const tiktok = await sincronizarTiktok().catch((e) => ({ erro: e.message }));
   // No começo do mês, fecha também o mês anterior.
   if (cron && new Date().getUTCDate() <= 3) {
     const [a, m] = mes.split("-").map(Number);
     await sincronizarMes(new Date(Date.UTC(a, m - 2, 1)).toISOString().slice(0, 7));
   }
   if (url.searchParams.get("volta")) return NextResponse.redirect(new URL(url.searchParams.get("volta")!, req.url));
-  return NextResponse.json({ mes, resultado: r });
+  return NextResponse.json({ mes, resultado: r, tiktok });
 }

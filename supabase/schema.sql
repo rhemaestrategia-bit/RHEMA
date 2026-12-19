@@ -457,3 +457,20 @@ select cron.unschedule('rhema-publicar') where exists (select 1 from cron.job wh
 select cron.schedule('rhema-publicar', '*/5 * * * *', $job$
   select net.http_get(url := 'https://rhema-amber-two.vercel.app/api/publicar', headers := jsonb_build_object('x-chave', (select publicar_chave from public.config where id = 1)));
 $job$);
+
+-- TikTok (dados públicos pelo link do perfil e dos vídeos)
+alter table clientes add column if not exists tiktok_usuario text;
+alter table metricas add column if not exists tiktok_curtidas bigint;
+alter table metricas add column if not exists tiktok_videos int;
+create table if not exists tiktok_videos (
+  id uuid primary key default gen_random_uuid(),
+  cliente_id uuid not null references clientes(id) on delete cascade,
+  video_id text not null unique,
+  url text not null,
+  legenda text,
+  publicado_em timestamptz,
+  views bigint, curtidas bigint, comentarios bigint, compartilhamentos bigint, salvos bigint,
+  atualizado_em timestamptz default now(),
+  criado_em timestamptz default now()
+);
+alter table tiktok_videos enable row level security;

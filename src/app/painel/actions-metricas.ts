@@ -167,3 +167,29 @@ export async function importarRelatorioTexto(fd: FormData) {
   revalidatePath("/painel/metricas");
   redirect(`/painel/metricas?cliente=${cliente_id}&mes=${mes}&rel=ok&achados=${achados}#publico`);
 }
+
+export async function adicionarVideosTiktok(fd: FormData) {
+  await requireAdmin();
+  const { guardarVideo } = await import("@/lib/tiktok");
+  const clienteId = String(fd.get("cliente_id"));
+  const volta = String(fd.get("volta") || "/painel/metricas");
+  const links = String(fd.get("links") || "").split(/[\s,]+/).filter((l) => /tiktok\.com/.test(l));
+  let ok = 0, falha = 0;
+  for (const l of links.slice(0, 40)) { (await guardarVideo(clienteId, l).catch(() => null)) ? ok++ : falha++; }
+  revalidatePath("/painel/metricas");
+  redirect(`${volta}${volta.includes("?") ? "&" : "?"}tt=${ok}&ttf=${falha}#tiktok`);
+}
+
+export async function atualizarTiktok(fd: FormData) {
+  await requireAdmin();
+  const { sincronizarTiktok } = await import("@/lib/tiktok");
+  await sincronizarTiktok();
+  revalidatePath("/painel/metricas");
+  redirect(`${String(fd.get("volta") || "/painel/metricas")}#tiktok`);
+}
+
+export async function apagarVideoTiktok(fd: FormData) {
+  await requireAdmin();
+  await db().from("tiktok_videos").delete().eq("id", String(fd.get("id")));
+  revalidatePath("/painel/metricas");
+}
