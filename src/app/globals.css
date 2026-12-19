@@ -441,3 +441,7 @@ dialog.janela .jb { padding: 20px; }
 .ag-item:hover { background: rgba(255,255,255,.05); color: #fff; }
 .ag-tit { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 760px) { .ag-corpo { padding-left: 6px; } .ag-semana { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.doc-legal { max-width: 720px; margin: 0 auto; padding: 48px 24px 80px; line-height: 1.65; }
+.doc-legal h1 { margin-bottom: 4px; }
+.doc-legal h2 { margin-top: 28px; font-size: 18px; }
+.doc-legal ul { padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
