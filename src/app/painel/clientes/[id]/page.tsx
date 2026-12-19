@@ -369,8 +369,9 @@ function FormMarca({ clienteId, m }: { clienteId: string; m?: any }) {
       <label>Fonte dos títulos<input name="fonte_titulo" defaultValue={m?.fonte_titulo || ""} placeholder="Ex.: Montserrat" /></label>
       <label>Fonte dos textos<input name="fonte_texto" defaultValue={m?.fonte_texto || ""} placeholder="Ex.: Open Sans" /></label>
       <label className="wide">Cores (códigos separados por vírgula)<input name="cores" defaultValue={m?.cores || ""} placeholder="#1E3A8A, #FACC15, #FFFFFF" /></label>
-      <label>Logo<input type="file" name="logo_marca" accept="image/*" /></label>
-      <label>Pasta no Drive<input name="drive_url" defaultValue={m?.drive_url || ""} /></label>
+      <label>Pasta da marca no Drive<input name="drive_url" defaultValue={m?.drive_url || ""} placeholder="https://drive.google.com/drive/folders/..." /></label>
+      <label>Link do logo no Drive<input name="logo_link" defaultValue={m?.logo_url || ""} placeholder="Drive: botão direito no arquivo → Compartilhar → Copiar link" /></label>
+      <p className="apagado wide" style={{ margin: 0 }}>Tudo fica no seu Drive: a plataforma só guarda os links, então continua leve. Deixe o logo como "Qualquer pessoa com o link pode ver".</p>
       <label className="wide">Regras da marca (tom, o que pode e o que não pode)<textarea name="ficha" rows={3} defaultValue={m?.ficha || ""} /></label>
       <button className="btn">Salvar</button>
     </form>

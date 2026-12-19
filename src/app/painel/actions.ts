@@ -104,7 +104,14 @@ export async function novoCodigo(fd: FormData) {
 
 function dadosMarca(fd: FormData) {
   const ig = (s(fd, "instagram") || "").replace(/^.*instagram\.com\//, "").replace(/[@/]/g, "").trim();
-  return { nome: s(fd, "nome"), drive_url: s(fd, "drive_url"), ficha: s(fd, "ficha"), fonte_titulo: s(fd, "fonte_titulo"), fonte_texto: s(fd, "fonte_texto"), cores: s(fd, "cores"), instagram: ig || null };
+  return { nome: s(fd, "nome"), drive_url: s(fd, "drive_url"), ficha: s(fd, "ficha"), fonte_titulo: s(fd, "fonte_titulo"), fonte_texto: s(fd, "fonte_texto"), cores: s(fd, "cores"), instagram: ig || null, logo_url: imagemDoLink(s(fd, "logo_link")) };
+}
+
+/** Link do Drive vira endereço de miniatura leve (não guarda arquivo na plataforma). */
+function imagemDoLink(link?: string | null) {
+  if (!link) return null;
+  const id = (link.match(/\/d\/([\w-]{20,})/) || link.match(/[?&]id=([\w-]{20,})/) || [])[1];
+  return id ? `https://drive.google.com/thumbnail?id=${id}&sz=w400` : link;
 }
 
 async function logoDaMarca(id: string, fd: FormData) {
