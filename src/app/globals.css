@@ -352,3 +352,12 @@ dialog.janela .jb { padding: 20px; }
 .dias { display: flex; align-items: flex-end; gap: 2px; height: 110px; }
 .dias div { flex: 1; background: linear-gradient(180deg, #5ecbff, rgba(94,203,255,.35)); border-radius: 3px 3px 0 0; min-height: 2px; position: relative; }
 .dias div.sem { background: rgba(255,255,255,.06); }
+
+/* Análise dos anúncios */
+.analise { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.analise > div { border-radius: var(--r-md); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.analise b { display: flex; align-items: center; gap: 6px; }
+.analise ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; color: var(--suave); }
+.analise .bom { background: var(--menta-fundo); border: 1px solid rgba(126,226,184,.28); } .analise .bom b { color: var(--menta); }
+.analise .ruim { background: var(--rosa-fundo); border: 1px solid rgba(255,122,156,.28); } .analise .ruim b { color: var(--rosa); }
+.analise .ajuste { background: var(--ambar-fundo); border: 1px solid rgba(255,200,87,.28); } .analise .ajuste b { color: var(--ambar); }

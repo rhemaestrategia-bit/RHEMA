@@ -23,3 +23,17 @@ export async function salvarMetricas(fd: FormData) {
   revalidatePath("/painel/metricas");
   redirect(`/painel/metricas?cliente=${cliente_id}&mes=${mes}`);
 }
+
+/** Vendas fechadas pelo tráfego no mês (lançadas pela agência). */
+export async function salvarFechados(fd: FormData) {
+  await requireAdmin();
+  const cliente_id = String(fd.get("cliente_id"));
+  const mes = String(fd.get("mes"));
+  const d = db();
+  const dados = { vendas: lerNum(fd.get("vendas")), faturamento_cliente: lerNum(fd.get("faturamento_cliente")), atualizado_em: new Date().toISOString() };
+  const { data: existe } = await d.from("metricas").select("id").eq("cliente_id", cliente_id).eq("competencia", `${mes}-01`).maybeSingle();
+  if (existe) await d.from("metricas").update(dados).eq("id", existe.id);
+  else await d.from("metricas").insert({ cliente_id, competencia: `${mes}-01`, ...dados });
+  revalidatePath("/painel/metricas");
+  redirect(`/painel/metricas?cliente=${cliente_id}&mes=${mes}#anuncios`);
+}
