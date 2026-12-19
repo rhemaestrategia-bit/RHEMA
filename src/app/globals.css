@@ -658,3 +658,6 @@ a.en-kpi:hover { border-color: rgba(192,132,252,.45); }
 .rt-prazo div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.12); }
 .rt-prazo b { font-size: 20px; } .rt-prazo span { font-size: 12px; opacity: .85; }
 .rt-hero .rt-var { align-self: center; }
+.ct-grupo { border-radius: 12px; background: rgba(255,255,255,.04); padding: 10px 12px; }
+.ct-grupo > summary { display: flex; justify-content: space-between; gap: 10px; cursor: pointer; list-style: none; font-size: 14px; }
+.ct-grupo > summary::-webkit-details-marker { display: none; }

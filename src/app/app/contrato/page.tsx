@@ -82,17 +82,34 @@ export default async function ContratoCliente({ searchParams }: { searchParams: 
           <b>{nomeMes(mes)}</b>
           <a className="icone-btn" href={`/app/contrato?mes=${mesDe(1)}`} aria-label="Próximo mês">›</a>
         </div>
-        <div className="stack" style={{ gap: 2 }}>
-          {(doMes || []).map((t: any) => { const [k, rot] = situ(t.etapa); return (
-            <div key={t.id} className="ag-item">
+        {(() => {
+          const ord = [...(doMes || [])].sort((p: any, q: any) => p.data_publicacao.localeCompare(q.data_publicacao) || Number((numeros.get(p.id) || "0/").split("/")[0]) - Number((numeros.get(q.id) || "0/").split("/")[0]));
+          const Linha = ({ t }: { t: any }) => { const [k, rot] = situ(t.etapa); return (
+            <div className="ag-item">
               <b style={{ width: 48 }}>{dataBR(t.data_publicacao, { day: "2-digit", month: "2-digit" })}</b>
-              <span className="ag-tit">{t.formato || t.titulo}{t.marca?.nome ? <span className="apagado"> · {t.marca.nome}</span> : null}</span>
+              <span className="ag-tit">{t.formato || t.titulo}</span>
               {numeros.get(t.id) && <span className="num-mes">{numeros.get(t.id)}</span>}
               <span className={`pt-st ${k}`}>{rot}</span>
             </div>
-          ); })}
-          {!doMes?.length && <p className="muted">Nenhum conteúdo previsto para {nomeMes(mes).split(" ")[0]}.</p>}
-        </div>
+          ); };
+          if (!ord.length) return <p className="muted">Nenhum conteúdo previsto para {nomeMes(mes).split(" ")[0]}.</p>;
+          const grupos = new Map<string, any[]>();
+          ord.forEach((t: any) => { const g = t.marca?.nome || ""; grupos.set(g, [...(grupos.get(g) || []), t]); });
+          if (grupos.size <= 1) return <div className="stack" style={{ gap: 2 }}>{ord.map((t: any) => <Linha key={t.id} t={t} />)}</div>;
+          return (
+            <div className="stack" style={{ gap: 6 }}>
+              {[...grupos.entries()].sort((x, y) => x[0].localeCompare(y[0])).map(([g, lista]) => {
+                const prontos = lista.filter((t) => FINALIZADAS.includes(t.etapa)).length;
+                return (
+                  <details key={g} className="ct-grupo">
+                    <summary><b>{g || c.nome}</b><span className="apagado">{prontos}/{lista.length} prontos</span></summary>
+                    <div className="stack" style={{ gap: 2, marginTop: 6 }}>{lista.map((t) => <Linha key={t.id} t={t} />)}</div>
+                  </details>
+                );
+              })}
+            </div>
+          );
+        })()}
       </section>
 
       {ct?.combinados?.trim() && (
