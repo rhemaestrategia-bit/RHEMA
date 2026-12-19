@@ -86,7 +86,7 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
           <div className="kpi menta"><span className="rot"><Wallet />Recebido</span><span className="big">{brl(recebidoMes)}</span><span className="sub">{faturadoMes ? `${Math.round((recebidoMes / faturadoMes) * 100)}% do faturado` : "—"}</span></div>
           <div className="kpi rosa"><span className="rot"><ArrowDownCircle />Saídas</span><span className="big">{brl(saidasMes)}</span><span className="sub">despesas do mês</span></div>
           <div className={`kpi ${recebidoMes - saidasMes >= 0 ? "ceu" : "rosa"}`}><span className="rot"><PiggyBank />Sobrou no mês</span><span className="big">{brl(recebidoMes - saidasMes)}</span><span className="sub">recebido − saídas</span></div>
-          <div className="kpi ambar"><span className="rot"><CalendarRange />Faturado em {ano}</span><span className="big">{brl(faturadoAno)}</span><span className="sub">{brl(recebidoAno)} recebido · {brl(saidasAno)} saídas</span></div>
+          <div className="kpi ambar"><span className="rot"><CalendarRange />Faturado em {ano}</span><span className="big">{brl(recebidoAno)}</span><span className="sub">só o que entrou · {brl(faturadoAno - recebidoAno)} previsto · {brl(saidasAno)} saídas</span></div>
         </div>
         <Barras meses={mesesAno} formato={(n) => brl(n).replace(",00", "")} series={[
           { nome: "Recebido", cor: "#7ee2b8", v: mesesAno.map((m) => soma(cobDoMes(m).filter((c) => c.status === "pago"))) },

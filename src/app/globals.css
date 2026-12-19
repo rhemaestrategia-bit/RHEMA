@@ -381,3 +381,13 @@ dialog.janela .jb { padding: 20px; }
 .kpis.cinco { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .kpis.cinco .big { font-size: clamp(18px, 1.7vw, 26px); white-space: nowrap; }
 @media (max-width: 1100px) { .kpis.cinco { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Agendinha dos clientes */
+.agendinha { display: flex; flex-direction: column; }
+.ag-linha { display: grid; grid-template-columns: minmax(170px, 220px) 1fr auto; gap: 12px; align-items: center; padding: 10px 6px; border-top: 1px solid rgba(255,255,255,.06); }
+.ag-linha:first-child { border-top: 0; }
+.ag-linha.urgente { background: linear-gradient(90deg, rgba(255,122,156,.08), transparent 60%); border-radius: 10px; }
+.ag-linha .cli { color: #fff; }
+.ag-info { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ag-info .tag { display: inline-flex; align-items: center; gap: 5px; }
+@media (max-width: 760px) { .ag-linha { grid-template-columns: 1fr; } }

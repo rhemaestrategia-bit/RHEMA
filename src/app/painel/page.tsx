@@ -35,7 +35,12 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
     d.from("tarefas").select("id,titulo,formato,etapa,data_publicacao,cliente:clientes(id,nome,cor,logo_url)").gte("data_publicacao", diasSemana[0]).lte("data_publicacao", diasSemana[6]),
     d.from("compromissos").select("id,titulo,tipo,inicio,cliente:clientes(id,nome,cor,logo_url)").gte("inicio", diasSemana[0]).lte("inicio", diasSemana[6] + "T23:59:59"),
     d.from("publicacoes").select("id,tipo,status,agendado_para,tarefa_id,cliente:clientes(id,nome,cor,logo_url)").neq("status", "cancelado").gte("agendado_para", `${diasSemana[0]}T03:00:00Z`).lte("agendado_para", `${diasSemana[6]}T23:59:59-03:00`),
-    d.from("clientes").select("id,nome,cor,logo_url").in("status", ["ativo", "onboarding"]),
+    d.from("clientes").select("id,nome,cor,logo_url,whatsapp").in("status", ["ativo", "onboarding"]),
+  ]);
+  const em30d = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+  const [{ data: proximas }, { data: progsFut }] = await Promise.all([
+    d.from("tarefas").select("id,titulo,formato,etapa,data_publicacao,cliente_id").or(`etapa.eq.aprovacao,and(data_publicacao.gte.${hoje},data_publicacao.lte.${em30d})`),
+    d.from("publicacoes").select("id,tarefa_id,cliente_id,agendado_para,status").eq("status", "pendente").gte("agendado_para", new Date().toISOString()),
   ]);
   const mudaSemana = (n: number) => { const x = new Date(ref + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n * 7); return x.toISOString().slice(0, 10); };
   const diaDe = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
@@ -92,6 +97,53 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
           );
         })}
       </section>
+
+      {(() => {
+        const em = (iso: string) => Math.round((new Date(iso + "T12:00:00").getTime() - new Date(hoje + "T12:00:00").getTime()) / 864e5);
+        const quando = (n: number) => n < 0 ? `atrasado ${-n}d` : n === 0 ? "hoje" : n === 1 ? "amanhã" : `em ${n} dias`;
+        const linhas = (cliAtivos || []).map((c: any) => {
+          const ts2 = (proximas || []).filter((t: any) => t.cliente_id === c.id);
+          const aguardando = ts2.filter((t: any) => t.etapa === "aprovacao").sort((a: any, b: any) => (a.data_publicacao || "9").localeCompare(b.data_publicacao || "9"));
+          const urg = aguardando.filter((t: any) => t.data_publicacao && em(t.data_publicacao) <= 3);
+          const programados = (progsFut || []).filter((p: any) => p.cliente_id === c.id).length;
+          const aprovados = ts2.filter((t: any) => t.etapa === "agendado" && t.data_publicacao).length;
+          const producao = ts2.filter((t: any) => !["aprovacao", "agendado", "publicado"].includes(t.etapa)).length;
+          const prox = ts2.filter((t: any) => t.data_publicacao && t.data_publicacao >= hoje && t.etapa !== "publicado").sort((a: any, b: any) => a.data_publicacao.localeCompare(b.data_publicacao))[0];
+          const semana = ts2.filter((t: any) => t.data_publicacao && em(t.data_publicacao) <= 7).length;
+          const peso = urg.length * 100 + aguardando.length * 10 + (semana ? 0 : 5);
+          return { c, aguardando, urg, programados, aprovados, producao, prox, semana, peso };
+        }).sort((a, b) => b.peso - a.peso || a.c.nome.localeCompare(b.c.nome));
+        const totAg = linhas.reduce((a, l) => a + l.aguardando.length, 0);
+        const link = `${base}/entrar?volta=/app/aprovacoes`;
+        return (
+          <section className="card">
+            <div className="card-cab"><h2><Hourglass size={16} style={{ verticalAlign: -2, marginRight: 6 }} />Agendinha dos clientes</h2><span className="apagado">{totAg ? `${totAg} esperando aprovação` : "nada esperando aprovação"} · próximos 30 dias</span></div>
+            <div className="agendinha">
+              {linhas.map(({ c, aguardando, urg, programados, aprovados, producao, prox, semana }) => {
+                const n = aguardando.length;
+                const datas = aguardando.filter((t: any) => t.data_publicacao).slice(0, 4).map((t: any) => dataBR(t.data_publicacao, { day: "2-digit", month: "2-digit" })).join(", ");
+                const msg = `Oi! Tem ${n} ${n === 1 ? "post esperando" : "posts esperando"} sua aprovação no app da Rhema 💜${datas ? ` (para ${datas})` : ""}. Aprovando hoje a gente já deixa tudo programado! Entre com seu código: ${link}`;
+                return (
+                  <div key={c.id} className={`ag-linha ${urg.length ? "urgente" : ""}`}>
+                    <a href={`/painel/producao?cliente=${c.id}`} className="cli"><Avatar c={c} size={30} /><b>{c.nome}</b></a>
+                    <div className="ag-info">
+                      <span className={`tag ${urg.length ? "erro" : n ? "warn" : "ok"}`} title="Esperando aprovação do cliente"><Hourglass size={12} />{n ? `${n} p/ aprovar${urg.length ? ` · ${urg.length} urgente${urg.length > 1 ? "s" : ""}` : ""}` : "aprovações em dia"}</span>
+                      {(programados + aprovados) > 0 && <span className="tag" style={{ background: "rgba(45,212,191,.14)", color: "#2dd4bf" }} title="Aprovados e programados"><CalendarClock size={12} />{programados + aprovados} programado{programados + aprovados > 1 ? "s" : ""}</span>}
+                      {producao > 0 && <span className="tag brand" title="Em produção"><Film size={12} />{producao} em produção</span>}
+                      {prox ? <span className="apagado" style={{ fontSize: 12 }}>próximo post {dataBR(prox.data_publicacao, { day: "2-digit", month: "2-digit" })} ({quando(em(prox.data_publicacao))})</span> : <span className="tag warn">sem post nos próximos 30 dias</span>}
+                      {prox && !semana && <span className="tag warn">nada nesta semana</span>}
+                    </div>
+                    <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+                      {n > 0 && <a className="btn zap sm" target="_blank" href={waLink(c.whatsapp, msg)}>Cobrar</a>}
+                      {n > 0 && <CopyButton text={msg} label="Copiar" className="btn sec sm" />}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })()}
 
       {(() => {
         const porId = new Map<string, any>();
@@ -209,24 +261,6 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
           {porEditor.size === 0 && atrasadas.length === 0 && <p className="muted">Tudo em dia.</p>}
         </section>
 
-        <section className="card">
-          <h2>Com o cliente</h2>
-          {aprovacao.length === 0 && <p className="muted">Nenhuma aprovação pendente.</p>}
-          {[...new Map(aprovacao.map((t: any) => [t.cliente?.nome, t])).keys()].map((nome) => {
-            const doCliente = aprovacao.filter((t: any) => t.cliente?.nome === nome);
-            const link = `${base}/entrar?volta=/app/aprovacoes`;
-            const n = doCliente.length;
-            return (
-              <div key={nome} className="stack linha-item" style={{ gap: 8, alignItems: "stretch" }}>
-                <div className="row between"><span className="cli"><Avatar c={(doCliente[0] as any).cliente} size={26} /><b>{nome}</b></span><span className="tag warn">{n} {n === 1 ? "post" : "posts"}</span></div>
-                <div className="row">
-                  <a className="btn zap sm" target="_blank" href={waLink((doCliente[0] as any).cliente?.whatsapp, `Oi! Tem ${n} ${n === 1 ? "post esperando" : "posts esperando"} sua aprovação no app da Rhema 💜 Entre com seu código: ${link}`)}>Mandar no WhatsApp</a>
-                  <CopyButton text={link} label="Copiar link" className="btn sec sm" />
-                </div>
-              </div>
-            );
-          })}
-        </section>
 
       </div>
     </>
