@@ -225,6 +225,7 @@ async function gerarMes(cliente_id: string, mes: string, comPasta: boolean, apar
   }
   if (!novas.length) return 0;
   const { data: criadas } = await d.from("tarefas").insert(novas).select("id,cliente_id,titulo,data_publicacao");
+  await numerarMes(cliente_id, mes);
   if (comPasta) {
     const cacheMes = new Map<string, string>();
     for (const t of criadas || []) {
@@ -234,6 +235,24 @@ async function gerarMes(cliente_id: string, mes: string, comPasta: boolean, apar
     }
   }
   return novas.length;
+}
+
+/** Numera os posts do mês por formato: "Reels 3/8 · 15/01". Só mexe nos títulos automáticos. */
+async function numerarMes(cliente_id: string, mes: string) {
+  const { ini, prox } = limitesMes(mes);
+  const d = db();
+  const { data } = await d.from("tarefas").select("id,titulo,formato,data_publicacao,criado_em").eq("cliente_id", cliente_id).gte("data_publicacao", ini).lt("data_publicacao", prox).order("data_publicacao").order("criado_em");
+  const auto = /^(.+?)(?: \d+\/\d+)? · \d{2}\/\d{2}$/;
+  const porFormato = new Map<string, any[]>();
+  for (const t of data || []) porFormato.set(t.formato || "", [...(porFormato.get(t.formato || "") || []), t]);
+  for (const [formato, lista] of porFormato) {
+    for (let i = 0; i < lista.length; i++) {
+      const t = lista[i];
+      if (!auto.test(t.titulo)) continue;
+      const novo = `${formato} ${i + 1}/${lista.length} · ${t.data_publicacao.slice(8, 10)}/${t.data_publicacao.slice(5, 7)}`;
+      if (novo !== t.titulo) await d.from("tarefas").update({ titulo: novo }).eq("id", t.id);
+    }
+  }
 }
 
 export async function gerarTarefasMes(fd: FormData) {
