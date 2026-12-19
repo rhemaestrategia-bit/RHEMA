@@ -28,7 +28,7 @@ export default async function FinanceiroCliente() {
 
   return (
     <>
-      <h1>Financeiro</h1>
+      <h1>Pagamento</h1>
       <section className="card">
         <span className="muted">Seu plano</span>
         <b style={{ fontSize: 17 }}>{c.tipo === "parceira" ? "Por demanda" : c.plano_nome || "Social media"}</b>

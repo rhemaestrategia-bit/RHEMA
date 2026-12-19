@@ -24,7 +24,7 @@ export default async function Resultados({ searchParams }: { searchParams: Promi
   return (
     <>
       <div>
-        <p className="muted">Resultados e retrospectiva</p>
+        <p className="muted">Métricas e retrospectiva</p>
         <h1>{nomeMes(mes)}</h1>
       </div>
       {(

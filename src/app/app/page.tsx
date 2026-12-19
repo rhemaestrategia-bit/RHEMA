@@ -66,6 +66,7 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
       )}
 
       {aceitePendente(contrato) && <a href="/app/contrato#combinados" className="banner-aviso"><ScrollText size={18} /><span><b>Leia e aceite os combinados do contrato</b><br />Leva um minuto e deixa tudo claro para os dois lados.</span></a>}
+      <CronogramaMes cliente={c} mes={mesCron} />
       <Retrospectiva cliente={c} mes={mesAnterior} compacta />
       {!aval ? <AvaliarMes mes={mesAnterior} nomeMes={nomeAnt} /> : (
         <section className="card nps-obrigado"><b className="nota">{aval.nota}</b><span><b>Obrigada pela avaliação de {nomeAnt}!</b><br /><span className="muted">Sua nota ajuda a gente a melhorar todo mês.</span></span></section>
@@ -86,8 +87,6 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
           </div>
         </section>
       )}
-
-      <CronogramaMes cliente={c} mes={mesCron} />
 
       <a href="/app/contrato" className="item"><span className="row" style={{ gap: 10 }}><FileText size={20} /><span><b>Contrato</b><br /><span className="muted">{aceitePendente(contrato) ? "Combinados esperando seu aceite" : "Documento, entregáveis e combinados"}</span></span></span><span className={`tag ${aceitePendente(contrato) ? "warn" : "brand"}`}>Abrir</span></a>
       <a href="/app/agenda" className="item"><span><b>Agenda</b><br /><span className="muted">Gravações, reuniões e marcar horário</span></span><span className="tag brand">Abrir</span></a>
