@@ -766,3 +766,4 @@ a.en-kpi:hover { border-color: rgba(192,132,252,.45); }
   .tabs a:not(.on):hover { background: rgba(255,255,255,.06); color: #fff; }
   .tabs::after { content: ""; position: fixed; inset: 0 auto 0 0; width: 220px; background: rgba(30, 12, 58, .7); border-right: 1px solid var(--linha); z-index: -1; }
 }
+@media (min-width: 960px) { .phone > .row.between > .brandmark { visibility: hidden; } }
