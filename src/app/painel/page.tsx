@@ -31,10 +31,11 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
   const base0 = new Date(ref + "T12:00:00Z");
   const seg = new Date(base0); seg.setUTCDate(base0.getUTCDate() - ((base0.getUTCDay() + 6) % 7));
   const diasSemana = Array.from({ length: 7 }, (_, i) => { const x = new Date(seg); x.setUTCDate(seg.getUTCDate() + i); return x.toISOString().slice(0, 10); });
-  const [{ data: posts }, { data: compsSemana }, { data: progs }] = await Promise.all([
+  const [{ data: posts }, { data: compsSemana }, { data: progs }, { data: cliAtivos }] = await Promise.all([
     d.from("tarefas").select("id,titulo,formato,etapa,data_publicacao,cliente:clientes(id,nome,cor,logo_url)").gte("data_publicacao", diasSemana[0]).lte("data_publicacao", diasSemana[6]),
     d.from("compromissos").select("id,titulo,tipo,inicio,cliente:clientes(id,nome,cor,logo_url)").gte("inicio", diasSemana[0]).lte("inicio", diasSemana[6] + "T23:59:59"),
     d.from("publicacoes").select("id,tipo,status,agendado_para,tarefa_id,cliente:clientes(id,nome,cor,logo_url)").neq("status", "cancelado").gte("agendado_para", `${diasSemana[0]}T03:00:00Z`).lte("agendado_para", `${diasSemana[6]}T23:59:59-03:00`),
+    d.from("clientes").select("id,nome,cor,logo_url").in("status", ["ativo", "onboarding"]),
   ]);
   const mudaSemana = (n: number) => { const x = new Date(ref + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n * 7); return x.toISOString().slice(0, 10); };
   const diaDe = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
@@ -94,8 +95,10 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
 
       {(() => {
         const porId = new Map<string, any>();
+        for (const c of cliAtivos || []) porId.set(c.id, c);
         for (const x of [...(posts || []), ...(compsSemana || []), ...(progs || [])] as any[]) if (x.cliente?.id) porId.set(x.cliente.id, x.cliente);
-        const clis = [...porId.values()].sort((a, b) => a.nome.localeCompare(b.nome));
+        const temAlgo = (id: string) => [...(posts || []), ...(compsSemana || []), ...(progs || [])].some((x: any) => x.cliente?.id === id);
+        const clis = [...porId.values()].sort((a, b) => Number(temAlgo(b.id)) - Number(temAlgo(a.id)) || a.nome.localeCompare(b.nome));
         if (!clis.length) return null;
         const icone = (f?: string) => { const x = (f || "").toLowerCase(); return x.includes("carross") ? GalleryHorizontal : x.includes("foto") ? Foto : x.includes("story") ? Smartphone : x.includes("grava") ? Video : Film; };
         const corEtapa: Record<string, string> = { publicado: "#7ee2b8", agendado: "#2dd4bf", aprovacao: "#ffc857", ajuste: "#ff7a9c", revisao: "#e879f9", edicao: "#a78bfa", gravacao: "#ff9f6b", roteiro: "#5ecbff" };
@@ -119,6 +122,7 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
                               {cs.map((x: any) => <a key={x.id} href="/painel/agenda" className="item-ag grav" title={x.titulo}><CalendarClock size={12} />{horaBR(x.inicio)} {x.tipo === "gravacao" ? "Gravação" : "Reunião"}</a>)}
                               {ps.map((t: any) => { const I = icone(t.formato); return <a key={t.id} href={`/painel/tarefas/${t.id}`} className="item-ag" style={{ ["--e" as any]: corEtapa[t.etapa] || "#a78bfa" }} title={`${t.titulo} · ${t.etapa}`}><I size={12} />{t.formato || "Post"}</a>; })}
                               {pg.map((x: any) => <a key={x.id} href="/painel/producao/programados" className="item-ag" style={{ ["--e" as any]: x.status === "publicado" ? "#7ee2b8" : "#2dd4bf" }}><CalendarClock size={12} />{new Date(x.agendado_para).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })} {x.tipo}</a>)}
+                              {!cs.length && !ps.length && !pg.length && <span className="apagado" style={{ fontSize: 11 }}>·</span>}
                             </div>
                           </td>
                         );
