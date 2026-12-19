@@ -5,6 +5,7 @@ import AtivarNotificacoes from "@/components/Notificacoes";
 import { requireAdmin } from "@/lib/session";
 import Avatar from "@/components/Avatar";
 import Dobra from "@/components/Dobra";
+import { numeracaoDoMes } from "@/lib/numeracao";
 import { CampoData } from "@/components/Campos";
 import { corCliente } from "@/lib/format";
 import { Hourglass, Eye, AlertTriangle, Wallet, ChevronLeft, ChevronRight, Film, Image as Foto, GalleryHorizontal, Smartphone, CalendarClock, Video, ChevronDown, Bell, FileSignature, Handshake, UserCog, LayoutGrid, Gauge, CalendarDays } from "lucide-react";
@@ -68,6 +69,7 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
   const porEditor = new Map<string, number>();
   ts.filter((t) => ["edicao", "ajuste"].includes(t.etapa)).forEach((t) => porEditor.set(t.editor_id || "", (porEditor.get(t.editor_id || "") || 0) + 1));
 
+  const numeros = await numeracaoDoMes([...(proximas || []), ...((posts || []) as any[])] as any[]);
   /** Três situações só: a fazer (sem cor), para aprovar (amarelo) e pronto (verde). */
   const situacao = (lista: any[]) => lista.some((t) => t.etapa === "aprovacao" || t.etapa === "ajuste") ? "aprovar" : lista.every((t) => ["agendado", "publicado"].includes(t.etapa)) ? "pronto" : "fazer";
   const nomeSit: Record<string, string> = { fazer: "A fazer", aprovar: "Para aprovar", pronto: "Pronto" };
@@ -165,7 +167,7 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
                           return (
                             <div key={dia} className={`ag-dia ${dia === hoje ? "hoje" : ""}`}>
                               <span className="apagado">{dataBR(dia, { weekday: "short" }).replace(".", "")} {dia.slice(8, 10)}</span>
-                              {ps.map((t: any) => { const I = icone(t.formato); return <a key={t.id} href={`/painel/tarefas/${t.id}`} className={`item-ag st-${situacao([t])}`} title={`${t.titulo} · ${nomeSit[situacao([t])]}`}><I size={12} />{t.formato || "Post"}</a>; })}
+                              {ps.map((t: any) => { const I = icone(t.formato); return <a key={t.id} href={`/painel/tarefas/${t.id}`} className={`item-ag st-${situacao([t])}`} title={`${t.titulo} · ${nomeSit[situacao([t])]}`}><I size={12} />{t.formato || "Post"}{numeros.get(t.id) && <b style={{ marginLeft: 4 }}>{numeros.get(t.id)}</b>}</a>; })}
                             </div>
                           );
                         })}
@@ -177,7 +179,7 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
                             <a key={t.id} href={`/painel/tarefas/${t.id}`} className="ag-item">
                               <b style={{ width: 52 }}>{dataBR(t.data_publicacao, { day: "2-digit", month: "2-digit" })}</b>
                               <I size={14} className="apagado" />
-                              <span className="ag-tit">{t.titulo}</span>
+                              <span className="ag-tit">{t.titulo}</span>{numeros.get(t.id) && <span className="num-mes">{numeros.get(t.id)}</span>}
                               <span className={`pt-st ${situacao([t])}`}>{nomeSit[situacao([t])]}</span>
                             </a>
                           ); })}

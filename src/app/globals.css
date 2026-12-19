@@ -526,3 +526,4 @@ dialog.janela .jb { padding: 20px; }
 .pt-st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.35); }
 .pt-st.aprovar { color: #ffc857; } .pt-st.aprovar::before { background: #ffc857; }
 .pt-st.pronto { color: #7ee2b8; } .pt-st.pronto::before { background: #7ee2b8; }
+.num-mes { font-size: 11px; font-weight: 700; color: #c9a6f5; background: rgba(139,92,246,.16); border-radius: 999px; padding: 1px 8px; white-space: nowrap; }

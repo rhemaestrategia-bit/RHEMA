@@ -1,3 +1,4 @@
+import { numeracaoDoMes } from "@/lib/numeracao";
 import { db } from "@/lib/db";
 import { ETAPAS, hojeISO, corCliente, iniciais } from "@/lib/format";
 import Quadro, { type Card } from "@/components/Quadro";
@@ -35,13 +36,14 @@ export default async function Producao({ searchParams }: { searchParams: Promise
   ]);
   const edNome = (id: string | null) => { const e = (editores || []).find((x) => x.id === id); return e ? e.nome || e.email.split("@")[0] : null; };
   const dm = (iso?: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : "");
+  const numeros = await numeracaoDoMes((tarefas || []) as any[]);
   const cards: Card[] = (tarefas || []).map((t: any) => {
     const atrasada = !!(t.prazo && t.prazo < hoje && !["aprovacao", "agendado", "publicado"].includes(t.etapa));
     return {
       id: t.id, titulo: t.titulo, etapa: t.etapa, href: `/painel/tarefas/${t.id}`,
       topo: t.cliente?.nome || "", cor: corCliente(t.cliente), logo: t.cliente?.logo_url, ini: iniciais(t.cliente?.nome),
       pessoa: edNome(t.editor_id), alerta: atrasada,
-      tags: [t.formato && { txt: t.formato }, t.data_publicacao && { txt: dm(t.data_publicacao) }, atrasada && { txt: "Atrasada", cls: "erro" }, t.extra && { txt: "Extra", cls: "warn" }].filter(Boolean) as { txt: string; cls?: string }[],
+      tags: [t.formato && { txt: numeros.get(t.id) ? `${t.formato} ${numeros.get(t.id)}` : t.formato }, t.data_publicacao && { txt: dm(t.data_publicacao) }, atrasada && { txt: "Atrasada", cls: "erro" }, t.extra && { txt: "Extra", cls: "warn" }].filter(Boolean) as { txt: string; cls?: string }[],
     };
   });
   const url = (o: Record<string, string | undefined>) => {

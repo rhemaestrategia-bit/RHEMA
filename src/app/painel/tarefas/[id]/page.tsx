@@ -8,6 +8,7 @@ import { ArrowLeft, FolderOpen, Film, MessageCircle, CheckCircle2 } from "lucide
 import { salvarTarefa, apagar, moverTarefa, enviarCapa } from "../../actions";
 import ProgramarPost from "@/components/ProgramarPost";
 import ListaPublicacoes from "@/components/ListaPublicacoes";
+import { numeracaoDoMes } from "@/lib/numeracao";
 import IdentidadeMarca from "@/components/IdentidadeMarca";
 
 export default async function Tarefa({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ pub?: string }> }) {
@@ -25,13 +26,14 @@ export default async function Tarefa({ params, searchParams }: { params: Promise
   const link = `${await baseUrl()}/entrar?volta=/app/aprovacoes`;
   const { data: pubs } = await d.from("publicacoes").select("*").eq("tarefa_id", id).neq("status", "cancelado").order("agendado_para", { ascending: false });
   const idx = ETAPAS.findIndex((e) => e.id === t.etapa);
+  const numero = (await numeracaoDoMes([t as any])).get(t.id);
 
   return (
     <>
       <div className="card-cab">
         <div className="stack" style={{ gap: 8 }}>
           <a href="/painel/producao" className="apagado row" style={{ gap: 4 }}><ArrowLeft size={14} />Produção</a>
-          <h1>{t.titulo}</h1>
+          <h1>{t.titulo}{numero && <span className="tag brand" style={{ marginLeft: 10, verticalAlign: "middle", fontSize: 13 }} title="Post do mês">{t.formato ? `${t.formato} ` : ""}{numero}</span>}</h1>
           <a href={`/painel/clientes/${t.cliente?.id}`} className="cli"><Avatar c={t.cliente} size={26} /><span>{t.cliente?.nome}</span></a>
         </div>
         <div className="acoes">
