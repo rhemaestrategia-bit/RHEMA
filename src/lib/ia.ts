@@ -8,7 +8,7 @@ export type Provedor = "claude" | "gemini" | "muse";
 export const PROVEDORES: { id: Provedor; nome: string; env: string; modelo: string }[] = [
   { id: "claude", nome: "Claude", env: "ANTHROPIC_API_KEY", modelo: process.env.CLAUDE_MODEL || "claude-sonnet-5-5" },
   { id: "gemini", nome: "Gemini", env: "GEMINI_API_KEY", modelo: process.env.GEMINI_MODEL || "gemini-flash-latest" },
-  { id: "muse", nome: "Muse Spark (Meta)", env: "META_MODEL_API_KEY", modelo: process.env.MUSE_MODEL || "muse-spark-1.2" },
+  { id: "muse", nome: "Muse Spark (Meta)", env: "META_MODEL_API_KEY", modelo: process.env.MUSE_MODEL || "muse-spark-1.3" },
 ];
 export const iaLigada = (p: Provedor) => !!process.env[PROVEDORES.find((x) => x.id === p)!.env];
 export const iasLigadas = () => PROVEDORES.filter((p) => iaLigada(p.id));
