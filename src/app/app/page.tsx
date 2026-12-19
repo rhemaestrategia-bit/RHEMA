@@ -59,7 +59,7 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
     <>
       <div className="row between">
         <div className="brandmark row" style={{ fontSize: 22, gap: 10 }}>{logoR && <img src={logoR} alt="" style={{ width: 30, height: 30, borderRadius: "50%", objectFit: "cover" }} />}Rhema</div>
-        <span className="apagado" style={{ fontSize: 13, textTransform: "capitalize" }}>{dataBR(hoje, { weekday: "long", day: "numeric", month: "short" })}</span>
+        <span className="apagado" style={{ fontSize: 13 }}>{(() => { const t = dataBR(hoje, { weekday: "long", day: "numeric", month: "long" }); return t.charAt(0).toUpperCase() + t.slice(1); })()}</span>
       </div>
 
       <div className="ini-ola">

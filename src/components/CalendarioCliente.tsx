@@ -30,7 +30,7 @@ export default function CalendarioCliente({ mes, nomeMes, itens, hoje, cor, ante
         <a href={anterior} aria-label="Mês anterior" className="cal-seta"><ChevronLeft size={18} /></a>
         <div className="cal-titulo">
           <span>Cronograma</span>
-          <b>{nomeMes}</b>
+          <b>{nomeMes.charAt(0).toUpperCase() + nomeMes.slice(1)}</b>
         </div>
         <a href={proximo} aria-label="Próximo mês" className="cal-seta"><ChevronRight size={18} /></a>
       </div>
