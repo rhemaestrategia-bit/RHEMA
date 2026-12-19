@@ -142,3 +142,28 @@ export async function importarCsvInstagram(fd: FormData) {
   revalidatePath("/painel/metricas");
   volta(`csv=ok&importados=${stories}&ignorados=${ignorados}`);
 }
+
+/** Cola o texto do relatório do Instagram e preenche o mês. */
+export async function importarRelatorioTexto(fd: FormData) {
+  await requireAdmin();
+  const { lerRelatorioInstagram } = await import("@/lib/relatorio-ig");
+  const cliente_id = String(fd.get("cliente_id"));
+  const mes = String(fd.get("mes"));
+  const { dados, achados } = lerRelatorioInstagram(String(fd.get("texto") || ""));
+  if (!achados) redirect(`/painel/metricas?cliente=${cliente_id}&mes=${mes}&rel=nada`);
+  const linha: Record<string, any> = { atualizado_em: new Date().toISOString(), relatorio_ig: dados };
+  if (dados.visualizacoes != null) linha.visualizacoes = dados.visualizacoes;
+  if (dados.visualizadores != null) linha.alcance = dados.visualizadores;
+  if (dados.interacoes != null) linha.interacoes = dados.interacoes;
+  if (dados.cliques_bio != null) linha.cliques_bio = dados.cliques_bio;
+  if (dados.visitas_perfil != null) linha.visitas_perfil = dados.visitas_perfil;
+  if (dados.seguidores != null) linha.seguidores_ig = dados.seguidores;
+  if (dados.novos != null) linha.novos_seguidores = dados.novos;
+  if (dados.deixaram != null) linha.deixaram_seguir = dados.deixaram;
+  const d = db();
+  const { data: existe } = await d.from("metricas").select("id").eq("cliente_id", cliente_id).eq("competencia", `${mes}-01`).maybeSingle();
+  if (existe) await d.from("metricas").update(linha).eq("id", existe.id);
+  else await d.from("metricas").insert({ cliente_id, competencia: `${mes}-01`, ...linha });
+  revalidatePath("/painel/metricas");
+  redirect(`/painel/metricas?cliente=${cliente_id}&mes=${mes}&rel=ok&achados=${achados}#publico`);
+}

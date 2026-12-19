@@ -432,3 +432,4 @@ create table if not exists stories_ig (
 alter table stories_ig enable row level security;
 alter table metricas add column if not exists novos_seguidores int, add column if not exists deixaram_seguir int;
 alter table stories_ig add column if not exists cliques_link int;
+alter table metricas add column if not exists visitas_perfil int, add column if not exists relatorio_ig jsonb;

@@ -5,6 +5,9 @@ import Avatar from "@/components/Avatar";
 import Seletor from "@/components/Seletor";
 import Campanhas from "./Campanhas";
 import Instagram from "./Instagram";
+import Publico from "./Publico";
+import { importarRelatorioTexto } from "../actions-metricas";
+import { ClipboardPaste } from "lucide-react";
 import Janela from "@/components/Janela";
 import CopyButton from "@/components/CopyButton";
 import { Linha, Barras, Funil, Delta, rotMes } from "@/components/Graficos";
@@ -13,7 +16,7 @@ import { salvarMetricas } from "../actions-metricas";
 
 const META = "#5ecbff", GOOGLE = "#ffc857";
 
-export default async function Metricas({ searchParams }: { searchParams: Promise<{ cliente?: string; mes?: string; camp?: string; csv?: string; importados?: string; ignorados?: string }> }) {
+export default async function Metricas({ searchParams }: { searchParams: Promise<{ cliente?: string; mes?: string; camp?: string; csv?: string; importados?: string; ignorados?: string; rel?: string; achados?: string }> }) {
   const sp = await searchParams;
   const mes = sp.mes || mesAtual();
   const meses = mesesAte(mes, 6);
@@ -130,6 +133,14 @@ export default async function Metricas({ searchParams }: { searchParams: Promise
         <div className="row">
           {resumo && <CopyButton text={resumo} label="Copiar resumo" />}
           {resumo && <a className="btn zap" target="_blank" href={waLink(cli.whatsapp, resumo)}>Enviar no WhatsApp</a>}
+          <Janela titulo="Colar relatório do Instagram" className="btn sec" botao={<><ClipboardPaste />Colar relatório</>}>
+            <form action={importarRelatorioTexto} className="stack">
+              <input type="hidden" name="cliente_id" value={cli.id} /><input type="hidden" name="mes" value={mes} />
+              <p className="muted">Cole o texto do relatório (visualizações, visitas ao perfil, seguidores, público, formatos). Os números entram em {nomeMes(mes)}.</p>
+              <textarea name="texto" rows={12} required placeholder={"Visualizações totais: 76.296\nVisualizadores: 14.817\nVisitas ao perfil: 712\nNovos seguidores: +102\n..."} />
+              <button className="btn">Ler e salvar</button>
+            </form>
+          </Janela>
           <Janela titulo={`Números de ${nomeMes(mes)}`} className={atual ? "btn sec" : "btn"} botao={<><PencilLine />{atual ? "Editar números" : "Lançar números"}</>}>
             <form action={salvarMetricas} className="stack">
               <input type="hidden" name="cliente_id" value={cli.id} /><input type="hidden" name="mes" value={mes} />
@@ -181,6 +192,9 @@ export default async function Metricas({ searchParams }: { searchParams: Promise
         </>
       ) : <div className="vazio-box">Nenhum número de {nomeMes(mes)} ainda. Toque em "Lançar números" e preencha só o que tiver. O resto pode ficar em branco.</div>}
 
+      {sp.rel === "ok" && <span className="tag ok" style={{ alignSelf: "flex-start" }}>Relatório lido: {sp.achados} indicadores principais salvos em {nomeMes(mes)}</span>}
+      {sp.rel === "nada" && <p className="erro">Não achei números nesse texto. Confira se colou o relatório inteiro.</p>}
+      {atual?.relatorio_ig && <Publico r={atual.relatorio_ig} />}
       {cli.instagram_id && <Instagram igId={cli.instagram_id} mes={mes} clienteId={cli.id} csv={{ status: sp.csv, importados: sp.importados, ignorados: sp.ignorados }} />}
       {cli.meta_ad_account ? <Campanhas conta={cli.meta_ad_account} mes={mes} clienteId={cli.id} todas={sp.camp === "todas"} vendas={atual?.vendas ?? null} faturamento={atual?.faturamento_cliente ?? null} /> : <div className="vazio-box">Este cliente não tem conta de anúncio ligada. Ligue em Configurações → Meta para ver as campanhas.</div>}
     </>
