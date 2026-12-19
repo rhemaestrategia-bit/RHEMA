@@ -433,3 +433,27 @@ alter table stories_ig enable row level security;
 alter table metricas add column if not exists novos_seguidores int, add column if not exists deixaram_seguir int;
 alter table stories_ig add column if not exists cliques_link int;
 alter table metricas add column if not exists visitas_perfil int, add column if not exists relatorio_ig jsonb;
+
+-- Programação de posts no Instagram
+create table if not exists publicacoes (
+  id uuid primary key default gen_random_uuid(),
+  tarefa_id uuid references tarefas(id) on delete set null,
+  cliente_id uuid not null references clientes(id) on delete cascade,
+  tipo text not null check (tipo in ('reels','foto','carrossel','story')),
+  midias jsonb not null default '[]',       -- [{url, caminho, video}]
+  legenda text,
+  agendado_para timestamptz not null,
+  status text not null default 'agendado' check (status in ('agendado','processando','publicado','erro','cancelado')),
+  container_id text, ig_media_id text, permalink text, erro text, tentativas int not null default 0,
+  criado_por text, criado_em timestamptz not null default now(), publicado_em timestamptz
+);
+alter table publicacoes enable row level security;
+alter table config add column if not exists publicar_chave text default replace(gen_random_uuid()::text, '-', '');
+update config set publicar_chave = replace(gen_random_uuid()::text, '-', '') where publicar_chave is null;
+-- Publicador: roda a cada 5 minutos (Supabase pg_cron chama /api/publicar com a chave de config)
+create extension if not exists pg_cron with schema pg_catalog;
+create extension if not exists pg_net;
+select cron.unschedule('rhema-publicar') where exists (select 1 from cron.job where jobname = 'rhema-publicar');
+select cron.schedule('rhema-publicar', '*/5 * * * *', $job$
+  select net.http_get(url := 'https://rhema-amber-two.vercel.app/api/publicar', headers := jsonb_build_object('x-chave', (select publicar_chave from public.config where id = 1)));
+$job$);

@@ -1,0 +1,59 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { db } from "@/lib/db";
+import { requireAdmin } from "@/lib/session";
+
+/** Gera um endereço para o navegador enviar o arquivo direto para o armazenamento (sem limite de 4 MB da Vercel). */
+export async function enderecoDeEnvio(tarefaId: string, nome: string) {
+  await requireAdmin();
+  const d = db();
+  const { data: buckets } = await d.storage.listBuckets();
+  if (!(buckets || []).some((b) => b.name === "publicar")) await d.storage.createBucket("publicar", { public: true });
+  const ext = (nome.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const caminho = `${tarefaId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const { data, error } = await d.storage.from("publicar").createSignedUploadUrl(caminho);
+  if (error || !data) throw new Error(error?.message || "Não deu para preparar o envio");
+  return { caminho, url: data.signedUrl, publica: d.storage.from("publicar").getPublicUrl(caminho).data.publicUrl };
+}
+
+export async function agendarPublicacao(fd: FormData) {
+  const p = await requireAdmin();
+  const tarefa_id = String(fd.get("tarefa_id"));
+  const d = db();
+  const { data: t } = await d.from("tarefas").select("cliente_id,legenda").eq("id", tarefa_id).single();
+  const midias = JSON.parse(String(fd.get("midias") || "[]"));
+  const data = String(fd.get("data")), hora = String(fd.get("hora") || "09:00");
+  const quando = new Date(`${data}T${hora}:00-03:00`);
+  const legenda = String(fd.get("legenda") ?? t?.legenda ?? "");
+  if (!midias.length) redirect(`/painel/tarefas/${tarefa_id}?pub=sem-arquivo#publicar`);
+  await d.from("publicacoes").insert({ tarefa_id, cliente_id: t!.cliente_id, tipo: String(fd.get("tipo")), midias, legenda, agendado_para: quando.toISOString(), criado_por: p.nome || p.email });
+  if (legenda && legenda !== t?.legenda) await d.from("tarefas").update({ legenda }).eq("id", tarefa_id);
+  await d.from("tarefas").update({ etapa: "agendado", data_publicacao: data }).eq("id", tarefa_id).neq("etapa", "publicado");
+  revalidatePath(`/painel/tarefas/${tarefa_id}`);
+  revalidatePath("/painel/producao");
+  redirect(`/painel/tarefas/${tarefa_id}?pub=ok#publicar`);
+}
+
+export async function cancelarPublicacao(fd: FormData) {
+  await requireAdmin();
+  const id = String(fd.get("id"));
+  const d = db();
+  const { data: p } = await d.from("publicacoes").select("tarefa_id,midias,status").eq("id", id).single();
+  if (p && p.status !== "publicado") {
+    const caminhos = (p.midias || []).map((m: any) => m.caminho).filter(Boolean);
+    if (caminhos.length) await d.storage.from("publicar").remove(caminhos);
+    await d.from("publicacoes").update({ status: "cancelado", midias: [] }).eq("id", id);
+  }
+  revalidatePath("/painel/producao/programados");
+  const volta = String(fd.get("volta") || "");
+  if (volta) redirect(volta);
+}
+
+export async function tentarDeNovo(fd: FormData) {
+  await requireAdmin();
+  await db().from("publicacoes").update({ status: "agendado", erro: null, tentativas: 0, container_id: null, agendado_para: new Date().toISOString() }).eq("id", String(fd.get("id")));
+  revalidatePath("/painel/producao/programados");
+  const volta = String(fd.get("volta") || "");
+  if (volta) redirect(volta);
+}

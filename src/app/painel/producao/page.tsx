@@ -3,7 +3,7 @@ import { ETAPAS, hojeISO, corCliente, iniciais } from "@/lib/format";
 import Quadro, { type Card } from "@/components/Quadro";
 import Janela from "@/components/Janela";
 import Seletor from "@/components/Seletor";
-import { Plus } from "lucide-react";
+import { Plus, CalendarClock } from "lucide-react";
 import { criarTarefa, moverEtapa } from "../actions";
 
 const FILTROS: [string, string][] = [["", "Tudo"], ["editar", "Para editar"], ["revisar", "Para revisar"], ["aprovacao", "Com o cliente"], ["atrasados", "Atrasados"]];
@@ -53,6 +53,8 @@ export default async function Producao({ searchParams }: { searchParams: Promise
     <>
       <div className="titulo">
         <h1>Produção</h1>
+        <div className="row">
+        <a className="btn sec" href="/painel/producao/programados"><CalendarClock />Programados</a>
         <Janela titulo="Nova peça" abrir={!!sp.nova} aoFechar={sp.nova ? "/painel/producao" : undefined} botao={<><Plus />Nova peça</>}>
           <form action={criarTarefa} className="form">
             <label>Cliente
@@ -87,6 +89,7 @@ export default async function Producao({ searchParams }: { searchParams: Promise
             <button className="btn wide">Criar peça</button>
           </form>
         </Janela>
+        </div>
       </div>
 
       <div className="stack" style={{ gap: 10 }}>

@@ -6,11 +6,14 @@ import Confirm from "@/components/Confirm";
 import Avatar from "@/components/Avatar";
 import { ArrowLeft, FolderOpen, Film, MessageCircle, CheckCircle2 } from "lucide-react";
 import { salvarTarefa, apagar, moverTarefa, enviarCapa } from "../../actions";
+import ProgramarPost from "@/components/ProgramarPost";
+import ListaPublicacoes from "@/components/ListaPublicacoes";
 
-export default async function Tarefa({ params }: { params: Promise<{ id: string }> }) {
+export default async function Tarefa({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ pub?: string }> }) {
   const { id } = await params;
+  const sp = await searchParams;
   const d = db();
-  const { data: t } = await d.from("tarefas").select("*,cliente:clientes(id,nome,whatsapp,cor,logo_url)").eq("id", id).maybeSingle();
+  const { data: t } = await d.from("tarefas").select("*,cliente:clientes(id,nome,whatsapp,cor,logo_url,instagram_id)").eq("id", id).maybeSingle();
   if (!t) notFound();
   const [{ data: eventos }, { data: editores }, { data: marcas }, { data: servicos }] = await Promise.all([
     d.from("tarefa_eventos").select("*").eq("tarefa_id", id).order("criado_em", { ascending: false }),
@@ -19,6 +22,7 @@ export default async function Tarefa({ params }: { params: Promise<{ id: string 
     d.from("servicos").select("id,nome").eq("ativo", true),
   ]);
   const link = `${await baseUrl()}/entrar?volta=/app/aprovacoes`;
+  const { data: pubs } = await d.from("publicacoes").select("*").eq("tarefa_id", id).neq("status", "cancelado").order("agendado_para", { ascending: false });
   const idx = ETAPAS.findIndex((e) => e.id === t.etapa);
 
   return (
@@ -102,6 +106,22 @@ export default async function Tarefa({ params }: { params: Promise<{ id: string 
           </section>
         </aside>
       </form>
+
+      <section className="card" id="publicar">
+        <div className="card-cab"><h2>Publicar no Instagram</h2><a href="/painel/producao/programados" className="apagado">ver todos os programados</a></div>
+        {sp.pub === "ok" && <span className="tag ok" style={{ alignSelf: "flex-start" }}>Programado. A plataforma publica sozinha no horário marcado.</span>}
+        {sp.pub === "sem-arquivo" && <p className="erro">Escolha o arquivo final antes de programar.</p>}
+        <ListaPublicacoes itens={pubs || []} volta={`/painel/tarefas/${id}#publicar`} />
+        {!t.cliente?.instagram_id ? (
+          <div className="vazio-box">Este cliente ainda não tem Instagram ligado. Ligue em Configurações → Meta para programar posts.</div>
+        ) : (
+          <>
+            {!t.aprovado_em && <p className="muted">⚠️ Esta peça ainda não foi aprovada pelo cliente.</p>}
+            <ProgramarPost tarefaId={t.id} legenda={t.legenda || ""} dataSugerida={t.data_publicacao} formato={t.formato} />
+            <p className="apagado">Vídeo em MP4, até 50 MB, vertical 9:16 para Reels e Story. Foto em JPG. A publicação sai em até 5 minutos depois do horário marcado.</p>
+          </>
+        )}
+      </section>
 
       <section className="card">
         <div className="card-cab"><h2>Capa no feed do cliente</h2><span className="apagado">aparece na grade do mês no app dele</span></div>
