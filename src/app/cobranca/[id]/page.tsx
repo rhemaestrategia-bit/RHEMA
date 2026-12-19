@@ -4,12 +4,12 @@ import { requireAdmin } from "@/lib/session";
 import { brl, dataBR, limitesMes, mesAtual, nomeMes } from "@/lib/format";
 import { logoRhema } from "@/lib/marca";
 import Imprimir from "./Imprimir";
+import { ehPodcast } from "@/lib/entregas";
 
 export const dynamic = "force-dynamic";
-const ehPodcast = (t: any) => /podcast|epis[oó]dio/i.test(`${t.formato || ""} ${t.titulo || ""}`) && !/corte|chamada|recorte/i.test(`${t.formato || ""} ${t.titulo || ""}`);
 
 /** Cobrança detalhada no modelo da Rhema: diárias de gravação + edições por tipo + edições por escola. */
-export default async function Cobranca({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ mes?: string; diaria?: string; podcast?: string; video?: string; emissao?: string }> }) {
+export default async function Cobranca({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ mes?: string; diaria?: string; podcast?: string; video?: string; emissao?: string; obs?: string }> }) {
   await requireAdmin();
   const { id } = await params;
   const sp = await searchParams;
@@ -37,18 +37,20 @@ export default async function Cobranca({ params, searchParams }: { params: Promi
   const emissao = sp.emissao || new Date().toISOString().slice(0, 10);
   const ref = nomeMes(mes).replace(" de ", "/").replace(/^./, (l) => l.toUpperCase());
   const cnpj = conf?.cnpj || "67.632.496/0001-97";
+  const [ay, am] = mes.split("-").map(Number);
+  const pagamento = nomeMes(new Date(Date.UTC(ay, am, 1)).toISOString().slice(0, 7)).replace(" de ", "/");
 
   return (
     <div className="cob-pagina">
-      <Imprimir clienteId={id} mes={mes} total={total} precos={{ diaria: vDiaria, podcast: vPodcast, video: vVideo }} emissao={emissao} />
+      <Imprimir clienteId={id} mes={mes} total={total} precos={{ diaria: vDiaria, podcast: vPodcast, video: vVideo }} emissao={emissao} obs={sp.obs} />
       <article className="cob">
         <header className="cob-topo">
           {logo ? <img src={logo} alt="" /> : <span className="cob-marca">R</span>}
-          <div><h1>RHEMA ESTRATÉGIA</h1><p>Detalhamento de valores · {ref}</p></div>
+          <div><h1>RHEMA ESTRATÉGIA</h1><p>Detalhamento de valores · {ref} · pagamento em {pagamento}</p></div>
         </header>
         <div className="cob-titulo">
           <h2>COBRANÇA</h2>
-          <p><b>Emissão:</b> {dataBR(emissao)}<br /><b>Referência:</b> {ref}</p>
+          <p><b>Emissão:</b> {dataBR(emissao)}<br /><b>Referência:</b> {ref}<br /><b>Pagamento:</b> {pagamento}</p>
         </div>
         <div className="cob-partes">
           <div><small>DE (PRESTADORA)</small><b>Rhema Estratégia</b><span>CNPJ {cnpj}</span><span>Responsável: Raphaela Barreto Moraes</span></div>
@@ -75,13 +77,14 @@ export default async function Cobranca({ params, searchParams }: { params: Promi
         <h3>{diarias.length ? "3." : "2."} Edição por escola / cliente</h3>
         <table><thead><tr><th>Escola / cliente</th><th className="d">Vídeos</th><th className="d">Episódios</th><th className="d">Valor</th></tr></thead>
           <tbody>
-            {escolas.map((e) => <tr key={e.nome}><td>{e.nome}</td><td className="d">{e.v}</td><td className="d">{e.e}</td><td className="d">{brl(e.valor)}</td></tr>)}
-            <tr className="sub"><td>Total</td><td className="d">{vids.length}</td><td className="d">{eps.length}</td><td className="d">{brl(totEdicao)}</td></tr>
+            {escolas.map((e) => <tr key={e.nome}><td>{e.nome}</td><td className="d">{e.v + e.e}</td><td className="d">{e.e}</td><td className="d">{brl(e.valor)}</td></tr>)}
+            <tr className="sub"><td>Total</td><td className="d">{doMes.length}</td><td className="d">{eps.length}</td><td className="d">{brl(totEdicao)}</td></tr>
           </tbody></table>
 
         <div className="cob-total"><span>TOTAL A PAGAR</span><b>{brl(total)}</b></div>
         <p className="cob-resumo">Resumo: {diarias.length ? `diárias ${brl(totDiarias)} + ` : ""}edição {brl(totEdicao)} = {brl(total)}</p>
 
+        {sp.obs && <div className="cob-obs"><b>Obs.:</b> {sp.obs}</div>}
         <div className="cob-pix"><small>DADOS PARA PAGAMENTO</small><span>Chave PIX: {conf?.chave_pix || cnpj}</span><span>Favorecida: {conf?.pix_nome || "Raphaela Barreto Moraes"}</span></div>
         <footer>Rhema Estratégia · CNPJ {cnpj}</footer>
       </article>

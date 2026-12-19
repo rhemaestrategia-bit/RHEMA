@@ -507,3 +507,6 @@ dialog.janela .jb { padding: 20px; }
   .cob-pagina * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .cob tr { break-inside: avoid; }
 }
+.cob-obs { margin: 14px 40px 0; background: #fdf6e3; border-left: 4px solid #e0a82e; padding: 10px 14px; font-size: 11px; color: #4a3a12; }
+.cob-precos label.obs input { width: 260px; }
+.cob-link { align-self: center; color: #4b1fa0 !important; text-decoration: underline; font-size: 12px; }

@@ -6,6 +6,7 @@ import Confirm from "@/components/Confirm";
 import Avatar from "@/components/Avatar";
 import FotoPerfil from "@/components/FotoPerfil";
 import Janela from "@/components/Janela";
+import HistoricoParceira from "@/components/HistoricoParceira";
 import IdentidadeMarca, { listaCores } from "@/components/IdentidadeMarca";
 import { Plus, Pencil, FolderOpen } from "lucide-react";
 import { salvarCliente, novoCodigo, enviarLogo, removerLogo, apagarCliente, gerarCronograma, criarMarca, salvarMarca, criarGrade, gerarTarefasMes, apagar } from "../../actions";
@@ -72,6 +73,7 @@ export default async function Cliente({ params, searchParams }: { params: Promis
 
       {aba === "visao" && (
         <>
+      {c.tipo === "parceira" && <HistoricoParceira clienteId={c.id} />}
       <section className="card">
         <div className="row between">
           <h2>Tarefas de {nomeMes(mes)} {ts.length > 0 && <span className="muted">· {feitas} de {ts.length} entregues</span>}</h2>
