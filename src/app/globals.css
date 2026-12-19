@@ -919,3 +919,14 @@ a.en-kpi:hover { border-color: rgba(192,132,252,.45); }
 .side .side-recarregar svg { width: 18px; height: 18px; }
 @media (max-width: 860px) { .side .side-recarregar .rotulo { display: none; } }
 @media (max-width: 420px) { .so-largo { display: none; } }
+@media (max-width: 600px) {
+  .main .card { padding: 16px 14px; }
+  .main h1 { font-size: 28px; }
+  .meta-ano { padding: 14px; gap: 12px; }
+  .ma-txt b { font-size: 26px; }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .kpi { padding: 12px; }
+  .kpi .big, .kpis.quatro .big, .kpis.cinco .big { font-size: 20px; white-space: normal; overflow: visible; }
+  .titulo > .row { flex-wrap: wrap; }
+  .duas { grid-template-columns: 1fr !important; }
+}
