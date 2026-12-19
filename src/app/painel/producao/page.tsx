@@ -37,6 +37,13 @@ export default async function Producao({ searchParams }: { searchParams: Promise
   const edNome = (id: string | null) => { const e = (editores || []).find((x) => x.id === id); return e ? e.nome || e.email.split("@")[0] : null; };
   const dm = (iso?: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : "");
   const numeros = await numeracaoDoMes((tarefas || []) as any[]);
+  // Em cada coluna: agrupado por cliente, e dentro do cliente na ordem do mês (1/8, 2/8...)
+  const ordem = (t: any) => Number((numeros.get(t.id) || "999/").split("/")[0]);
+  (tarefas || []).sort((a: any, b: any) =>
+    (a.cliente?.nome || "").localeCompare(b.cliente?.nome || "") ||
+    (a.data_publicacao || "9999").slice(0, 7).localeCompare((b.data_publicacao || "9999").slice(0, 7)) ||
+    (a.formato || "").localeCompare(b.formato || "") ||
+    ordem(a) - ordem(b));
   const cards: Card[] = (tarefas || []).map((t: any) => {
     const atrasada = !!(t.prazo && t.prazo < hoje && !["aprovacao", "agendado", "publicado"].includes(t.etapa));
     return {
