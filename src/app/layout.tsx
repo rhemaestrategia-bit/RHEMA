@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description: "Plataforma Rhema",
   manifest: "/manifest.webmanifest",
 };
-export const viewport: Viewport = { themeColor: "#4a1a7a", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#2a0b5e", width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
