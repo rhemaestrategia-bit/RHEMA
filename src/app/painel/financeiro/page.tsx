@@ -192,6 +192,7 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
                 <input type="hidden" name="vencimento" value={`${prox.slice(0, 7)}-${String(p.dia_vencimento || 10).padStart(2, "0")}`} />
                 <button className="btn">Gerar cobrança de {brl(total)}</button>
               </form>
+              <a className="btn sec" href={`/cobranca/${p.id}?mes=${mes}`} target="_blank">Cobrança detalhada (PDF)</a>
             </div>
             {escolas.map((es) => {
               const li = itens.filter((i) => (i.escola || "Sem escola") === es);

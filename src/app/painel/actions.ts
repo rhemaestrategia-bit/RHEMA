@@ -609,3 +609,15 @@ export async function salvarConfig(fd: FormData) {
     .eq("id", 1);
   revalidatePath("/painel/config");
 }
+
+export async function salvarCobrancaDetalhada(fd: FormData) {
+  await requireAdmin();
+  const cliente_id = s(fd, "cliente_id")!;
+  const mes = s(fd, "mes") || mesAtual();
+  const [a, m] = mes.split("-").map(Number);
+  const { data: cli } = await db().from("clientes").select("dia_vencimento").eq("id", cliente_id).single();
+  const venc = new Date(Date.UTC(a, m, Math.min(cli?.dia_vencimento || 10, 28))).toISOString().slice(0, 10);
+  await db().from("cobrancas").upsert({ chave: `fechamento:${cliente_id}:${mes}`, tipo: "fechamento", cliente_id, competencia: `${mes}-01`, descricao: "Cobrança detalhada (diárias + edições)", valor: n(fd, "valor") ?? 0, vencimento: venc }, { onConflict: "chave" });
+  revalidatePath("/painel/financeiro");
+  redirect(`/painel/financeiro?aba=cobrancas&mes=${mes}`);
+}
