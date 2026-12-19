@@ -663,3 +663,17 @@ export async function salvarEditorPadrao(fd: FormData) {
   revalidatePath(`/painel/clientes/${id}`);
   redirect(`/painel/clientes/${id}?aba=conteudo`);
 }
+
+/** Atribui (ou tira) o editor das peças marcadas. */
+export async function atribuirEditorLote(fd: FormData) {
+  await requireAdmin();
+  const ids = fd.getAll("ids").map(String).filter(Boolean);
+  const editor = s(fd, "editor_id");
+  if (ids.length && editor) {
+    await db().from("tarefas").update({ editor_id: editor === "nenhum" ? null : editor }).in("id", ids);
+    if (editor !== "nenhum") for (const id of ids) await avisarTarefa(id, null, editor).catch(() => null);
+  }
+  revalidatePath("/painel/producao");
+  revalidatePath("/editor");
+  redirect(s(fd, "volta") || "/painel/producao?ver=editores");
+}

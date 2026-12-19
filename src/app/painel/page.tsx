@@ -6,6 +6,7 @@ import { requireAdmin } from "@/lib/session";
 import Avatar from "@/components/Avatar";
 import Dobra from "@/components/Dobra";
 import { numeracaoDoMes } from "@/lib/numeracao";
+import SemanaQuadro from "@/components/SemanaQuadro";
 import { CampoData } from "@/components/Campos";
 import { corCliente } from "@/lib/format";
 import { Hourglass, Eye, AlertTriangle, Wallet, ChevronLeft, ChevronRight, Film, Image as Foto, GalleryHorizontal, Smartphone, CalendarClock, Video, ChevronDown, Bell, FileSignature, Handshake, UserCog, LayoutGrid, Gauge, CalendarDays } from "lucide-react";
@@ -39,7 +40,7 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
   const diasSemana = Array.from({ length: nDias }, (_, i) => { const x = new Date(inicioP); x.setUTCDate(inicioP.getUTCDate() + i); return x.toISOString().slice(0, 10); });
   const fimP = diasSemana[diasSemana.length - 1];
   const [{ data: posts }, { data: compsSemana }, { data: progs }, { data: cliAtivos }] = await Promise.all([
-    d.from("tarefas").select("id,titulo,formato,etapa,data_publicacao,cliente:clientes(id,nome,cor,logo_url)").gte("data_publicacao", diasSemana[0]).lte("data_publicacao", fimP),
+    d.from("tarefas").select("id,titulo,formato,etapa,redes,editor_id,drive_url,arquivo_url,data_publicacao,cliente_id,cliente:clientes(id,nome,cor,logo_url),marca:marcas(nome,cores)").gte("data_publicacao", diasSemana[0]).lte("data_publicacao", fimP),
     d.from("compromissos").select("id,titulo,tipo,inicio,cliente:clientes(id,nome,cor,logo_url)").gte("inicio", diasSemana[0]).lte("inicio", fimP + "T23:59:59"),
     d.from("publicacoes").select("id,tipo,status,agendado_para,tarefa_id,cliente:clientes(id,nome,cor,logo_url)").neq("status", "cancelado").gte("agendado_para", `${diasSemana[0]}T03:00:00Z`).lte("agendado_para", `${fimP}T23:59:59-03:00`),
     d.from("clientes").select("id,nome,cor,logo_url,whatsapp").in("status", ["ativo", "onboarding"]),
@@ -89,30 +90,8 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
         </div>
       </div>
 
-      <section className="semana" aria-label="Entregas da semana">
-        {diasSemana.map((dia) => {
-          const ps = (posts || []).filter((t: any) => t.data_publicacao === dia);
-          const porCli = new Map<string, any[]>();
-          for (const t of ps as any[]) porCli.set(t.cliente?.id, [...(porCli.get(t.cliente?.id) || []), t]);
-          return (
-            <div key={dia} className={`dia ${dia === hoje ? "hoje" : ""}`}>
-              <div className="cab"><span>{dataBR(dia, { weekday: "short" }).replace(".", "")}</span><b>{dia.slice(8, 10)}</b></div>
-              {ps.length > 0 ? (
-                <div className="dia-av">
-                  {[...porCli.values()].map((lista) => {
-                    const c = lista[0].cliente; const st = situacao(lista);
-                    return (
-                      <a key={c?.id} href={`/painel/producao?cliente=${c?.id}`} className={`av-st ${st}`} title={`${c?.nome}: ${lista.length} post${lista.length > 1 ? "s" : ""}`}>
-                        <Avatar c={c} size={28} />{lista.length > 1 && <em>{lista.length}</em>}
-                      </a>
-                    );
-                  })}
-                </div>
-              ) : <span className="vazio">—</span>}
-            </div>
-          );
-        })}
-      </section>
+      <SemanaQuadro dias={diasSemana} tarefas={(posts || []) as any[]} numeros={numeros} hoje={hoje} />
+      <div className="legenda"><span><i style={{ background: "rgba(255,255,255,.3)" }} />a fazer</span><span><i style={{ background: "#e879f9" }} />para revisar</span><span><i style={{ background: "#ffc857" }} />com o cliente</span><span><i style={{ background: "#7ee2b8" }} />pronto</span></div>
 
       {(() => {
         const em = (iso: string) => Math.round((new Date(iso + "T12:00:00").getTime() - new Date(hoje + "T12:00:00").getTime()) / 864e5);
