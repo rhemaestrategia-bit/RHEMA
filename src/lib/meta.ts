@@ -76,6 +76,7 @@ export async function sincronizarMes(mes: string) {
       const linha: Record<string, any> = { cliente_id: c.id, competencia: `${mes}-01`, atualizado_em: new Date().toISOString(), ...(c.meta_ad_account ? ins || { meta_investimento: 0 } : {}) };
       if (c.instagram_id) {
         try { Object.assign(linha, await instagramDoMes(c.instagram_id, mes)); } catch { /* sem permissão de Instagram ainda */ }
+        if (mes === new Date().toISOString().slice(0, 7)) { try { await capturarStories(c.id, c.instagram_id); } catch { /* sem stories */ } }
       }
       const { data: existe } = await d.from("metricas").select("id").eq("cliente_id", c.id).eq("competencia", `${mes}-01`).maybeSingle();
       if (existe) await d.from("metricas").update(linha).eq("id", existe.id);
@@ -222,4 +223,33 @@ export async function postsDoMes(igId: string, mes: string): Promise<{ perfil: a
     return { id: x.id, legenda: (x.caption || "").slice(0, 120), tipo, capa: x.thumbnail_url || x.media_url || null, link: x.permalink, data: x.timestamp, curtidas: Number(x.like_count || 0), comentarios: Number(x.comments_count || 0), alcance, views, salvos, compart, interacoes: interacoes || Number(x.like_count || 0) + Number(x.comments_count || 0) + salvos + compart };
   }));
   return { perfil, posts: posts.sort((p, q) => q.interacoes - p.interacoes) };
+}
+
+/** Guarda os stories que estão no ar (o Meta apaga os números depois de 24h). */
+export async function capturarStories(clienteId: string, igId: string) {
+  const lista = await todas(`${igId}/stories`, { fields: "id,media_type,media_url,thumbnail_url,permalink,timestamp" });
+  const d = db();
+  let n = 0;
+  for (const s of lista) {
+    const linha: Record<string, any> = { id: s.id, cliente_id: clienteId, publicado_em: s.timestamp, tipo: s.media_type === "VIDEO" ? "Vídeo" : "Imagem", capa: s.thumbnail_url || s.media_url || null, link: s.permalink, atualizado_em: new Date().toISOString() };
+    try {
+      const i = await graph(`${s.id}/insights`, { metric: "reach,views,replies,shares,total_interactions,follows,profile_visits" });
+      for (const m of i.data || []) {
+        const v = Number(m.values?.[0]?.value ?? m.total_value?.value ?? 0);
+        const k = ({ reach: "alcance", views: "views", replies: "respostas", shares: "compart", total_interactions: "interacoes", follows: "seguidores_ganhos", profile_visits: "visitas_perfil" } as Record<string, string>)[m.name];
+        if (k) linha[k] = v;
+      }
+    } catch { /* sem números ainda */ }
+    try {
+      const nav = await graph(`${s.id}/insights`, { metric: "navigation", breakdown: "story_navigation_action_type" });
+      for (const r of nav.data?.[0]?.total_value?.breakdowns?.[0]?.results || []) {
+        const tipo = r.dimension_values?.[0];
+        const k = ({ tap_forward: "avancos", tap_back: "voltas", tap_exit: "saidas", swipe_forward: "proximo" } as Record<string, string>)[tipo];
+        if (k) linha[k] = Number(r.value || 0);
+      }
+    } catch { /* navegação indisponível */ }
+    await d.from("stories_ig").upsert(linha, { onConflict: "id" });
+    n++;
+  }
+  return n;
 }

@@ -418,3 +418,15 @@ alter table clientes add column if not exists meta_page_id text;
 alter table clientes add column if not exists instagram_id text;
 alter table config add column if not exists meta_expira_em timestamptz;
 alter table metricas add column if not exists cliques_bio int;
+
+-- Stories do Instagram (o Meta só mostra stories das últimas 24h, então guardamos todo dia)
+create table if not exists stories_ig (
+  id text primary key,
+  cliente_id uuid not null references clientes(id) on delete cascade,
+  publicado_em timestamptz not null,
+  tipo text, capa text, link text,
+  alcance int, views int, respostas int, compart int, interacoes int, seguidores_ganhos int, visitas_perfil int,
+  avancos int, voltas int, saidas int, proximo int,
+  atualizado_em timestamptz not null default now()
+);
+alter table stories_ig enable row level security;

@@ -1,14 +1,25 @@
-import { postsDoMes, instagramDoMes } from "@/lib/meta";
+import { postsDoMes, instagramDoMes, capturarStories } from "@/lib/meta";
+import { db } from "@/lib/db";
 import { compacto } from "@/lib/metricas";
 import { MousePointerClick, Camera as IgIcon, Heart, MessageCircle, Bookmark, Send, Eye, Trophy } from "lucide-react";
 
-export default async function Instagram({ igId, mes }: { igId: string; mes: string }) {
+export default async function Instagram({ igId, mes, clienteId }: { igId: string; mes: string; clienteId: string }) {
   let dados;
   try { dados = await postsDoMes(igId, mes); } catch (e: any) {
     return <div className="vazio-box">Não deu para ler o Instagram agora: {e.message}. Se acabou de liberar, reconecte o Meta em Configurações.</div>;
   }
   const { perfil, posts } = dados;
   const conta = await instagramDoMes(igId, mes).catch(() => ({} as Record<string, number>));
+  if (mes === new Date().toISOString().slice(0, 7)) await capturarStories(clienteId, igId).catch(() => 0);
+  const [a, m] = mes.split("-").map(Number);
+  const { data: stories } = await db().from("stories_ig").select("*").eq("cliente_id", clienteId).gte("publicado_em", `${mes}-01T03:00:00Z`).lt("publicado_em", new Date(Date.UTC(a, m, 1, 3)).toISOString()).order("publicado_em", { ascending: false });
+  const st = stories || [];
+  const sViews = st.reduce((s2, x) => s2 + (x.views || 0), 0);
+  const sAlc = st.reduce((s2, x) => s2 + (x.alcance || 0), 0);
+  const sSaidas = st.reduce((s2, x) => s2 + (x.saidas || 0), 0);
+  const sResp = st.reduce((s2, x) => s2 + (x.respostas || 0), 0);
+  const sVisitas = st.reduce((s2, x) => s2 + (x.visitas_perfil || 0), 0);
+  const taxaSaida = sViews ? (sSaidas / sViews) * 100 : 0;
   const porTipo = new Map<string, { n: number; inter: number; alc: number }>();
   for (const p of posts) { const t = porTipo.get(p.tipo) || { n: 0, inter: 0, alc: 0 }; t.n++; t.inter += p.interacoes; t.alc += p.alcance; porTipo.set(p.tipo, t); }
   const tipos = [...porTipo.entries()].map(([tipo, v]) => ({ tipo, ...v, media: v.inter / v.n })).sort((a, b) => b.media - a.media);
@@ -53,6 +64,33 @@ export default async function Instagram({ igId, mes }: { igId: string; mes: stri
           ))}
         </div>
       ) : <div className="vazio-box">Nenhum post neste mês.</div>}
+
+      <div className="card-cab" style={{ marginTop: 8 }}><h3>Stories</h3><span className="apagado">o Meta só guarda os números por 24h, então a plataforma salva os stories todo dia</span></div>
+      {st.length ? (
+        <>
+          <div className="kpis">
+            <div className="kpi magenta"><span className="rot">Stories no mês</span><span className="big">{st.length}</span><span className="sub">{compacto(sViews)} visualizações</span></div>
+            <div className="kpi ceu"><span className="rot">Alcance médio</span><span className="big">{compacto(sAlc / st.length)}</span><span className="sub">por story</span></div>
+            <div className={`kpi ${taxaSaida > 12 ? "rosa" : taxaSaida > 7 ? "ambar" : "menta"}`}><span className="rot">Taxa de saída</span><span className="big">{sViews ? `${taxaSaida.toFixed(1)}%` : "—"}</span><span className="sub">{taxaSaida > 12 ? "alta: o começo não está segurando" : taxaSaida > 7 ? "atenção" : "boa retenção"}</span></div>
+            <div className="kpi"><span className="rot">Respostas e visitas</span><span className="big">{compacto(sResp)}</span><span className="sub">{compacto(sVisitas)} visitas ao perfil</span></div>
+          </div>
+          <div className="stories">
+            {st.slice(0, 18).map((x) => {
+              const saida = x.views ? ((x.saidas || 0) / x.views) * 100 : 0;
+              return (
+                <a key={x.id} href={x.link || undefined} target="_blank" className="story">
+                  <div className="img">{x.capa ? <img src={x.capa} alt="" /> : null}<span className="dt">{new Date(x.publicado_em).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span></div>
+                  <div className="info">
+                    <span><Eye size={11} /> {compacto(x.views || 0)} · alc. {compacto(x.alcance || 0)}</span>
+                    <span style={{ color: saida > 12 ? "var(--rosa)" : saida > 7 ? "var(--ambar)" : "var(--menta)" }}>saída {saida.toFixed(0)}%</span>
+                    <span className="apagado">{x.respostas || 0} resp. · {x.avancos || 0} avanços</span>
+                  </div>
+                </a>
+              );
+            })}
+          </div>
+        </>
+      ) : <div className="vazio-box">Nenhum story salvo neste mês ainda. A partir de agora, os stories do ar entram aqui todo dia.</div>}
     </section>
   );
 }
