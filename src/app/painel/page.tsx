@@ -67,7 +67,7 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
       <div className="titulo">
         <div>
           <p className="data">{ref === hoje ? dataBR(hoje, { weekday: "long", day: "numeric", month: "long" }) : `Semana de ${dataBR(diasSemana[0], { day: "2-digit", month: "2-digit" })} a ${dataBR(diasSemana[6], { day: "2-digit", month: "2-digit", year: "numeric" })}`}</p>
-          <h1>Dia a dia</h1>
+          <h1>Entregas dos clientes</h1>
         </div>
         <div className="row">
           <a className="icone-btn" href={`/painel?dia=${mudaSemana(-1)}`} title="Semana anterior" aria-label="Semana anterior"><ChevronLeft /></a>
@@ -77,16 +77,21 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
         </div>
       </div>
 
-      <section className="semana" aria-label="Gravações e reuniões da semana">
+      <section className="semana" aria-label="Entregas da semana">
         {diasSemana.map((dia) => {
-          const cs = (compsSemana || []).filter((c: any) => diaDe(c.inicio) === dia);
+          const ps = (posts || []).filter((t: any) => t.data_publicacao === dia);
+          const pend = ps.filter((t: any) => t.etapa === "aprovacao").length;
           return (
             <div key={dia} className={`dia ${dia === hoje ? "hoje" : ""}`}>
               <div className="cab"><span>{dataBR(dia, { weekday: "short" }).replace(".", "")}</span><b>{dia.slice(8, 10)}</b></div>
-              {cs.map((c: any) => (
-                <a key={c.id} href="/painel/agenda" className="ev grav" title={`${c.titulo} · ${c.cliente?.nome || ""}`}>{horaBR(c.inicio)} {c.tipo === "gravacao" ? "Gravação" : c.tipo === "call" ? "Call" : "Reunião"} · {c.cliente?.nome}</a>
+              {ps.slice(0, 4).map((t: any) => (
+                <a key={t.id} href={`/painel/tarefas/${t.id}`} className="ev" style={{ opacity: t.etapa === "publicado" ? 0.55 : 1, ["--c" as any]: corCliente(t.cliente) }} title={`${t.titulo} · ${t.cliente?.nome}`}>
+                  <Avatar c={t.cliente} size={16} />{t.cliente?.nome}
+                </a>
               ))}
-              {!cs.length && <span className="vazio">Livre</span>}
+              {ps.length > 4 && <span className="muted">+{ps.length - 4}</span>}
+              {pend > 0 && <span className="tag warn" style={{ alignSelf: "flex-start", fontSize: 10 }}>{pend} p/ aprovar</span>}
+              {!ps.length && <span className="vazio">Sem entregas</span>}
             </div>
           );
         })}
@@ -95,93 +100,89 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
       {(() => {
         const em = (iso: string) => Math.round((new Date(iso + "T12:00:00").getTime() - new Date(hoje + "T12:00:00").getTime()) / 864e5);
         const quando = (n: number) => n < 0 ? `atrasado ${-n}d` : n === 0 ? "hoje" : n === 1 ? "amanhã" : `em ${n} dias`;
+        const icone = (f?: string) => { const x = (f || "").toLowerCase(); return x.includes("carross") ? GalleryHorizontal : x.includes("foto") ? Foto : x.includes("story") ? Smartphone : Film; };
+        const corEtapa: Record<string, string> = { publicado: "#7ee2b8", agendado: "#2dd4bf", aprovacao: "#ffc857", ajuste: "#ff7a9c", revisao: "#e879f9", edicao: "#a78bfa", gravacao: "#ff9f6b", roteiro: "#5ecbff" };
+        const nomeEt: Record<string, string> = { publicado: "publicado", agendado: "programado", aprovacao: "p/ aprovar", ajuste: "ajuste", revisao: "revisão", edicao: "edição", gravacao: "gravação", roteiro: "roteiro" };
         const linhas = (cliAtivos || []).map((c: any) => {
           const ts2 = (proximas || []).filter((t: any) => t.cliente_id === c.id);
           const aguardando = ts2.filter((t: any) => t.etapa === "aprovacao").sort((a: any, b: any) => (a.data_publicacao || "9").localeCompare(b.data_publicacao || "9"));
           const urg = aguardando.filter((t: any) => t.data_publicacao && em(t.data_publicacao) <= 3);
-          const programados = (progsFut || []).filter((p: any) => p.cliente_id === c.id).length;
-          const aprovados = ts2.filter((t: any) => t.etapa === "agendado" && t.data_publicacao).length;
+          const programados = (progsFut || []).filter((p: any) => p.cliente_id === c.id).length + ts2.filter((t: any) => t.etapa === "agendado").length;
           const producao = ts2.filter((t: any) => !["aprovacao", "agendado", "publicado"].includes(t.etapa)).length;
-          const prox = ts2.filter((t: any) => t.data_publicacao && t.data_publicacao >= hoje && t.etapa !== "publicado").sort((a: any, b: any) => a.data_publicacao.localeCompare(b.data_publicacao))[0];
-          const semana = ts2.filter((t: any) => t.data_publicacao && em(t.data_publicacao) <= 7).length;
-          const peso = urg.length * 100 + aguardando.length * 10 + (semana ? 0 : 5);
-          return { c, aguardando, urg, programados, aprovados, producao, prox, semana, peso };
+          const futuros = ts2.filter((t: any) => t.data_publicacao && t.data_publicacao >= hoje && t.etapa !== "publicado").sort((a: any, b: any) => a.data_publicacao.localeCompare(b.data_publicacao));
+          const semana = (posts || []).filter((t: any) => t.cliente?.id === c.id);
+          const peso = urg.length * 100 + aguardando.length * 10 + (futuros.length ? 0 : 5);
+          return { c, aguardando, urg, programados, producao, futuros, semana, peso };
         }).sort((a, b) => b.peso - a.peso || a.c.nome.localeCompare(b.c.nome));
         const totAg = linhas.reduce((a, l) => a + l.aguardando.length, 0);
         const urgTot = linhas.reduce((a, l) => a + l.urg.length, 0);
         const link = `${base}/entrar?volta=/app/aprovacoes`;
         return (
-          <Dobra titulo="Agendinha dos clientes" icone={<Hourglass />} resumo={<>{urgTot > 0 && <span className="tag erro">{urgTot} urgente{urgTot > 1 ? "s" : ""}</span>}<span className={`tag ${totAg ? "warn" : "ok"}`}>{totAg ? `${totAg} p/ aprovar` : "aprovações em dia"}</span></>}>
+          <section className="card">
+            <div className="card-cab">
+              <h2>Por cliente</h2>
+              <span className="row" style={{ gap: 6 }}>{urgTot > 0 && <span className="tag erro">{urgTot} urgente{urgTot > 1 ? "s" : ""}</span>}<span className={`tag ${totAg ? "warn" : "ok"}`}>{totAg ? `${totAg} p/ aprovar` : "aprovações em dia"}</span></span>
+            </div>
             <div className="agendinha">
-              {linhas.map(({ c, aguardando, urg, programados, aprovados, producao, prox, semana }) => {
+              {linhas.map(({ c, aguardando, urg, programados, producao, futuros, semana }) => {
                 const n = aguardando.length;
+                const prox = futuros[0];
                 const datas = aguardando.filter((t: any) => t.data_publicacao).slice(0, 4).map((t: any) => dataBR(t.data_publicacao, { day: "2-digit", month: "2-digit" })).join(", ");
                 const msg = `Oi! Tem ${n} ${n === 1 ? "post esperando" : "posts esperando"} sua aprovação no app da Rhema 💜${datas ? ` (para ${datas})` : ""}. Aprovando hoje a gente já deixa tudo programado! Entre com seu código: ${link}`;
                 return (
-                  <div key={c.id} className={`ag-linha ${urg.length ? "urgente" : ""}`}>
-                    <a href={`/painel/producao?cliente=${c.id}`} className="cli"><Avatar c={c} size={30} /><b>{c.nome}</b></a>
-                    <div className="ag-info">
-                      <span className={`tag ${urg.length ? "erro" : n ? "warn" : "ok"}`} title="Esperando aprovação do cliente"><Hourglass size={12} />{n ? `${n} p/ aprovar${urg.length ? ` · ${urg.length} urgente${urg.length > 1 ? "s" : ""}` : ""}` : "aprovações em dia"}</span>
-                      {(programados + aprovados) > 0 && <span className="tag" style={{ background: "rgba(45,212,191,.14)", color: "#2dd4bf" }} title="Aprovados e programados"><CalendarClock size={12} />{programados + aprovados} programado{programados + aprovados > 1 ? "s" : ""}</span>}
-                      {producao > 0 && <span className="tag brand" title="Em produção"><Film size={12} />{producao} em produção</span>}
-                      {prox ? <span className="apagado" style={{ fontSize: 12 }}>próximo post {dataBR(prox.data_publicacao, { day: "2-digit", month: "2-digit" })} ({quando(em(prox.data_publicacao))})</span> : <span className="tag warn">sem post nos próximos 30 dias</span>}
-                      {prox && !semana && <span className="tag warn">nada nesta semana</span>}
+                  <details key={c.id} className={`ag-cli ${urg.length ? "urgente" : ""}`}>
+                    <summary className="ag-linha">
+                      <span className="cli"><Avatar c={c} size={30} /><b>{c.nome}</b></span>
+                      <span className="ag-info">
+                        <span className={`tag ${urg.length ? "erro" : n ? "warn" : "ok"}`}><Hourglass size={12} />{n ? `${n} p/ aprovar` : "aprovado"}</span>
+                        {programados > 0 && <span className="tag" style={{ background: "rgba(45,212,191,.14)", color: "#2dd4bf" }}><CalendarClock size={12} />{programados} programado{programados > 1 ? "s" : ""}</span>}
+                        {producao > 0 && <span className="tag brand"><Film size={12} />{producao} em produção</span>}
+                        {prox ? <span className="apagado" style={{ fontSize: 12 }}>próximo {dataBR(prox.data_publicacao, { day: "2-digit", month: "2-digit" })} · {quando(em(prox.data_publicacao))}</span> : <span className="tag warn">nada nos próximos 30 dias</span>}
+                      </span>
+                      <span className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+                        {n > 0 && <a className="btn zap sm" target="_blank" href={waLink(c.whatsapp, msg)}>Cobrar</a>}
+                        <ChevronDown size={18} className="seta" />
+                      </span>
+                    </summary>
+                    <div className="ag-corpo">
+                      <div className="ag-semana">
+                        {diasSemana.map((dia) => {
+                          const ps = semana.filter((t: any) => t.data_publicacao === dia);
+                          return (
+                            <div key={dia} className={`ag-dia ${dia === hoje ? "hoje" : ""}`}>
+                              <span className="apagado">{dataBR(dia, { weekday: "short" }).replace(".", "")} {dia.slice(8, 10)}</span>
+                              {ps.map((t: any) => { const I = icone(t.formato); return <a key={t.id} href={`/painel/tarefas/${t.id}`} className="item-ag" style={{ ["--e" as any]: corEtapa[t.etapa] || "#a78bfa" }} title={t.titulo}><I size={12} />{t.formato || "Post"}</a>; })}
+                            </div>
+                          );
+                        })}
+                      </div>
+                      {futuros.length > 0 && (
+                        <div className="stack" style={{ gap: 4 }}>
+                          <span className="apagado" style={{ fontSize: 12 }}>Próximos 30 dias</span>
+                          {futuros.slice(0, 12).map((t: any) => { const I = icone(t.formato); return (
+                            <a key={t.id} href={`/painel/tarefas/${t.id}`} className="ag-item">
+                              <b style={{ width: 52 }}>{dataBR(t.data_publicacao, { day: "2-digit", month: "2-digit" })}</b>
+                              <I size={14} style={{ color: corEtapa[t.etapa] }} />
+                              <span className="ag-tit">{t.titulo}</span>
+                              <span className="tag" style={{ background: "rgba(255,255,255,.06)", color: corEtapa[t.etapa] }}>{nomeEt[t.etapa] || t.etapa}</span>
+                            </a>
+                          ); })}
+                        </div>
+                      )}
+                      <div className="row" style={{ gap: 6 }}>
+                        <a href={`/painel/producao?cliente=${c.id}`} className="btn sec sm">Abrir produção</a>
+                        <a href={`/painel/clientes/${c.id}?aba=conteudo`} className="btn sec sm">Cronograma</a>
+                        {n > 0 && <CopyButton text={msg} label="Copiar cobrança" className="btn sec sm" />}
+                      </div>
                     </div>
-                    <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
-                      {n > 0 && <a className="btn zap sm" target="_blank" href={waLink(c.whatsapp, msg)}>Cobrar</a>}
-                      {n > 0 && <CopyButton text={msg} label="Copiar" className="btn sec sm" />}
-                    </div>
-                  </div>
+                  </details>
                 );
               })}
             </div>
-          </Dobra>
+            <div className="legenda"><span><i style={{ background: "#ffc857" }} />p/ aprovar</span><span><i style={{ background: "#2dd4bf" }} />programado</span><span><i style={{ background: "#7ee2b8" }} />publicado</span><span><i style={{ background: "#a78bfa" }} />em produção</span></div>
+          </section>
         );
       })()}
-
-      {(() => {
-        const porId = new Map<string, any>();
-        for (const c of cliAtivos || []) porId.set(c.id, c);
-        for (const x of [...(posts || []), ...(compsSemana || []), ...(progs || [])] as any[]) if (x.cliente?.id) porId.set(x.cliente.id, x.cliente);
-        const temAlgo = (id: string) => [...(posts || []), ...(compsSemana || []), ...(progs || [])].some((x: any) => x.cliente?.id === id);
-        const clis = [...porId.values()].sort((a, b) => Number(temAlgo(b.id)) - Number(temAlgo(a.id)) || a.nome.localeCompare(b.nome));
-        if (!clis.length) return null;
-        const icone = (f?: string) => { const x = (f || "").toLowerCase(); return x.includes("carross") ? GalleryHorizontal : x.includes("foto") ? Foto : x.includes("story") ? Smartphone : x.includes("grava") ? Video : Film; };
-        const corEtapa: Record<string, string> = { publicado: "#7ee2b8", agendado: "#2dd4bf", aprovacao: "#ffc857", ajuste: "#ff7a9c", revisao: "#e879f9", edicao: "#a78bfa", gravacao: "#ff9f6b", roteiro: "#5ecbff" };
-        return (
-          <Dobra titulo="Posts da semana por cliente" icone={<CalendarDays />} resumo={<span className="tag brand">{(posts || []).length + (progs || []).length} posts</span>}>
-            <div className="card-cab"><span /><span className="legenda"><span><i style={{ background: "#ffc857" }} />esperando aprovação</span><span><i style={{ background: "#2dd4bf" }} />programado</span><span><i style={{ background: "#7ee2b8" }} />publicado</span><span><i style={{ background: "#a78bfa" }} />em produção</span></span></div>
-            <div className="tablebox">
-              <table className="agenda-cli">
-                <thead><tr><th>Cliente</th>{diasSemana.map((dia) => <th key={dia} className={dia === hoje ? "hoje" : ""}>{dataBR(dia, { weekday: "short" }).replace(".", "")} {dia.slice(8, 10)}</th>)}</tr></thead>
-                <tbody>
-                  {clis.map((c) => (
-                    <tr key={c.id}>
-                      <td><a href={`/painel/clientes/${c.id}`} className="cli"><Avatar c={c} size={26} /><span>{c.nome}</span></a></td>
-                      {diasSemana.map((dia) => {
-                        const ps = (posts || []).filter((t: any) => t.cliente?.id === c.id && t.data_publicacao === dia);
-                        const cs = (compsSemana || []).filter((x: any) => x.cliente?.id === c.id && diaDe(x.inicio) === dia);
-                        const pg = (progs || []).filter((x: any) => x.cliente?.id === c.id && diaDe(x.agendado_para) === dia && !ps.some((t: any) => t.id === x.tarefa_id));
-                        return (
-                          <td key={dia} className={dia === hoje ? "hoje" : ""}>
-                            <div className="celula">
-                              {cs.map((x: any) => <a key={x.id} href="/painel/agenda" className="item-ag grav" title={x.titulo}><CalendarClock size={12} />{horaBR(x.inicio)} {x.tipo === "gravacao" ? "Gravação" : "Reunião"}</a>)}
-                              {ps.map((t: any) => { const I = icone(t.formato); return <a key={t.id} href={`/painel/tarefas/${t.id}`} className="item-ag" style={{ ["--e" as any]: corEtapa[t.etapa] || "#a78bfa" }} title={`${t.titulo} · ${t.etapa}`}><I size={12} />{t.formato || "Post"}</a>; })}
-                              {pg.map((x: any) => <a key={x.id} href="/painel/producao/programados" className="item-ag" style={{ ["--e" as any]: x.status === "publicado" ? "#7ee2b8" : "#2dd4bf" }}><CalendarClock size={12} />{new Date(x.agendado_para).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })} {x.tipo}</a>)}
-                              {!cs.length && !ps.length && !pg.length && <span className="apagado" style={{ fontSize: 11 }}>·</span>}
-                            </div>
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Dobra>
-        );
-      })()}
-
 
       <AtivarNotificacoes compacto />
       <Avisos perfilId={eu.id} limite={6} dobra />

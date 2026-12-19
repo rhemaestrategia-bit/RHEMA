@@ -91,7 +91,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
             );
           })}
         </div>
-        <div className="legenda"><span><i style={{ background: COR.gravacao }} />Gravação</span><span><i style={{ background: COR.reuniao }} />Reunião</span><span><i style={{ background: COR.call }} />Call</span><span><i style={{ background: "rgba(255,255,255,.25)" }} />posts do dia (abre o Dia a dia)</span></div>
+        <div className="legenda"><span><i style={{ background: COR.gravacao }} />Gravação</span><span><i style={{ background: COR.reuniao }} />Reunião</span><span><i style={{ background: COR.call }} />Call</span><span><i style={{ background: "rgba(255,255,255,.25)" }} />posts do dia (abre Entregas)</span></div>
       </section>
       {!google && <p className="tag warn" style={{ alignSelf: "flex-start" }}>Google Agenda ainda não conectado: os links funcionam, mas sem conferir sua agenda e sem criar o evento. Conecte em Configurações.</p>}
 

@@ -425,3 +425,19 @@ dialog.janela .jb { padding: 20px; }
 .cal-ev.feito .cal-ev-in { opacity: .5; text-decoration: line-through; }
 .cal-ev:focus-visible { outline: 2px solid var(--violeta-viva); border-radius: 7px; }
 @media (max-width: 760px) { .cal-dia { min-height: 64px; padding: 4px; } .cal-ev-in { font-size: 0; gap: 0; justify-content: center; } .cal-ev-in svg { width: 12px; } .cal-posts { display: none; } }
+.ag-cli { border-top: 1px solid rgba(255,255,255,.06); }
+.ag-cli:first-child { border-top: 0; }
+.ag-cli > summary { list-style: none; cursor: pointer; border-top: 0; }
+.ag-cli > summary::-webkit-details-marker { display: none; }
+.ag-cli > summary:hover { background: rgba(255,255,255,.04); border-radius: 10px; }
+.ag-cli.urgente > summary { background: linear-gradient(90deg, rgba(255,122,156,.08), transparent 60%); border-radius: 10px; }
+.ag-cli .seta { transition: transform .2s; color: var(--suave); }
+.ag-cli[open] .seta { transform: rotate(180deg); }
+.ag-corpo { display: flex; flex-direction: column; gap: 12px; padding: 4px 6px 16px 48px; }
+.ag-semana { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.ag-dia { background: rgba(255,255,255,.035); border-radius: 10px; padding: 6px; display: flex; flex-direction: column; gap: 4px; min-height: 56px; font-size: 11px; min-width: 0; }
+.ag-dia.hoje { background: rgba(139,92,246,.14); }
+.ag-item { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; color: #fff; font-size: 13px; }
+.ag-item:hover { background: rgba(255,255,255,.05); color: #fff; }
+.ag-tit { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 760px) { .ag-corpo { padding-left: 6px; } .ag-semana { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

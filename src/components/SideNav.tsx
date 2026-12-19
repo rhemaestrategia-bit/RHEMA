@@ -4,7 +4,7 @@ import { LayoutDashboard, CalendarDays, Clapperboard, Users, CalendarClock, Targ
 
 const ITENS = [
   { href: "/painel/geral", nome: "Visão geral", Icon: LayoutDashboard },
-  { href: "/painel", nome: "Dia a dia", Icon: CalendarDays },
+  { href: "/painel", nome: "Entregas", Icon: CalendarDays },
   { href: "/painel/producao", nome: "Produção", Icon: Clapperboard },
   { href: "/painel/agenda", nome: "Agenda", Icon: CalendarClock },
   { sep: true },
