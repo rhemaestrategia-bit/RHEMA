@@ -39,7 +39,7 @@ export default async function Feed({ searchParams }: { searchParams: Promise<{ m
     <>
       <div className="row between">
         <a href={`/app/feed?mes=${mover(mes, -1)}`} className="icone-btn" aria-label="Mês anterior"><ChevronLeft /></a>
-        <div style={{ textAlign: "center" }}><p className="muted">Seu feed</p><h1 style={{ textTransform: "capitalize" }}>{nomeMes(mes)}</h1></div>
+        <div style={{ textAlign: "center" }}><p className="muted">Seu cronograma</p><h1 style={{ textTransform: "capitalize" }}>{nomeMes(mes)}</h1></div>
         <a href={`/app/feed?mes=${mover(mes, 1)}`} className="icone-btn" aria-label="Próximo mês"><ChevronRight /></a>
       </div>
 

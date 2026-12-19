@@ -4,13 +4,17 @@ import { requireCliente } from "@/lib/session";
 import { brl, dataBR, hojeISO, nomeMes, waLink } from "@/lib/format";
 import { pixCopiaECola } from "@/lib/pix";
 import CopyButton from "@/components/CopyButton";
+import { contratoDoCliente } from "@/lib/contrato";
 
 export default async function FinanceiroCliente() {
   const c = await requireCliente();
   const d = db();
+  // Só o período do contrato ativo (a partir de jan/2027); cobrança em aberto aparece sempre
+  const ct = await contratoDoCliente(c.id).catch(() => null);
+  const desde = ct?.inicio && ct.inicio > "2027-01-01" ? ct.inicio.slice(0, 7) + "-01" : "2027-01-01";
   const [{ data: conf }, { data: cobr }] = await Promise.all([
     d.from("config").select("*").eq("id", 1).single(),
-    d.from("cobrancas").select("*").eq("cliente_id", c.id).order("competencia", { ascending: false }).limit(12),
+    d.from("cobrancas").select("*").eq("cliente_id", c.id).or(`competencia.gte.${desde},status.eq.aberto`).order("competencia", { ascending: false }).limit(24),
   ]);
   const hoje = hojeISO();
   const aberta = (cobr || []).filter((x) => x.status === "aberto").sort((a, b) => a.competencia.localeCompare(b.competencia))[0];

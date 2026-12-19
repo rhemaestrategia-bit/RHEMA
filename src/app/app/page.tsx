@@ -7,10 +7,13 @@ import AtivarNotificacoes from "@/components/Notificacoes";
 import Retrospectiva from "@/components/Retrospectiva";
 import AvaliarMes from "@/components/AvaliarMes";
 import { contratoDoCliente, aceitePendente } from "@/lib/contrato";
-import { ScrollText } from "lucide-react";
+import { ScrollText, FileText } from "lucide-react";
+import CronogramaMes from "@/components/CronogramaMes";
 
-export default async function Inicio() {
+export default async function Inicio({ searchParams }: { searchParams: Promise<{ cron?: string }> }) {
   const c = await requireCliente();
+  const sp = await searchParams;
+  const mesCron = /^\d{4}-\d{2}$/.test(sp.cron || "") ? sp.cron! : (mesAtual() < "2027-01" ? "2027-01" : mesAtual());
   const d = db();
   const mes = mesAtual();
   const { ini, prox } = limitesMes(mes);
@@ -84,6 +87,9 @@ export default async function Inicio() {
         </section>
       )}
 
+      <CronogramaMes cliente={c} mes={mesCron} />
+
+      <a href="/app/contrato" className="item"><span className="row" style={{ gap: 10 }}><FileText size={20} /><span><b>Contrato</b><br /><span className="muted">{aceitePendente(contrato) ? "Combinados esperando seu aceite" : "Documento, entregáveis e combinados"}</span></span></span><span className={`tag ${aceitePendente(contrato) ? "warn" : "brand"}`}>Abrir</span></a>
       <a href="/app/agenda" className="item"><span><b>Agenda</b><br /><span className="muted">Gravações, reuniões e marcar horário</span></span><span className="tag brand">Abrir</span></a>
       {comp?.[0] && (
         <section className="card row" style={{ flexDirection: "row" }}>
