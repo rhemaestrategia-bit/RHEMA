@@ -50,7 +50,7 @@ export default function BotaoIA({ tipo, tarefaId, leadId, clienteId, mes, alvo, 
             <button type="button" className="ia-botao" onClick={gerar} disabled={carregando}>{carregando ? <><RotateCw size={14} className="gira" />Gerando...</> : <><Sparkles size={14} />{res ? "Gerar de novo" : "Gerar"}</>}</button>
           </div>
           {erro && <p className="erro" style={{ margin: 0 }}>{erro}</p>}
-          {res && alvo && <span className="apagado" style={{ fontSize: 12 }}>Escrito por {res.provedor} no campo. Revise antes de salvar.</span>}
+          {res && alvo && <span className="apagado" style={{ fontSize: 12 }}>A Lilás escreveu no campo ({res.provedor}). Revise antes de salvar.</span>}
           {res && !alvo && tipo === "tema" && (
             <div className="ia-temas">{res.texto.split("\n").map((l) => l.replace(/^\s*[\d\-•*.)]+\s*/, "").trim()).filter(Boolean).map((t) => <button type="button" key={t} onClick={() => usarTema(t)}>{t}</button>)}</div>
           )}
@@ -60,7 +60,7 @@ export default function BotaoIA({ tipo, tarefaId, leadId, clienteId, mes, alvo, 
               <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                 <button type="button" className="btn sec sm" onClick={copiar}>{copiado ? <><Check size={14} />Copiado</> : <><Copy size={14} />Copiar</>}</button>
                 {tipo === "lead" && telefone && <a className="btn zap sm" target="_blank" href={`https://wa.me/${telefone.replace(/\D/g, "").replace(/^(?!55)/, "55")}?text=${encodeURIComponent(res.texto)}`}><MessageCircle size={14} />Abrir no WhatsApp</a>}
-                {tipo === "analise" && <span className="apagado" style={{ fontSize: 12 }}>Salvo na retrospectiva do cliente ({res.provedor}).</span>}
+                {tipo === "analise" && <span className="apagado" style={{ fontSize: 12 }}>A Lilás salvou na retrospectiva do cliente ({res.provedor}).</span>}
               </div>
             </>
           )}
@@ -78,7 +78,7 @@ function PautasForm({ ids, texto, clienteId, mes, provedor }: { ids: string[]; t
   return (
     <form action={aplicarPautas} className="stack" style={{ gap: 8 }}>
       <input type="hidden" name="ids" value={JSON.stringify(ids)} /><input type="hidden" name="cliente_id" value={clienteId} /><input type="hidden" name="mes" value={mes} />
-      <span className="apagado" style={{ fontSize: 12 }}>{provedor} sugeriu um tema para cada post sem tema, na ordem das datas. Edite o que quiser.</span>
+      <span className="apagado" style={{ fontSize: 12 }}>A Lilás sugeriu um tema para cada post sem tema, na ordem das datas. Edite o que quiser.</span>
       <textarea name="temas" rows={Math.min(14, ids.length + 1)} defaultValue={texto} />
       <button className="btn sm" style={{ alignSelf: "flex-start" }}>Usar estes temas nos posts</button>
     </form>

@@ -1005,3 +1005,16 @@ a.en-kpi:hover { border-color: rgba(192,132,252,.45); }
   .ia-chat { right: 8px; left: 8px; width: auto; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 142px); height: calc(100vh - 230px); }
 }
 @media print { .ia-fab, .ia-chat { display: none !important; } }
+/* Lilás */
+.ia-fab { padding: 0; overflow: hidden; background: #fff; box-shadow: 0 12px 30px rgba(76, 29, 149, .55), 0 0 0 3px rgba(124,58,237,.55); }
+.ia-fab img { width: 100%; height: 100%; object-fit: cover; }
+.ia-fab.on { background: linear-gradient(140deg, #7c3aed, #4c1d95); }
+.ia-avatar { width: 34px; height: 34px; border-radius: 50%; background: #fff; object-fit: cover; flex: none; }
+.ia-avatar.mini { width: 26px; height: 26px; align-self: flex-end; }
+.ia-ola { width: 96px; height: 96px; border-radius: 50%; background: #fff; display: block; margin: 4px auto 10px; }
+.ia-boas p { text-align: center; }
+.ia-msg { flex-direction: row; gap: 6px; align-items: flex-end; }
+.ia-msg.user { flex-direction: column; align-items: flex-end; }
+.ia-bolha { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ia-bolha small { font-size: 10.5px; color: var(--suave); padding-left: 6px; }
+.ia-msg.assistant .ia-bolha p { background: rgba(255,255,255,.07); border-bottom-left-radius: 5px; }
