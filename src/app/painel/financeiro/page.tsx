@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { CampoMes, CampoData } from "@/components/Campos";
 import { brl, dataBR, hojeISO, limitesMes, mesAtual, nomeMes, waLink } from "@/lib/format";
 import { gerarCobrancasMes, cobrarFechamento, statusCobranca, salvarNF } from "../actions";
 import CopyButton from "@/components/CopyButton";
@@ -67,7 +68,7 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
     <>
       <div className="titulo">
         <div><p className="data">{nomeMes(mes)}</p><h1>Financeiro</h1></div>
-        <form className="row"><input type="hidden" name="aba" value={aba} /><input type="month" name="mes" defaultValue={mes} style={{ width: 170 }} /><button className="btn sec">Ver</button></form>
+        <form className="row"><input type="hidden" name="aba" value={aba} /><CampoMes name="mes" valor={mes} rotulo="Período" /><button className="btn sec">Atualizar</button></form>
       </div>
       <nav className="subtabs">{abas.map(([k, n]) => <a key={k} href={`/painel/financeiro?aba=${k}&mes=${mes}`} className={aba === k ? "on" : ""}>{n}</a>)}</nav>
 

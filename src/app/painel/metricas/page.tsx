@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { CampoMes, CampoData } from "@/components/Campos";
 import { brl, mesAtual, nomeMes, corCliente, waLink } from "@/lib/format";
 import { calc, CAMPOS, compacto, mesesAte, variacao, type M } from "@/lib/metricas";
 import Avatar from "@/components/Avatar";
@@ -38,8 +39,8 @@ export default async function Metricas({ searchParams }: { searchParams: Promise
         <div><p className="data">{nomeMes(mes)}</p><h1>Métricas</h1></div>
         <form className="row">
           {sp.cliente && <input type="hidden" name="cliente" value={sp.cliente} />}
-          <input type="month" name="mes" defaultValue={mes} style={{ width: 170 }} />
-          <button className="btn sec">Ver</button>
+          <CampoMes name="mes" valor={mes} rotulo="Período" />
+          <button className="btn sec">Atualizar</button>
           <a className="btn sec" href={`/api/meta/sincronizar?mes=${mes}&volta=${encodeURIComponent(url({}))}`} title="Puxa investimento, alcance, cliques e leads das contas de anúncio ligadas">Atualizar do Meta</a>
         </form>
       </div>

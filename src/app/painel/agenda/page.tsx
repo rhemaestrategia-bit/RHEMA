@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { CampoMes, CampoData } from "@/components/Campos";
 import { dataBR, horaBR, hojeISO, waLink } from "@/lib/format";
 import Confirm from "@/components/Confirm";
 import { criarCompromisso, marcarRealizado, apagar } from "../actions";
@@ -51,7 +52,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
         <div><p className="data">{nomeMes(mes)}</p><h1>Agenda</h1></div>
         <div className="row">
           <a className="icone-btn" href={`/painel/agenda?mes=${mudaMes(-1)}`} aria-label="Mês anterior"><ChevronLeft /></a>
-          <form className="row" style={{ gap: 6 }}><input type="month" name="mes" defaultValue={mes} style={{ width: 200 }} /><button className="btn sec sm">Ver</button></form>
+          <form className="row" style={{ gap: 6 }}><CampoMes name="mes" valor={mes} rotulo="Período" /><button className="btn sec sm">Atualizar</button></form>
           <a className="icone-btn" href={`/painel/agenda?mes=${mudaMes(1)}`} aria-label="Próximo mês"><ChevronRight /></a>
           {mes !== mesAtual() && <a className="btn sec sm" href="/painel/agenda">Hoje</a>}
           <Janela titulo="Novo compromisso" botao={<><Plus />Novo</>}>

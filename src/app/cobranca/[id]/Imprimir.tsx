@@ -1,18 +1,19 @@
 "use client";
 import { salvarCobrancaDetalhada } from "@/app/painel/actions";
+import { CampoMes, CampoData } from "@/components/Campos";
 
 export default function Imprimir({ clienteId, mes, total, precos, emissao, obs, relatorio }: { clienteId: string; mes: string; total?: number; precos?: { diaria: number; podcast: number; video: number }; emissao: string; obs?: string; relatorio?: boolean }) {
   return (
     <div className="cob-barra">
       <a href="/painel/financeiro?aba=cobrancas" className="cob-voltar">← Financeiro</a>
       <form className="cob-precos">
-        <label>Mês<input type="month" name="mes" defaultValue={mes} /></label>
+        <CampoMes name="mes" valor={mes} rotulo="Mês" />
         {precos && <>
           <label>Diária<input name="diaria" defaultValue={precos.diaria} /></label>
           <label>Podcast<input name="podcast" defaultValue={precos.podcast} /></label>
           <label>Vídeo<input name="video" defaultValue={precos.video} /></label>
         </>}
-        <label>Emissão<input type="date" name="emissao" defaultValue={emissao} /></label>
+        <CampoData name="emissao" valor={emissao} rotulo="Emissão" />
         <label className="obs">Observação<input name="obs" defaultValue={obs || ""} placeholder="Ex.: esta versão substitui a de 09/12" /></label>
         <button>Atualizar</button>
       </form>

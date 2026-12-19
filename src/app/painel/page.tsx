@@ -6,11 +6,12 @@ import Avisos from "@/components/Avisos";
 import { requireAdmin } from "@/lib/session";
 import Avatar from "@/components/Avatar";
 import Dobra from "@/components/Dobra";
+import { CampoData } from "@/components/Campos";
 import { corCliente } from "@/lib/format";
 import { Hourglass, Eye, AlertTriangle, Wallet, ChevronLeft, ChevronRight, Film, Image as Foto, GalleryHorizontal, Smartphone, CalendarClock, Video, ChevronDown, Bell, FileSignature, Handshake, UserCog, LayoutGrid, Gauge, CalendarDays } from "lucide-react";
 import { decidirRenovacao, registrarContato } from "./actions-gestao";
 
-export default async function MinhaSemana({ searchParams }: { searchParams: Promise<{ dia?: string; ver?: string }> }) {
+export default async function MinhaSemana({ searchParams }: { searchParams: Promise<{ dia?: string; ver?: string; de?: string; ate?: string }> }) {
   const sp = await searchParams;
   const eu = await requireAdmin();
   const d = db();
@@ -31,11 +32,16 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
   const ref = /^\d{4}-\d{2}-\d{2}$/.test(sp.dia || "") ? sp.dia! : hoje;
   const base0 = new Date(ref + "T12:00:00Z");
   const seg = new Date(base0); seg.setUTCDate(base0.getUTCDate() - ((base0.getUTCDay() + 6) % 7));
-  const diasSemana = Array.from({ length: 7 }, (_, i) => { const x = new Date(seg); x.setUTCDate(seg.getUTCDate() + i); return x.toISOString().slice(0, 10); });
+  const iso = (x: string | undefined) => /^\d{4}-\d{2}-\d{2}$/.test(x || "");
+  const usaPeriodo = iso(sp.de) && iso(sp.ate) && sp.de! <= sp.ate!;
+  const inicioP = usaPeriodo ? new Date(sp.de + "T12:00:00Z") : seg;
+  const nDias = usaPeriodo ? Math.min(62, Math.round((new Date(sp.ate + "T12:00:00Z").getTime() - inicioP.getTime()) / 864e5) + 1) : 7;
+  const diasSemana = Array.from({ length: nDias }, (_, i) => { const x = new Date(inicioP); x.setUTCDate(inicioP.getUTCDate() + i); return x.toISOString().slice(0, 10); });
+  const fimP = diasSemana[diasSemana.length - 1];
   const [{ data: posts }, { data: compsSemana }, { data: progs }, { data: cliAtivos }] = await Promise.all([
-    d.from("tarefas").select("id,titulo,formato,etapa,data_publicacao,cliente:clientes(id,nome,cor,logo_url)").gte("data_publicacao", diasSemana[0]).lte("data_publicacao", diasSemana[6]),
-    d.from("compromissos").select("id,titulo,tipo,inicio,cliente:clientes(id,nome,cor,logo_url)").gte("inicio", diasSemana[0]).lte("inicio", diasSemana[6] + "T23:59:59"),
-    d.from("publicacoes").select("id,tipo,status,agendado_para,tarefa_id,cliente:clientes(id,nome,cor,logo_url)").neq("status", "cancelado").gte("agendado_para", `${diasSemana[0]}T03:00:00Z`).lte("agendado_para", `${diasSemana[6]}T23:59:59-03:00`),
+    d.from("tarefas").select("id,titulo,formato,etapa,data_publicacao,cliente:clientes(id,nome,cor,logo_url)").gte("data_publicacao", diasSemana[0]).lte("data_publicacao", fimP),
+    d.from("compromissos").select("id,titulo,tipo,inicio,cliente:clientes(id,nome,cor,logo_url)").gte("inicio", diasSemana[0]).lte("inicio", fimP + "T23:59:59"),
+    d.from("publicacoes").select("id,tipo,status,agendado_para,tarefa_id,cliente:clientes(id,nome,cor,logo_url)").neq("status", "cancelado").gte("agendado_para", `${diasSemana[0]}T03:00:00Z`).lte("agendado_para", `${fimP}T23:59:59-03:00`),
     d.from("clientes").select("id,nome,cor,logo_url,whatsapp").in("status", ["ativo", "onboarding"]),
   ]);
   const em30d = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
@@ -43,7 +49,8 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
     d.from("tarefas").select("id,titulo,formato,etapa,data_publicacao,cliente_id").or(`etapa.eq.aprovacao,and(data_publicacao.gte.${hoje},data_publicacao.lte.${em30d})`),
     d.from("publicacoes").select("id,tarefa_id,cliente_id,agendado_para,status").eq("status", "pendente").gte("agendado_para", new Date().toISOString()),
   ]);
-  const mudaSemana = (n: number) => { const x = new Date(ref + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n * 7); return x.toISOString().slice(0, 10); };
+  const desloca = (iso0: string, n: number) => { const x = new Date(iso0 + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+  const navega = (n: number) => usaPeriodo ? `/painel?de=${desloca(diasSemana[0], n * nDias)}&ate=${desloca(fimP, n * nDias)}` : `/painel?dia=${desloca(ref, n * 7)}`;
   const diaDe = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
 
   const em30 = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
@@ -66,14 +73,14 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
     <>
       <div className="titulo">
         <div>
-          <p className="data">{ref === hoje ? dataBR(hoje, { weekday: "long", day: "numeric", month: "long" }) : `Semana de ${dataBR(diasSemana[0], { day: "2-digit", month: "2-digit" })} a ${dataBR(diasSemana[6], { day: "2-digit", month: "2-digit", year: "numeric" })}`}</p>
+          <p className="data">{!usaPeriodo && ref === hoje ? dataBR(hoje, { weekday: "long", day: "numeric", month: "long" }) : `${dataBR(diasSemana[0], { day: "2-digit", month: "2-digit" })} a ${dataBR(fimP, { day: "2-digit", month: "2-digit", year: "numeric" })}`}</p>
           <h1>Entregas dos clientes</h1>
         </div>
         <div className="row">
-          <a className="icone-btn" href={`/painel?dia=${mudaSemana(-1)}`} title="Semana anterior" aria-label="Semana anterior"><ChevronLeft /></a>
-          <form className="row" style={{ gap: 6 }}><input type="date" name="dia" defaultValue={ref} style={{ width: 160 }} /><button className="btn sec sm">Ver</button></form>
-          <a className="icone-btn" href={`/painel?dia=${mudaSemana(1)}`} title="Próxima semana" aria-label="Próxima semana"><ChevronRight /></a>
-          {ref !== hoje && <a className="btn sec sm" href="/painel">Hoje</a>}
+          <a className="icone-btn" href={navega(-1)} title="Período anterior" aria-label="Período anterior"><ChevronLeft /></a>
+          <form className="row" style={{ gap: 6 }}><CampoData name="de" valor={diasSemana[0]} rotulo="De" /><CampoData name="ate" valor={fimP} rotulo="até" /><button className="btn sec sm">Atualizar</button></form>
+          <a className="icone-btn" href={navega(1)} title="Próximo período" aria-label="Próximo período"><ChevronRight /></a>
+          {(usaPeriodo || ref !== hoje) && <a className="btn sec sm" href="/painel">Esta semana</a>}
         </div>
       </div>
 

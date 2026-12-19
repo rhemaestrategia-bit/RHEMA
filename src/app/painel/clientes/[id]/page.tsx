@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { CampoMes, CampoData } from "@/components/Campos";
 import { db } from "@/lib/db";
 import { corCliente, baseUrl, brl, dataBR, DIAS, horaBR, limitesMes, mesAtual, nomeMes, waLink, etapaNome, FINALIZADAS } from "@/lib/format";
 import CopyButton from "@/components/CopyButton";
@@ -79,7 +80,7 @@ export default async function Cliente({ params, searchParams }: { params: Promis
           <h2>Tarefas de {nomeMes(mes)} {ts.length > 0 && <span className="muted">· {feitas} de {ts.length} entregues</span>}</h2>
           <form action={gerarTarefasMes} className="row">
             <input type="hidden" name="cliente_id" value={c.id} />
-            <input type="month" name="mes" defaultValue={mes} style={{ width: 170 }} />
+            <CampoMes name="mes" valor={mes} />
             <button className="btn">Gerar tarefas pela grade</button>
           </form>
         </div>
@@ -143,8 +144,8 @@ export default async function Cliente({ params, searchParams }: { params: Promis
         </div>
         <form action={gerarCronograma} className="row" style={{ gap: 8 }}>
           <input type="hidden" name="cliente_id" value={c.id} />
-          <label className="row" style={{ gap: 6 }}>De<input type="month" name="de" defaultValue={`${anoCron}-01`} style={{ width: 160 }} /></label>
-          <label className="row" style={{ gap: 6 }}>até<input type="month" name="ate" defaultValue={`${anoCron}-12`} style={{ width: 160 }} /></label>
+          <CampoMes name="de" valor={`${anoCron}-01`} rotulo="De" />
+          <CampoMes name="ate" valor={`${anoCron}-12`} rotulo="até" />
           <button className="btn" disabled={!(grade || []).length} title={(grade || []).length ? "" : "Monte a grade semanal primeiro"}>Gerar pela grade</button>
         </form>
         <p className="apagado">Cria uma peça para cada dia da grade. Não duplica o que já existe, então pode gerar de novo depois de mudar a grade.</p>

@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { CampoMes, CampoData } from "@/components/Campos";
 import { brl, hojeISO, limitesMes, mesAtual, nomeMes, ETAPAS, FINALIZADAS, corCliente, dataBR } from "@/lib/format";
 import Avatar from "@/components/Avatar";
 import { decidirRenovacao, registrarContato } from "../actions-gestao";
@@ -75,7 +76,7 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
         <div><p className="data">{nomeMes(mes)}</p><h1>Visão geral</h1></div>
         <div className="row">
           <a className="icone-btn" href={`/painel/geral?mes=${mudaMes(-1)}`} title="Mês anterior" aria-label="Mês anterior"><ChevronLeft /></a>
-          <form className="row" style={{ gap: 6 }}><input type="month" name="mes" defaultValue={mes} style={{ width: 200 }} /><button className="btn sec sm">Ver</button></form>
+          <form className="row" style={{ gap: 6 }}><CampoMes name="mes" valor={mes} rotulo="Período" /><button className="btn sec sm">Atualizar</button></form>
           <a className="icone-btn" href={`/painel/geral?mes=${mudaMes(1)}`} title="Próximo mês" aria-label="Próximo mês"><ChevronRight /></a>
           {mes !== mesAtual() && <a className="btn sec sm" href="/painel/geral">Mês atual</a>}
         </div>
