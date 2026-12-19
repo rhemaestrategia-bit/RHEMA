@@ -80,10 +80,11 @@ export default async function Instagram({ igId, mes, clienteId, csv }: { igId: s
               <li>Clique em <b>Exportar dados</b> e escolha CSV.</li>
               <li>Envie o arquivo aqui ou cole o conteúdo.</li>
             </ol>
+            <a className="btn sec sm" style={{ alignSelf: "flex-start" }} download="modelo-stories-rhema.csv" href={`data:text/csv;charset=utf-8,${encodeURIComponent("\uFEFFData;Tipo;Visualizações;Alcance;Respostas;Compartilhamentos;Toques para avançar;Toques para voltar;Saídas;Cliques no link;Visitas ao perfil;Seguimentos\n18/12/2026 18:30;Story;189;148;0;0;105;3;26;0;1;0\n")}`}>Baixar modelo para preencher</a>
             <label>Arquivo CSV<input type="file" name="arquivo" accept=".csv,text/csv" /></label>
             <label>ou cole o conteúdo<textarea name="texto" rows={5} placeholder="Identificação do post,Horário de publicação,Tipo de post,Visualizações,Alcance,..." /></label>
             <label>Como as datas estão no arquivo
-              <select name="formato_data" defaultValue="auto"><option value="auto">Descobrir sozinho (padrão do Meta: mês/dia/ano)</option><option value="dmy">dia/mês/ano</option></select>
+              <select name="formato_data" defaultValue="auto"><option value="auto">Descobrir sozinho (padrão do Meta: mês/dia/ano)</option><option value="dmy">dia/mês/ano (modelo da Rhema)</option></select>
             </label>
             <p className="apagado">Entram só as linhas de story. Se um story já estiver salvo, os números dele são atualizados.</p>
             <button className="btn">Importar</button>
