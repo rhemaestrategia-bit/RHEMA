@@ -25,7 +25,6 @@ export default async function Equipe({ searchParams }: { searchParams: Promise<{
       <nav className="subtabs"><a href="/painel/config">Geral</a><a href="/painel/config?aba=integracoes">Integrações</a><a href="/painel/config/equipe" className="on">Equipe</a></nav>
       <div className="row" style={{ gap: 8 }}>
         {(clientes || []).filter((c: any) => c.tipo === "parceira").slice(0, 1).map((c: any) => <a key={c.id} className="btn sec sm" href={`/editor?cliente=${c.id}&de=2026-12-14`} target="_blank">Ver prévia do painel do editor</a>)}
-        <a className="btn sec sm" href="/painel/financeiro?aba=equipe">Quanto pagar a cada pessoa este mês</a>
       </div>
 
       {linkSenha && (
