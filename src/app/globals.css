@@ -1018,3 +1018,6 @@ a.en-kpi:hover { border-color: rgba(192,132,252,.45); }
 .ia-bolha { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .ia-bolha small { font-size: 10.5px; color: var(--suave); padding-left: 6px; }
 .ia-msg.assistant .ia-bolha p { background: rgba(255,255,255,.07); border-bottom-left-radius: 5px; }
+.ia-fab { background: transparent; box-shadow: 0 10px 26px rgba(76, 29, 149, .55); }
+.ia-fab.on { background: linear-gradient(140deg, #7c3aed, #4c1d95); }
+.ia-avatar, .ia-ola { background: transparent; }
