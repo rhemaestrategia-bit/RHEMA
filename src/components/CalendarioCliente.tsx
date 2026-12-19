@@ -25,30 +25,30 @@ export default function CalendarioCliente({ mes, nomeMes, itens, hoje, cor, ante
   const rotDia = new Date(sel + "T12:00:00Z").toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
   return (
-    <section className="cal" id="cronograma" style={{ ["--cc" as any]: cor }}>
-      <div className="cal-topo">
-        <a href={anterior} aria-label="Mês anterior" className="cal-seta"><ChevronLeft size={18} /></a>
-        <div className="cal-titulo">
+    <section className="cc" id="cronograma" style={{ ["--cc" as any]: cor }}>
+      <div className="cc-topo">
+        <a href={anterior} aria-label="Mês anterior" className="cc-seta"><ChevronLeft size={18} /></a>
+        <div className="cc-titulo">
           <span>Cronograma</span>
           <b>{nomeMes.charAt(0).toUpperCase() + nomeMes.slice(1)}</b>
         </div>
-        <a href={proximo} aria-label="Próximo mês" className="cal-seta"><ChevronRight size={18} /></a>
+        <a href={proximo} aria-label="Próximo mês" className="cc-seta"><ChevronRight size={18} /></a>
       </div>
       {posts.length > 0 && (
-        <div className="cal-prog">
+        <div className="cc-prog">
           <div className="barra"><i style={{ width: `${pct}%` }} /></div>
           <span>{prontos} de {posts.length} conteúdos prontos</span>
         </div>
       )}
-      <div className="cal-grade" role="grid" aria-label={`Calendário de ${nomeMes}`}>
-        {SEMANA.map((s) => <span key={s} className="cal-sem">{s}</span>)}
+      <div className="cc-grade" role="grid" aria-label={`Calendário de ${nomeMes}`}>
+        {SEMANA.map((s) => <span key={s} className="cc-sem">{s}</span>)}
         {Array.from({ length: offset }, (_, i) => <span key={`v${i}`} />)}
         {dias.map((d) => {
           const its = doDia(d);
           const ps = its.filter((x) => x.tipo === "post");
           const temComp = its.some((x) => x.tipo === "compromisso");
           return (
-            <button key={d} type="button" onClick={() => setSel(d)} className={`cal-dia ${d === hoje ? "hoje" : ""} ${d === sel ? "sel" : ""} ${d < hoje ? "passou" : ""} ${its.length ? "tem" : ""}`} aria-pressed={d === sel} aria-label={`${Number(d.slice(8))}${its.length ? `, ${its.length} ${its.length === 1 ? "item" : "itens"}` : ""}`}>
+            <button key={d} type="button" onClick={() => setSel(d)} className={`cc-dia ${d === hoje ? "hoje" : ""} ${d === sel ? "sel" : ""} ${d < hoje ? "passou" : ""} ${its.length ? "tem" : ""}`} aria-pressed={d === sel} aria-label={`${Number(d.slice(8))}${its.length ? `, ${its.length} ${its.length === 1 ? "item" : "itens"}` : ""}`}>
               <span className="n">{Number(d.slice(8))}</span>
               <span className="pts">
                 {ps.slice(0, 3).map((p) => <i key={p.id} className={`pt ${p.situacao}`} />)}
@@ -59,19 +59,19 @@ export default function CalendarioCliente({ mes, nomeMes, itens, hoje, cor, ante
           );
         })}
       </div>
-      <div className="cal-legenda"><span><i className="pt fazer" />em produção</span><span><i className="pt aprovar" />para aprovar</span><span><i className="pt pronto" />pronto</span><span><i className="pt comp" />gravação/reunião</span></div>
+      <div className="cc-legenda"><span><i className="pt fazer" />em produção</span><span><i className="pt aprovar" />para aprovar</span><span><i className="pt pronto" />pronto</span><span><i className="pt comp" />gravação/reunião</span></div>
 
-      <div className="cal-detalhe">
-        <b className="cal-dia-nome">{rotDia}</b>
+      <div className="cc-detalhe">
+        <b className="cc-dia-nome">{rotDia}</b>
         {lista.length === 0 && <p className="apagado" style={{ margin: 0 }}>Nada marcado neste dia.</p>}
         {lista.map((x) => {
           if (x.tipo === "compromisso") { const I = iconeComp(x.comp); return (
-            <a key={x.id} href="/app/agenda" className="cal-item comp"><span className="ic"><I size={16} /></span><span className="tx"><b>{x.hora} · {x.titulo}</b><span>{x.comp === "gravacao" ? "Gravação" : x.comp === "call" ? "Call" : "Reunião"}</span></span></a>
+            <a key={x.id} href="/app/agenda" className="cc-item comp"><span className="ic"><I size={16} /></span><span className="tx"><b>{x.hora} · {x.titulo}</b><span>{x.comp === "gravacao" ? "Gravação" : x.comp === "call" ? "Call" : "Reunião"}</span></span></a>
           ); }
           const I = icone(x.formato);
           const Tag = x.situacao === "aprovar" ? "a" : "div";
           return (
-            <Tag key={x.id} {...(x.situacao === "aprovar" ? { href: "/app/aprovacoes" } : {})} className={`cal-item ${x.situacao}`}>
+            <Tag key={x.id} {...(x.situacao === "aprovar" ? { href: "/app/aprovacoes" } : {})} className={`cc-item ${x.situacao}`}>
               <span className="ic"><I size={16} /></span>
               <span className="tx"><b>{x.formato || x.titulo}{x.numero ? <small> {x.numero}</small> : null}</b><span>{x.marca ? `${x.marca} · ` : ""}{NOME_SIT[x.situacao || "fazer"]}</span></span>
               {x.situacao === "aprovar" && <span className="tag warn">Aprovar</span>}

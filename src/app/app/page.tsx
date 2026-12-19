@@ -8,7 +8,7 @@ import AvaliarMes from "@/components/AvaliarMes";
 import CalendarioCliente, { type ItemCal } from "@/components/CalendarioCliente";
 import { contratoDoCliente, aceitePendente } from "@/lib/contrato";
 import { numeracaoDoMes } from "@/lib/numeracao";
-import { CheckCircle2, Wallet, ScrollText, CalendarPlus, ChevronRight, Sparkles } from "lucide-react";
+import { CheckCircle2, Wallet, ScrollText, CalendarPlus, ChevronRight, Sparkles, Video, Users } from "lucide-react";
 
 const PRIMEIRO_MES = "2027-01";
 
@@ -37,6 +37,10 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
     contratoDoCliente(c.id).catch(() => null),
     logoRhema().catch(() => null),
   ]);
+  const { data: tiposAg } = await d.from("tipos_agendamento").select("nome,slug").eq("ativo", true).eq("para_leads", false).order("criado_em");
+  const tipoDe = (re: RegExp) => (tiposAg || []).find((x) => re.test(`${x.nome} ${x.slug}`.toLowerCase()));
+  const tGrav = tipoDe(/grava/), tReun = tipoDe(/reuni|call|conversa/);
+  const linkAg = (t?: { slug: string }) => t ? `/agendar/${t.slug}?c=${c.id}` : "/app/agenda";
   const numeros = await numeracaoDoMes((doMes || []) as any[]);
   const diaSP = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
   const itens: ItemCal[] = [
@@ -70,6 +74,18 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
         </div>
       </div>
 
+      <div className="ini-marcar">
+        <a href={linkAg(tGrav)}><Video size={20} /><b>Marcar gravação</b><small>Escolha dia e horário</small></a>
+        <a href={linkAg(tReun)}><Users size={20} /><b>Marcar reunião</b><small>Online ou presencial</small></a>
+      </div>
+      {proxComp?.[0] && (
+        <a href="/app/agenda" className="ini-agenda">
+          <div className="datebox"><span>{dataBR(proxComp[0].inicio, { weekday: "short" }).replace(".", "").toUpperCase()}</span><b>{dataBR(proxComp[0].inicio, { day: "2-digit" })}</b></div>
+          <span className="tx"><small>Próximo compromisso</small><b>{proxComp[0].titulo} · {horaBR(proxComp[0].inicio)}</b>{proxComp[0].local && <small>{proxComp[0].local}</small>}</span>
+          <ChevronRight size={18} />
+        </a>
+      )}
+
       {pendencias > 0 && (
         <div className="ini-acoes">
           {(nAprovar || 0) > 0 && <a href="/app/aprovacoes" className="ini-acao amarelo"><CheckCircle2 size={20} /><span><b>{nAprovar} {nAprovar === 1 ? "post para aprovar" : "posts para aprovar"}</b><small>Aprovando hoje, a gente já deixa programado</small></span><ChevronRight size={18} /></a>}
@@ -83,20 +99,6 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
 
       <CalendarioCliente mes={mesCron} nomeMes={nomeMes(mesCron)} itens={itens} hoje={hoje} cor={corCliente(c as any)} anterior={`/app?cron=${mesDe(-1)}#cronograma`} proximo={`/app?cron=${mesDe(1)}#cronograma`} />
 
-      <a href="/app/agenda" className="ini-agenda">
-        {proxComp?.[0] ? (
-          <>
-            <div className="datebox"><span>{dataBR(proxComp[0].inicio, { weekday: "short" }).replace(".", "").toUpperCase()}</span><b>{dataBR(proxComp[0].inicio, { day: "2-digit" })}</b></div>
-            <span className="tx"><small>Próximo compromisso</small><b>{proxComp[0].titulo} · {horaBR(proxComp[0].inicio)}</b>{proxComp[0].local && <small>{proxComp[0].local}</small>}</span>
-          </>
-        ) : (
-          <>
-            <span className="ic"><CalendarPlus size={20} /></span>
-            <span className="tx"><b>Marcar gravação ou reunião</b><small>Escolha um horário livre na agenda da Rhema</small></span>
-          </>
-        )}
-        <ChevronRight size={18} />
-      </a>
 
       {!mostraFechamento && mesAnterior >= PRIMEIRO_MES && (
         <a href={`/app/resultados?mes=${mesAnterior}`} className="ini-agenda"><span className="ic"><Sparkles size={20} /></span><span className="tx"><b>Retrospectiva de {nomeAnt}</b><small>O que foi publicado e os resultados</small></span><ChevronRight size={18} /></a>
