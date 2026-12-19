@@ -22,13 +22,26 @@ export type Msg = { role: "user" | "assistant"; content: string };
 
 export async function gerarTexto({ prompt, sistema, provedor, maxTokens = 1200, historico }: { prompt: string; sistema?: string; provedor?: Provedor | null; maxTokens?: number; historico?: Msg[] }): Promise<{ texto: string; provedor: Provedor }> {
   maxTokens = Math.max(maxTokens, 1500);
-  const msgs: Msg[] = [...(historico || []), { role: "user", content: prompt }];
   const ordem: Provedor[] = [provedor, "gemini", "claude"].filter((p, i, a): p is Provedor => !!p && a.indexOf(p) === i) as Provedor[];
-  const p = ordem.find(iaLigada);
-  if (!p) throw new Error("Nenhuma IA está ligada. Coloque a chave em Configurações → Integrações → Inteligência artificial.");
+  const ligadas = ordem.filter(iaLigada);
+  if (!ligadas.length) throw new Error("Nenhuma IA está ligada. Coloque a chave em Configurações → Integrações → Inteligência artificial.");
+  // Tenta na ordem; se uma falhar (fora do ar, limite grátis), passa para a próxima.
+  let ultimoErro: any;
+  for (const p of ligadas) {
+    try {
+      const r = await chamar(p, { prompt, sistema, maxTokens, historico });
+      if (r.texto) return r;
+      ultimoErro = new Error(`${p}: resposta vazia`);
+    } catch (e) { ultimoErro = e; }
+  }
+  throw ultimoErro;
+}
+
+async function chamar(p: Provedor, { prompt, sistema, maxTokens = 1500, historico }: { prompt: string; sistema?: string; maxTokens?: number; historico?: Msg[] }): Promise<{ texto: string; provedor: Provedor }> {
+  const msgs: Msg[] = [...(historico || []), { role: "user", content: prompt }];
   const sys = `${PADRAO_SISTEMA}\n${sistema || ""}`.trim();
   const modelo = (PROVEDORES.find((x) => x.id === p) || MUSE).modelo;
-  const sinal = AbortSignal.timeout(55_000);
+  const sinal = AbortSignal.timeout(25_000);
   if (p === "claude") {
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST", signal: sinal,
