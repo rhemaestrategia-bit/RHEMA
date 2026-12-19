@@ -795,3 +795,16 @@ export async function gerarMesCronograma(fd: FormData) {
   revalidatePath("/painel/producao");
   redirect(`/painel/clientes/${cliente}?aba=cronograma&mes=${mes}&gerou=${n}`);
 }
+
+/** Foto de uma pessoa da equipe. */
+export async function enviarFotoEquipe(fd: FormData) {
+  await requireAdmin();
+  const id = String(fd.get("id"));
+  const arq = fd.get("logo") as File | null;
+  if (!arq || !arq.size || arq.size > 4 * 1024 * 1024 || !arq.type.startsWith("image/")) redirect("/painel/config/equipe?erro=foto");
+  const ext = (arq.type.split("/")[1] || "png").replace("jpeg", "jpg").replace(/[^a-z0-9]/g, "");
+  const url = await guardarImagem(`equipe/${id}-${Date.now()}.${ext}`, arq);
+  if (url) await db().from("perfis").update({ foto_url: url }).eq("id", id);
+  revalidatePath("/", "layout");
+  redirect(`/painel/config/equipe#p-${id}`);
+}

@@ -546,3 +546,4 @@ alter table tarefas add column if not exists pasta_exportar text;
 -- IA: provedor padrão e análise do mês escrita pela IA
 alter table config add column if not exists ia_padrao text default 'gemini';
 alter table metricas add column if not exists analise_ia text;
+alter table perfis add column if not exists foto_url text;

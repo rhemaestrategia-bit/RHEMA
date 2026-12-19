@@ -10,7 +10,7 @@ export default async function PainelLayout({ children }: { children: React.React
   const p = await requireAdmin();
   return (
     <div className="shell">
-      <SideNav nome={p.nome || p.email} logo={await logoRhema().catch(() => null)} />
+      <SideNav nome={p.nome || p.email} foto={(p as any).foto_url || null} logo={await logoRhema().catch(() => null)} />
       <main className="main">{children}</main>
       <AssistenteIA />
       <AtualizarApp versao={process.env.VERCEL_GIT_COMMIT_SHA || process.env.VERCEL_DEPLOYMENT_ID || "dev"} />

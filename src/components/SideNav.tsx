@@ -23,7 +23,7 @@ const LINKS = ITENS.filter((x) => !("sep" in x)) as unknown as Item[];
 const BARRA = LINKS.slice(0, 4);
 const MAIS = LINKS.slice(4);
 
-export default function SideNav({ nome }: { nome: string; logo?: string | null }) {
+export default function SideNav({ nome, foto }: { nome: string; foto?: string | null; logo?: string | null }) {
   const p = usePathname();
   const [aberto, setAberto] = useState(false);
   useEffect(() => setAberto(false), [p]);
@@ -43,7 +43,7 @@ export default function SideNav({ nome }: { nome: string; logo?: string | null }
         )}
         <div style={{ flex: 1, minHeight: 20 }} />
         <button type="button" className="side-recarregar" onClick={() => location.reload()}><RefreshCw aria-hidden="true" /><span className="rotulo">Recarregar</span></button>
-        <span className="quem">{nome}</span>
+        <a href="/painel/config/equipe" className="quem-foto" title="Sua foto e dados">{foto ? <img src={foto} alt="" /> : <i>{nome.slice(0, 2).toUpperCase()}</i>}<span className="rotulo">{nome}</span></a>
         <a href="/sair"><LogOut aria-hidden="true" /><span className="rotulo">Sair</span></a>
       </nav>
 
@@ -70,7 +70,7 @@ export default function SideNav({ nome }: { nome: string; logo?: string | null }
               <a key={it.href} href={it.href} className={ativo(it.href) ? "on" : ""}><it.Icon aria-hidden="true" />{it.nome}</a>
             ))}
             <div className="mais-sep" />
-            <span className="mais-quem">{nome}</span>
+            <span className="mais-quem row" style={{ gap: 8 }}>{foto && <img src={foto} alt="" className="mini-foto" />}{nome}</span>
             <a href="/sair"><LogOut aria-hidden="true" />Sair</a>
           </div>
         </>

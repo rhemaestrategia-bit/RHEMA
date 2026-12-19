@@ -1,8 +1,9 @@
+import FotoPerfil from "@/components/FotoPerfil";
 import { db } from "@/lib/db";
 import { brl, baseUrl, waLink } from "@/lib/format";
 import CopyButton from "@/components/CopyButton";
 import Confirm from "@/components/Confirm";
-import { convidar, gerarLinkSenha, salvarPerfil, salvarValorEditor, salvarValoresEditor, apagar } from "../../actions";
+import { convidar, gerarLinkSenha, salvarPerfil, salvarValorEditor, salvarValoresEditor, apagar, enviarFotoEquipe } from "../../actions";
 import { TIPOS_EDICAO } from "@/lib/editor";
 
 export default async function Equipe({ searchParams }: { searchParams: Promise<{ link?: string; para?: string; tel?: string }> }) {
@@ -60,8 +61,8 @@ export default async function Equipe({ searchParams }: { searchParams: Promise<{
       {(perfis || []).map((p) => {
         const vs = (valores || []).filter((v) => v.editor_id === p.id);
         return (
-          <section key={p.id} className="card">
-            <div className="row between"><h2>{p.nome || p.email}</h2><div className="row" style={{ gap: 8 }}><form action={gerarLinkSenha}><input type="hidden" name="email" value={p.email} /><input type="hidden" name="nome" value={p.nome || ""} /><button className="btn sec sm">Gerar link de senha</button></form><span className="tag brand">{p.papel === "admin" ? "Admin" : "Editor"}</span></div></div>
+          <section key={p.id} className="card" id={`p-${p.id}`}>
+            <div className="row between"><div className="row" style={{ gap: 14 }}><FotoPerfil action={enviarFotoEquipe} campos={{ id: p.id }} titulo="Trocar foto">{p.foto_url ? <img src={p.foto_url} alt="" className="eq-foto" /> : <span className="eq-foto vazia">{(p.nome || p.email || "?").slice(0, 2).toUpperCase()}</span>}</FotoPerfil><span className="stack" style={{ gap: 2 }}><h2 style={{ margin: 0 }}>{p.nome || p.email}</h2>{!p.foto_url && <small className="apagado">Clique no círculo para pôr a foto</small>}</span></div><div className="row" style={{ gap: 8 }}><form action={gerarLinkSenha}><input type="hidden" name="email" value={p.email} /><input type="hidden" name="nome" value={p.nome || ""} /><button className="btn sec sm">Gerar link de senha</button></form><span className="tag brand">{p.papel === "admin" ? "Admin" : "Editor"}</span></div></div>
             <form action={salvarPerfil} className="form">
               <input type="hidden" name="id" value={p.id} />
               <label>Nome<input name="nome" defaultValue={p.nome || ""} /></label>
