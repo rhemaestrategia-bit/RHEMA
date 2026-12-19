@@ -445,3 +445,9 @@ dialog.janela .jb { padding: 20px; }
 .doc-legal h1 { margin-bottom: 4px; }
 .doc-legal h2 { margin-top: 28px; font-size: 18px; }
 .doc-legal ul { padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.side .logo .logo-img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; flex: none; }
+.foto-perfil { display: inline-flex; }
+.foto-perfil label { position: relative; cursor: pointer; display: inline-flex; border-radius: 50%; }
+.foto-cam { position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(20,7,38,.55); opacity: 0; transition: opacity .15s; color: #fff; }
+.foto-cam svg { width: 22px; height: 22px; }
+.foto-perfil label:hover .foto-cam, .foto-perfil label:focus-within .foto-cam { opacity: 1; }

@@ -5,12 +5,16 @@ import { googleConfigurado } from "@/lib/google";
 import { contasDeAnuncio, paginas } from "@/lib/meta";
 import { salvarLigacoesMeta, desconectarMeta } from "../actions-meta";
 import Avatar from "@/components/Avatar";
+import FotoPerfil from "@/components/FotoPerfil";
+import { logoRhema } from "@/lib/marca";
+import { enviarLogoRhema, removerLogoRhema } from "../actions";
 
-export default async function Config({ searchParams }: { searchParams: Promise<{ google?: string; meta?: string; aba?: string }> }) {
+export default async function Config({ searchParams }: { searchParams: Promise<{ google?: string; meta?: string; aba?: string; erro?: string }> }) {
   const sp = await searchParams;
   const aba = sp.aba === "integracoes" || sp.google || sp.meta ? "integracoes" : "geral";
   const { data: c } = await db().from("config").select("*").eq("id", 1).maybeSingle();
   const chaves = googleConfigurado();
+  const logo = await logoRhema();
   let contas: any[] = [], pags: any[] = [], erroMeta = "";
   if (c?.meta_token) {
     try { [contas, pags] = await Promise.all([contasDeAnuncio(), paginas()]); } catch (e: any) { erroMeta = e.message; }
@@ -19,7 +23,7 @@ export default async function Config({ searchParams }: { searchParams: Promise<{
   return (
     <>
       <h1>Configurações</h1>
-      <nav className="subtabs"><a href="/painel/config" className={aba === "geral" ? "on" : ""}>Geral</a><a href="/painel/config?aba=integracoes" className={aba === "integracoes" ? "on" : ""}>Integrações</a><a href="/painel/catalogo" className="">Catálogo de serviços</a></nav>
+      <nav className="subtabs"><a href="/painel/config" className={aba === "geral" ? "on" : ""}>Geral</a><a href="/painel/config?aba=integracoes" className={aba === "integracoes" ? "on" : ""}>Integrações</a></nav>
       {aba === "integracoes" && <>
       <section className="card" id="meta">
         <div className="card-cab"><h2>Meta · Facebook e Instagram</h2>{c?.meta_token && <span className={`tag ${c.meta_expira_em && new Date(c.meta_expira_em).getTime() - Date.now() < 10 * 864e5 ? "warn" : "ok"}`}>{c.meta_expira_em ? `Conectado até ${new Date(c.meta_expira_em).toLocaleDateString("pt-BR")}` : "Conectado"}</span>}</div>
@@ -88,6 +92,18 @@ export default async function Config({ searchParams }: { searchParams: Promise<{
       </section>
 
       </>}
+
+      {aba === "geral" && <section className="card">
+        <h2>Foto de perfil da Rhema</h2>
+        <div className="row" style={{ gap: 16, alignItems: "center" }}>
+          <FotoPerfil action={enviarLogoRhema}>{logo ? <img src={logo} alt="Rhema" className="avatar" style={{ width: 72, height: 72, objectFit: "cover" }} /> : <span className="avatar ini" style={{ width: 72, height: 72, fontSize: 28, background: "var(--grad)" }}>R</span>}</FotoPerfil>
+          <div className="stack" style={{ gap: 6 }}>
+            <span className="muted">Aparece no menu da plataforma e no app dos clientes. Clique na foto para trocar.</span>
+            {logo && <form action={removerLogoRhema}><button className="btn sec sm">Tirar foto</button></form>}
+            {sp.erro === "logo" && <span className="erro">Use uma imagem (PNG ou JPG) de até 4 MB.</span>}
+          </div>
+        </div>
+      </section>}
 
       {aba === "geral" && <section className="card">
         <h2>Pix e WhatsApp da Rhema</h2>

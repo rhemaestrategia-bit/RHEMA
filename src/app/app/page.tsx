@@ -1,4 +1,6 @@
 import { db } from "@/lib/db";
+import { logoRhema } from "@/lib/marca";
+import Avatar from "@/components/Avatar";
 import { requireCliente } from "@/lib/session";
 import { dataBR, horaBR, limitesMes, mesAtual, nomeMes, statusCliente, FINALIZADAS } from "@/lib/format";
 import AtivarNotificacoes from "@/components/Notificacoes";
@@ -26,14 +28,15 @@ export default async function Inicio() {
   const hoje = new Date().toISOString().slice(0, 10);
   const proximos = (doMes || []).filter((t) => t.data_publicacao >= hoje).slice(0, 4);
   const parceira = c.tipo === "parceira";
+  const logoR = await logoRhema().catch(() => null);
 
   return (
     <>
       <div className="row between">
-        <div className="brandmark" style={{ fontSize: 24 }}>Rhema</div>
+        <div className="brandmark row" style={{ fontSize: 24, gap: 10 }}>{logoR && <img src={logoR} alt="" style={{ width: 34, height: 34, borderRadius: "50%", objectFit: "cover" }} />}Rhema</div>
         <span className="tag">{nomeMes(mes)}</span>
       </div>
-      <h1 style={{ fontSize: 34 }}>Olá, {(c.contato_nome || c.nome).split(" ")[0]}</h1>
+      <h1 style={{ fontSize: 34, display: "flex", alignItems: "center", gap: 12 }}><Avatar c={c} size={44} />Olá, {(c.contato_nome || c.nome).split(" ")[0]}</h1>
 
       {(pend || []).length > 0 && (
         <a className="banner" href={"/app/aprovacoes"}>

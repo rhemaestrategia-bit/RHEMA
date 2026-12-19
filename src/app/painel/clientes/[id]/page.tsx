@@ -4,6 +4,7 @@ import { corCliente, baseUrl, brl, dataBR, DIAS, horaBR, limitesMes, mesAtual, n
 import CopyButton from "@/components/CopyButton";
 import Confirm from "@/components/Confirm";
 import Avatar from "@/components/Avatar";
+import FotoPerfil from "@/components/FotoPerfil";
 import { salvarCliente, novoCodigo, enviarLogo, removerLogo, apagarCliente, gerarCronograma, criarMarca, salvarMarca, criarGrade, gerarTarefasMes, apagar } from "../../actions";
 import { salvarContrato, salvarEntregavel, apagarGestao } from "../../actions-gestao";
 import { ETAPAS } from "@/lib/format";
@@ -48,7 +49,7 @@ export default async function Cliente({ params, searchParams }: { params: Promis
     <>
       <div className="card-cab">
         <div className="cli" style={{ gap: 16 }}>
-          <Avatar c={c} size={64} />
+          <FotoPerfil action={enviarLogo} campos={{ id: c.id, volta: `/painel/clientes/${c.id}` }}><Avatar c={c} size={64} /></FotoPerfil>
           <div className="stack" style={{ gap: 4 }}>
             <a href="/painel/clientes" className="apagado">← Clientes</a>
             <h1>{c.nome}</h1>
@@ -309,15 +310,15 @@ export default async function Cliente({ params, searchParams }: { params: Promis
         </div>
       </section>
       <section className="card">
-        <h2>Logo e cor</h2>
+        <h2>Foto de perfil e cor</h2>
         <div className="row" style={{ gap: 16, alignItems: "center" }}>
           <Avatar c={c} size={72} />
           <form action={enviarLogo} className="row" style={{ flex: 1, minWidth: 240 }}>
             <input type="hidden" name="id" value={c.id} />
             <input type="file" name="logo" accept="image/*" required style={{ flex: 1, minWidth: 180 }} />
-            <button className="btn sm">Enviar logo</button>
+            <button className="btn sm">Enviar foto</button>
           </form>
-          {c.logo_url && <form action={removerLogo}><input type="hidden" name="id" value={c.id} /><button className="btn sec sm">Tirar logo</button></form>}
+          {c.logo_url && <form action={removerLogo}><input type="hidden" name="id" value={c.id} /><button className="btn sec sm">Tirar foto</button></form>}
         </div>
         {sp.erro === "logo" && <p className="erro">Use uma imagem (PNG ou JPG) de até 4 MB.</p>}
         <p className="apagado">A cor do cliente fica em "Dados e contrato" e aparece no calendário, na produção e nas métricas.</p>

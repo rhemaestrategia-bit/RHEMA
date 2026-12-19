@@ -16,12 +16,12 @@ const ITENS = [
   { href: "/painel/config", nome: "Configurações", Icon: Settings },
 ] as const;
 
-export default function SideNav({ nome }: { nome: string }) {
+export default function SideNav({ nome, logo }: { nome: string; logo?: string | null }) {
   const p = usePathname();
   const ativo = (href: string) => (href === "/painel" ? p === href : p === href || p.startsWith(href + "/") || (href === "/painel/producao" && p.startsWith("/painel/tarefas")) || (href === "/painel/config" && p.startsWith("/painel/catalogo")));
   return (
     <nav className="side" aria-label="Menu">
-      <div className="logo"><i aria-hidden="true">R</i>Rhema</div>
+      <div className="logo">{logo ? <img src={logo} alt="" className="logo-img" /> : <i aria-hidden="true">R</i>}Rhema</div>
       {ITENS.map((it, i) =>
         "sep" in it ? <div key={i} className="sep" /> : (
           <a key={it.href} href={it.href} className={ativo(it.href) ? "on" : ""} aria-current={ativo(it.href) ? "page" : undefined}>

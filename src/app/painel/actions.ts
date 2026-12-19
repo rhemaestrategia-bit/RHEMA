@@ -57,6 +57,12 @@ export async function criarCliente(fd: FormData) {
   if (error) throw new Error(error.message);
   // Cliente comum já nasce com uma marca de mesmo nome
   if (tipo === "social") await db().from("marcas").insert({ cliente_id: data.id, nome: data.nome });
+  const foto = fd.get("logo") as File | null;
+  if (foto && foto.size && foto.size <= 4 * 1024 * 1024 && foto.type.startsWith("image/")) {
+    const ext = (foto.type.split("/")[1] || "png").replace("jpeg", "jpg").replace(/[^a-z0-9]/g, "");
+    const url = await guardarImagem(`${data.id}-${Date.now()}.${ext}`, foto);
+    if (url) await db().from("clientes").update({ logo_url: url }).eq("id", data.id);
+  }
   redirect(`/painel/clientes/${data.id}?aba=acesso`);
 }
 
@@ -375,7 +381,35 @@ export async function enviarLogo(fd: FormData) {
   const url = d.storage.from("logos").getPublicUrl(caminho).data.publicUrl;
   await d.from("clientes").update({ logo_url: url }).eq("id", id);
   revalidatePath("/painel", "layout");
-  redirect(`/painel/clientes/${id}?aba=acesso`);
+  redirect(s(fd, "volta") || `/painel/clientes/${id}?aba=acesso`);
+}
+
+async function guardarImagem(caminho: string, arq: File) {
+  const d = db();
+  const { data: buckets } = await d.storage.listBuckets();
+  if (!(buckets || []).some((b) => b.name === "logos")) await d.storage.createBucket("logos", { public: true });
+  const { error } = await d.storage.from("logos").upload(caminho, Buffer.from(await arq.arrayBuffer()), { contentType: arq.type, upsert: true });
+  return error ? null : d.storage.from("logos").getPublicUrl(caminho).data.publicUrl;
+}
+
+export async function enviarLogoRhema(fd: FormData) {
+  await requireAdmin();
+  const arq = fd.get("logo") as File | null;
+  if (!arq || !arq.size || arq.size > 4 * 1024 * 1024 || !arq.type.startsWith("image/")) redirect("/painel/config?erro=logo");
+  const ext = (arq.type.split("/")[1] || "png").replace("jpeg", "jpg").replace(/[^a-z0-9]/g, "");
+  await guardarImagem(`rhema/${Date.now()}.${ext}`, arq);
+  revalidatePath("/", "layout");
+  redirect("/painel/config");
+}
+
+export async function removerLogoRhema() {
+  await requireAdmin();
+  const d = db();
+  const { data } = await d.storage.from("logos").list("rhema", { limit: 100 });
+  const nomes = (data || []).map((f) => `rhema/${f.name}`);
+  if (nomes.length) await d.storage.from("logos").remove(nomes);
+  revalidatePath("/", "layout");
+  redirect("/painel/config");
 }
 
 export async function apagarCliente(fd: FormData) {

@@ -28,6 +28,7 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
         <Janela titulo="Novo cliente" botao={<><Plus />Novo cliente</>}>
           <form action={criarCliente} className="form">
             <label>Nome<input name="nome" required /></label>
+            <label>Foto de perfil<input type="file" name="logo" accept="image/*" /></label>
             <label>Tipo<select name="tipo"><option value="social">Social media (mensal)</option><option value="parceira">Agência parceira (por demanda)</option></select></label>
             <label>WhatsApp<input name="whatsapp" placeholder="11 99999-9999" /></label>
             <label>Valor mensal (R$)<input name="valor_mensal" inputMode="decimal" /></label>
