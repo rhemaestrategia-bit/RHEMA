@@ -408,3 +408,20 @@ dialog.janela .jb { padding: 20px; }
 .dobra[open] .seta { transform: rotate(180deg); }
 .dobra-corpo { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
 .dobra:not([open]):hover { background: rgba(255,255,255,.04); }
+
+/* Calendário da agenda */
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.cal-sem { font-size: 11px; color: var(--suave); text-align: left; padding: 0 6px 2px; text-transform: lowercase; }
+.cal-dia { min-height: 104px; background: rgba(255,255,255,.035); border-radius: 12px; padding: 6px; display: flex; flex-direction: column; gap: 4px; min-width: 0; border: 1px solid transparent; }
+.cal-dia.fora { opacity: .35; }
+.cal-dia.hoje { border-color: var(--violeta-viva); background: rgba(139,92,246,.12); }
+.cal-n { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 13px; padding: 0 2px; }
+.cal-posts { font-size: 10px; font-weight: 600; color: var(--suave); background: rgba(255,255,255,.08); border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
+.cal-posts:hover { color: #fff; }
+.cal-ev { all: unset; cursor: pointer; display: block; min-width: 0; }
+.cal-ev-in { --e: #c9a6f5; display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: #fff; padding: 3px 6px; border-radius: 7px; background: color-mix(in srgb, var(--e) 20%, transparent); border-left: 3px solid var(--e); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-ev-in svg { flex: none; color: var(--e); }
+.cal-ev:hover .cal-ev-in { filter: brightness(1.25); }
+.cal-ev.feito .cal-ev-in { opacity: .5; text-decoration: line-through; }
+.cal-ev:focus-visible { outline: 2px solid var(--violeta-viva); border-radius: 7px; }
+@media (max-width: 760px) { .cal-dia { min-height: 64px; padding: 4px; } .cal-ev-in { font-size: 0; gap: 0; justify-content: center; } .cal-ev-in svg { width: 12px; } .cal-posts { display: none; } }

@@ -6,12 +6,32 @@ import { salvarTipoAgendamento } from "../actions-google";
 import CopyButton from "@/components/CopyButton";
 import { baseUrl, DIAS } from "@/lib/format";
 import { googleConectado } from "@/lib/google";
+import Janela from "@/components/Janela";
+import Dobra from "@/components/Dobra";
+import { mesAtual, nomeMes } from "@/lib/format";
+import { Plus, ChevronLeft, ChevronRight, Video, Users, Phone, Link2, List, MapPin } from "lucide-react";
 
 const TIPOS: Record<string, string> = { gravacao: "Gravação", reuniao: "Reunião", call: "Call" };
+const COR: Record<string, string> = { gravacao: "#ffc857", reuniao: "#c9a6f5", call: "#5ecbff" };
+const ICONE: Record<string, any> = { gravacao: Video, reuniao: Users, call: Phone };
+const diaSP = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
 
-export default async function Agenda({ searchParams }: { searchParams: Promise<{ antigos?: string }> }) {
+export default async function Agenda({ searchParams }: { searchParams: Promise<{ antigos?: string; mes?: string }> }) {
   const sp = await searchParams;
   const d = db();
+  const hoje = hojeISO();
+  const mes = /^\d{4}-\d{2}$/.test(sp.mes || "") ? sp.mes! : mesAtual();
+  const [yy, mm] = mes.split("-").map(Number);
+  const mudaMes = (n: number) => new Date(Date.UTC(yy, mm - 1 + n, 1)).toISOString().slice(0, 7);
+  const primeiro = new Date(Date.UTC(yy, mm - 1, 1));
+  const iniGrade = new Date(primeiro); iniGrade.setUTCDate(1 - ((primeiro.getUTCDay() + 6) % 7));
+  const grade = Array.from({ length: 42 }, (_, i) => { const x = new Date(iniGrade); x.setUTCDate(iniGrade.getUTCDate() + i); return x.toISOString().slice(0, 10); });
+  const semanas = grade[35].slice(0, 7) === mes ? 6 : 5;
+  const dias = grade.slice(0, semanas * 7);
+  const [{ data: doMes }, { data: postsMes }] = await Promise.all([
+    d.from("compromissos").select("*,cliente:clientes(nome,whatsapp,cor),marca:marcas(nome)").gte("inicio", `${dias[0]}T03:00:00Z`).lte("inicio", `${dias[dias.length - 1]}T23:59:59-03:00`).order("inicio"),
+    d.from("tarefas").select("data_publicacao").gte("data_publicacao", dias[0]).lte("data_publicacao", dias[dias.length - 1]),
+  ]);
   let q = d.from("compromissos").select("*,cliente:clientes(nome,whatsapp),marca:marcas(nome)").order("inicio", { ascending: !sp.antigos });
   q = sp.antigos ? q.lt("inicio", hojeISO()).limit(50) : q.gte("inicio", hojeISO());
   const base = await baseUrl();
@@ -25,14 +45,57 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
 
   return (
     <>
-      <div className="row between">
-        <h1>Agenda</h1>
-        <a href={sp.antigos ? "/painel/agenda" : "/painel/agenda?antigos=1"} className="btn sec">{sp.antigos ? "Ver próximos" : "Ver anteriores"}</a>
+      <div className="titulo">
+        <div><p className="data">{nomeMes(mes)}</p><h1>Agenda</h1></div>
+        <div className="row">
+          <a className="icone-btn" href={`/painel/agenda?mes=${mudaMes(-1)}`} aria-label="Mês anterior"><ChevronLeft /></a>
+          <form className="row" style={{ gap: 6 }}><input type="month" name="mes" defaultValue={mes} style={{ width: 200 }} /><button className="btn sec sm">Ver</button></form>
+          <a className="icone-btn" href={`/painel/agenda?mes=${mudaMes(1)}`} aria-label="Próximo mês"><ChevronRight /></a>
+          {mes !== mesAtual() && <a className="btn sec sm" href="/painel/agenda">Hoje</a>}
+          <Janela titulo="Novo compromisso" botao={<><Plus />Novo</>}>
+            <NovoForm clientes={clientes || []} marcas={marcas || []} />
+          </Janela>
+        </div>
       </div>
+
+      <section className="card cal-card">
+        <div className="cal">
+          {["seg", "ter", "qua", "qui", "sex", "sáb", "dom"].map((n) => <div key={n} className="cal-sem">{n}</div>)}
+          {dias.map((dia) => {
+            const evs = (doMes || []).filter((c: any) => diaSP(c.inicio) === dia);
+            const nPosts = (postsMes || []).filter((t: any) => t.data_publicacao === dia).length;
+            return (
+              <div key={dia} className={`cal-dia ${dia.slice(0, 7) !== mes ? "fora" : ""} ${dia === hoje ? "hoje" : ""}`}>
+                <div className="cal-n"><b>{Number(dia.slice(8, 10))}</b>{nPosts > 0 && <a href={`/painel?dia=${dia}`} className="cal-posts" title={`${nPosts} post(s) neste dia`}>{nPosts} post{nPosts > 1 ? "s" : ""}</a>}</div>
+                {evs.map((c: any) => {
+                  const I = ICONE[c.tipo] || Users;
+                  return (
+                    <Janela key={c.id} titulo={c.titulo} className={`cal-ev ${c.realizado ? "feito" : ""}`} botao={<span style={{ ["--e" as any]: COR[c.tipo] }} className="cal-ev-in"><I size={12} />{horaBR(c.inicio)} {c.cliente?.nome || c.titulo}</span>}>
+                      <div className="stack" style={{ gap: 10 }}>
+                        <div className="row" style={{ gap: 8 }}><span className="tag" style={{ background: "rgba(255,255,255,.08)", color: COR[c.tipo] }}><I size={12} /> {TIPOS[c.tipo]}</span>{c.realizado && <span className="tag ok">Realizado</span>}</div>
+                        <p><b>{dataBR(c.inicio, { weekday: "long", day: "2-digit", month: "long" })}</b> às {horaBR(c.inicio)}</p>
+                        {c.cliente && <p>{c.cliente.nome}{c.marca ? ` › ${c.marca.nome}` : ""}</p>}
+                        {c.local && <p className="row" style={{ gap: 6 }}><MapPin size={14} />{c.local}</p>}
+                        {c.link && <a href={c.link} target="_blank" className="row" style={{ gap: 6 }}><Link2 size={14} />Abrir link</a>}
+                        {c.observacoes && <p className="muted">{c.observacoes}</p>}
+                        <div className="row" style={{ gap: 6 }}>
+                          <a className="btn zap sm" target="_blank" href={waLink(c.cliente?.whatsapp, `Oi! Confirmando: ${c.titulo} em ${dataBR(c.inicio, { weekday: "long", day: "2-digit", month: "2-digit" })} às ${horaBR(c.inicio)}${c.local ? `, em ${c.local}` : ""}${c.link ? `. Link: ${c.link}` : ""} 💜`)}>Confirmar no WhatsApp</a>
+                          <form action={marcarRealizado}><input type="hidden" name="id" value={c.id} /><input type="hidden" name="valor" value={c.realizado ? "0" : "1"} /><button className="btn sec sm">{c.realizado ? "Realizado ✓" : "Marcar realizado"}</button></form>
+                          <form action={apagar}><input type="hidden" name="tabela" value="compromissos" /><input type="hidden" name="id" value={c.id} /><input type="hidden" name="volta" value={`/painel/agenda?mes=${mes}`} /><Confirm /></form>
+                        </div>
+                      </div>
+                    </Janela>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+        <div className="legenda"><span><i style={{ background: COR.gravacao }} />Gravação</span><span><i style={{ background: COR.reuniao }} />Reunião</span><span><i style={{ background: COR.call }} />Call</span><span><i style={{ background: "rgba(255,255,255,.25)" }} />posts do dia (abre o Dia a dia)</span></div>
+      </section>
       {!google && <p className="tag warn" style={{ alignSelf: "flex-start" }}>Google Agenda ainda não conectado: os links funcionam, mas sem conferir sua agenda e sem criar o evento. Conecte em Configurações.</p>}
 
-      <section className="card">
-        <h2>Links de agendamento</h2>
+      <Dobra titulo="Links de agendamento" icone={<Link2 />} resumo={<span className="tag">{(tipos || []).length}</span>}>
         <p className="muted">Mande pelo WhatsApp. A pessoa escolhe um horário livre, e o evento entra na sua agenda e na dela. Para clientes, use o botão "Agendar" na ficha do cliente: o link já vai com o nome dele.</p>
         {(tipos || []).map((t) => (
           <div key={t.id} className="linha-item" style={{ flexWrap: "wrap" }}>
@@ -65,9 +128,10 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
             </div>
           </div>
         ))}
-      </section>
+      </Dobra>
 
-      <section className="card">
+      <Dobra titulo={sp.antigos ? "Compromissos anteriores" : "Lista dos próximos"} icone={<List />} resumo={<span className="tag">{(comps || []).length}</span>}>
+        <a href={sp.antigos ? "/painel/agenda" : "/painel/agenda?antigos=1"} className="btn sec sm" style={{ alignSelf: "flex-start" }}>{sp.antigos ? "Ver próximos" : "Ver anteriores"}</a>
         <div className="tablebox">
           <table>
             <thead><tr><th>Quando</th><th>Tipo</th><th>Compromisso</th><th>Cliente</th><th>Local / link</th><th></th></tr></thead>
@@ -92,15 +156,18 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
             </tbody>
           </table>
         </div>
-      </section>
+      </Dobra>
+    </>
+  );
+}
 
-      <section className="card">
-        <h2>Novo compromisso</h2>
+function NovoForm({ clientes, marcas }: { clientes: any[]; marcas: any[] }) {
+  return (
         <form action={criarCompromisso} className="form">
           <label>Tipo<select name="tipo"><option value="gravacao">Gravação</option><option value="reuniao">Reunião</option><option value="call">Call de atendimento</option></select></label>
           <label>Título<input name="titulo" required placeholder="Gravação mensal" /></label>
-          <label>Cliente<select name="cliente_id" required defaultValue=""><option value="" disabled>Escolha</option>{(clientes || []).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></label>
-          <label>Marca / escola<select name="marca_id" defaultValue=""><option value="">—</option>{(marcas || []).map((m) => <option key={m.id} value={m.id}>{(clientes || []).find((c) => c.id === m.cliente_id)?.nome} › {m.nome}</option>)}</select></label>
+          <label>Cliente<select name="cliente_id" required defaultValue=""><option value="" disabled>Escolha</option>{clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></label>
+          <label>Marca / escola<select name="marca_id" defaultValue=""><option value="">—</option>{marcas.map((m) => <option key={m.id} value={m.id}>{clientes.find((c) => c.id === m.cliente_id)?.nome} › {m.nome}</option>)}</select></label>
           <label>Data<input type="date" name="data" required /></label>
           <label>Hora<input type="time" name="hora" defaultValue="09:00" /></label>
           <label>Local<input name="local" placeholder="Endereço" /></label>
@@ -110,7 +177,5 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
           <label style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><input type="checkbox" name="convidar" defaultChecked /> Mandar convite para o e-mail do cliente</label>
           <button className="btn">Salvar</button>
         </form>
-      </section>
-    </>
   );
 }
