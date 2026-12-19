@@ -10,9 +10,7 @@ export default async function Entrar({ searchParams }: { searchParams: Promise<{
   return (
     <div className="entrada">
       <div className="lado">
-        <div className="brandmark"><MarcaRhema tamanho={26} icone={34} /></div>
-        <h1>Seu conteúdo, em dia.</h1>
-        <p className="muted" style={{ maxWidth: 360 }}>Aprove posts, acompanhe a agenda e veja seu financeiro num lugar só.</p>
+        <div className="entrada-marca"><MarcaRhema tamanho={64} icone={92} /></div>
       </div>
       <div className="form-lado">
         <form action={entrarComCodigo} className="card login">

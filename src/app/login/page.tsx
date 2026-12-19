@@ -1,3 +1,4 @@
+import MarcaRhema from "@/components/MarcaRhema";
 import { entrarComSenha, enviarCodigo, criarSenhaComCodigo } from "./actions";
 
 const ERROS: Record<string, string> = {
@@ -17,9 +18,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
   return (
     <div className="entrada">
       <div className="lado">
-        <div className="brandmark">Rhema</div>
-        <h1>Bom trabalho hoje.</h1>
-        <p className="muted" style={{ maxWidth: 360 }}>Produção, clientes e financeiro da agência.</p>
+        <div className="entrada-marca"><MarcaRhema tamanho={64} icone={92} /></div>
       </div>
       <div className="form-lado">
         {sp.modo !== "senha-nova" ? (
