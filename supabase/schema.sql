@@ -539,3 +539,6 @@ alter table tarefas add column if not exists etiqueta text;
 -- Meta de faturamento por ano: {"2026": 60000, "2027": 200000}
 alter table config add column if not exists metas_ano jsonb default '{}'::jsonb;
 update config set metas_ano = coalesce(metas_ano, '{}'::jsonb) || jsonb_build_object('2026', 60000, '2027', coalesce(meta_anual, 200000)) where id = 1;
+
+-- Pasta de exportação de cada post (onde o editor salva o vídeo editado). drive_url = pasta do material para editar.
+alter table tarefas add column if not exists pasta_exportar text;

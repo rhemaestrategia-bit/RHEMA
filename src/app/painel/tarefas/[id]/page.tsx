@@ -75,8 +75,9 @@ export default async function Tarefa({ params, searchParams }: { params: Promise
           <label>Briefing ou roteiro<textarea name="briefing" rows={5} defaultValue={t.briefing || ""} placeholder="O que precisa ter no vídeo, falas, referências..." /></label>
           <label>Legenda <span className="apagado">(o cliente vê na aprovação)</span><textarea name="legenda" rows={5} defaultValue={t.legenda || ""} /></label>
           <div className="form">
-            <label>Pasta no Drive<input name="drive_url" defaultValue={t.drive_url || ""} placeholder="https://drive.google.com/..." /></label>
-            <label>Arquivo editado<input name="arquivo_url" defaultValue={t.arquivo_url || ""} placeholder="Link do vídeo final" /></label>
+            <label>1 · Material para editar (pasta do Drive)<input name="drive_url" defaultValue={t.drive_url || ""} placeholder="https://drive.google.com/..." /></label>
+            <label>2 · Pasta de exportação (onde salvar o editado)<input name="pasta_exportar" defaultValue={t.pasta_exportar || ""} placeholder="https://drive.google.com/..." /></label>
+            <label className="wide">3 · Link do vídeo final (o editor coloca ao entregar)<input name="arquivo_url" defaultValue={t.arquivo_url || ""} placeholder="Link do vídeo final" /></label>
           </div>
           <label>Recado para a equipe <span className="apagado">(vai para o histórico)</span><textarea name="nota" rows={2} /></label>
           <button className="btn">Salvar</button>

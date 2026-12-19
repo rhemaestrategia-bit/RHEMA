@@ -178,7 +178,7 @@ async function pastaCliente(clienteId: string) {
 }
 
 // Cria Cliente / AAAA-MM / Peça com Bruto e Editado. Devolve o link da pasta da peça.
-export async function pastaDaTarefa(t: { cliente_id: string; titulo: string; data_publicacao?: string | null }, cacheMes: Map<string, string> = new Map()) {
+export async function pastaDaTarefa(t: { cliente_id: string; titulo: string; data_publicacao?: string | null }, cacheMes: Map<string, string> = new Map()): Promise<{ url: string; material: string; exportar: string | null } | null> {
   try {
     const cli = await pastaCliente(t.cliente_id);
     if (!cli) return null;
@@ -191,11 +191,11 @@ export async function pastaDaTarefa(t: { cliente_id: string; titulo: string; dat
       pm = p.id;
       cacheMes.set(chave, pm);
     }
-    const peca = await criarPasta(t.titulo, pm);
+    const peca = (await acharPasta(t.titulo, pm)) || (await criarPasta(t.titulo, pm));
     if (!peca) return null;
-    await criarPasta("Bruto", peca.id);
-    await criarPasta("Editado", peca.id);
-    return peca.url;
+    const bruto = (await acharPasta("Material para editar", peca.id)) || (await criarPasta("Material para editar", peca.id));
+    const editado = (await acharPasta("Exportar aqui (editado)", peca.id)) || (await criarPasta("Exportar aqui (editado)", peca.id));
+    return { url: peca.url, material: bruto?.url || peca.url, exportar: editado?.url || null };
   } catch (e) {
     console.error("drive", e);
     return null;

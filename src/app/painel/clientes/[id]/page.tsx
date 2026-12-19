@@ -1,3 +1,4 @@
+import Cronograma from "./Cronograma";
 import { notFound } from "next/navigation";
 import { CampoMes, CampoData } from "@/components/Campos";
 import { db } from "@/lib/db";
@@ -19,7 +20,7 @@ import { ETAPAS } from "@/lib/format";
 
 const STATUS_CONTRATO: Record<string, string> = { rascunho: "Rascunho", ativo: "Ativo", assinado: "Assinado", concluido: "Concluído", cancelado: "Cancelado" };
 
-export default async function Cliente({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; erro?: string; ano?: string; gerou?: string }> }) {
+export default async function Cliente({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; erro?: string; ano?: string; gerou?: string; mes?: string; salvo?: string }> }) {
   const sp = await searchParams;
   const aba = sp.aba || (sp.erro ? "acesso" : "visao");
   const { id } = await params;
@@ -75,7 +76,7 @@ export default async function Cliente({ params, searchParams }: { params: Promis
         </div>
       </div>
       <nav className="subtabs">
-        {([["visao", "Mês atual"], ["conteudo", "Grade e marcas"], ["contratos", "Contratos e dados"], ["acesso", "Acesso e agenda"]] as const).map(([k, n]) => <a key={k} href={`/painel/clientes/${c.id}?aba=${k}`} className={aba === k ? "on" : ""}>{n}</a>)}
+        {([["visao", "Mês atual"], ["cronograma", "Cronograma"], ["conteudo", "Grade e marcas"], ["contratos", "Contratos e dados"], ["acesso", "Acesso e agenda"]] as const).map(([k, n]) => <a key={k} href={`/painel/clientes/${c.id}?aba=${k}`} className={aba === k ? "on" : ""}>{n}</a>)}
       </nav>
 
       {aba === "visao" && (
@@ -125,6 +126,7 @@ export default async function Cliente({ params, searchParams }: { params: Promis
         </>
       )}
 
+      {aba === "cronograma" && <Cronograma c={c} mes={/^\d{4}-\d{2}$/.test(sp.mes || "") ? sp.mes! : (mesAtual() < "2027-01" ? "2027-01" : mesAtual())} marcas={marcas || []} grade={grade || []} sp={sp as any} />}
       {aba === "conteudo" && (
         <>
       <section className="card">

@@ -233,9 +233,9 @@ async function gerarMes(cliente_id: string, mes: string, comPasta: boolean, apar
   if (comPasta) {
     const cacheMes = new Map<string, string>();
     for (const t of criadas || []) {
-      const url = await pastaDaTarefa(t, cacheMes);
-      if (url) await d.from("tarefas").update({ drive_url: url }).eq("id", t.id);
-      else break; // Drive não conectado
+      const r = await pastaDaTarefa(t, cacheMes);
+      if (!r) break; // Drive não conectado
+      await guardarPastas(t.id, r);
     }
   }
   return novas.length;
@@ -301,6 +301,12 @@ export async function salvarNF(fd: FormData) {
 }
 
 // ---------- Tarefas ----------
+/** Grava as duas pastas do post: material (drive_url) e exportação (pasta_exportar, se a coluna existir). */
+async function guardarPastas(id: string, r: { material: string; exportar: string | null }) {
+  await db().from("tarefas").update({ drive_url: r.material }).eq("id", id);
+  if (r.exportar) await db().from("tarefas").update({ pasta_exportar: r.exportar }).eq("id", id);
+}
+
 export async function criarTarefa(fd: FormData) {
   const p = await requireAdmin();
   const { data } = await db()
@@ -324,8 +330,8 @@ export async function criarTarefa(fd: FormData) {
     .single();
   if (data) {
     if (!s(fd, "drive_url")) {
-      const url = await pastaDaTarefa({ cliente_id: s(fd, "cliente_id")!, titulo: s(fd, "titulo")!, data_publicacao: s(fd, "data_publicacao") });
-      if (url) await db().from("tarefas").update({ drive_url: url }).eq("id", data.id);
+      const r = await pastaDaTarefa({ cliente_id: s(fd, "cliente_id")!, titulo: s(fd, "titulo")!, data_publicacao: s(fd, "data_publicacao") });
+      if (r) await guardarPastas(data.id, r);
     }
     await evento(data.id, p.nome || p.email, "criada");
     await avisarTarefa(data.id, null, s(fd, "editor_id"));
@@ -362,6 +368,7 @@ export async function salvarTarefa(fd: FormData) {
     .eq("id", id);
   // Campos do calendário do cliente (separados: se a coluna ainda não existir, o resto salva igual)
   if (fd.has("categoria")) await d.from("tarefas").update({ categoria: s(fd, "categoria"), detalhe: s(fd, "detalhe"), etiqueta: s(fd, "etiqueta") }).eq("id", id);
+  if (fd.has("pasta_exportar")) await d.from("tarefas").update({ pasta_exportar: s(fd, "pasta_exportar") }).eq("id", id);
   if (antes && etapa && antes.etapa !== etapa) await evento(id, p.nome || p.email, "etapa", `→ ${etapa}`);
   const ed = s(fd, "editor_id");
   await avisarTarefa(id, antes?.etapa !== etapa ? etapa : null, ed && ed !== antes?.editor_id ? ed : null);
@@ -715,4 +722,70 @@ export async function removerPixImagem() {
   if (nomes.length) await d.storage.from("logos").remove(nomes);
   revalidatePath("/app/financeiro");
   redirect("/painel/config");
+}
+
+
+// ---------- Cronograma do cliente (montado post por post) ----------
+const linkOk = (v: string | null) => !v || /^https?:\/\//.test(v);
+
+/** Salva um post do cronograma: data, formato, tema, textos do calendário e as pastas do Drive. */
+export async function salvarPostCronograma(fd: FormData) {
+  await requireAdmin();
+  const id = s(fd, "id")!;
+  const cliente = s(fd, "cliente_id")!;
+  const mes = s(fd, "mes") || "";
+  const material = s(fd, "drive_url"), exportar = s(fd, "pasta_exportar");
+  if (!linkOk(material) || !linkOk(exportar)) redirect(`/painel/clientes/${cliente}?aba=cronograma&mes=${mes}&erro=link#p-${id}`);
+  const d = db();
+  await d.from("tarefas").update({
+    data_publicacao: s(fd, "data_publicacao"),
+    formato: s(fd, "formato"),
+    titulo: s(fd, "titulo") || `${s(fd, "formato") || "Post"} · ${(s(fd, "data_publicacao") || "").slice(8, 10)}/${(s(fd, "data_publicacao") || "").slice(5, 7)}`,
+    marca_id: s(fd, "marca_id") ?? undefined,
+    briefing: s(fd, "briefing"),
+    drive_url: material,
+  }).eq("id", id);
+  await d.from("tarefas").update({ categoria: s(fd, "categoria"), detalhe: s(fd, "detalhe"), etiqueta: s(fd, "etiqueta") }).eq("id", id);
+  await d.from("tarefas").update({ pasta_exportar: exportar }).eq("id", id);
+  revalidatePath(`/painel/clientes/${cliente}`);
+  revalidatePath("/painel/producao");
+  redirect(`/painel/clientes/${cliente}?aba=cronograma&mes=${mes}&salvo=${id}#p-${id}`);
+}
+
+/** Novo post avulso no cronograma do cliente. */
+export async function criarPostCronograma(fd: FormData) {
+  const p = await requireAdmin();
+  const cliente = s(fd, "cliente_id")!;
+  const dataPub = s(fd, "data_publicacao")!;
+  const formato = s(fd, "formato") || "Post";
+  const d = db();
+  const { data: cli } = await d.from("clientes").select("etapa_inicial").eq("id", cliente).single();
+  const prazo = new Date(dataPub + "T12:00:00Z"); prazo.setUTCDate(prazo.getUTCDate() - 2);
+  const titulo = s(fd, "titulo") || `${formato} · ${dataPub.slice(8, 10)}/${dataPub.slice(5, 7)}`;
+  const { data } = await d.from("tarefas").insert({ cliente_id: cliente, marca_id: s(fd, "marca_id"), titulo, formato, data_publicacao: dataPub, prazo: prazo.toISOString().slice(0, 10), etapa: cli?.etapa_inicial || "roteiro" }).select("id").single();
+  if (data) { await evento(data.id, p.nome || p.email, "criada"); await avisarTarefa(data.id, null, null); }
+  revalidatePath(`/painel/clientes/${cliente}`);
+  redirect(`/painel/clientes/${cliente}?aba=cronograma&mes=${dataPub.slice(0, 7)}${data ? `#p-${data.id}` : ""}`);
+}
+
+/** Cria no Drive (conta da Rhema) as pastas do post: Material para editar e Exportar aqui. */
+export async function criarPastasPost(fd: FormData) {
+  await requireAdmin();
+  const id = s(fd, "id")!;
+  const cliente = s(fd, "cliente_id")!;
+  const mes = s(fd, "mes") || "";
+  const { data: t } = await db().from("tarefas").select("id,cliente_id,titulo,data_publicacao").eq("id", id).single();
+  const r = t ? await pastaDaTarefa(t) : null;
+  if (r) await guardarPastas(id, r);
+  redirect(`/painel/clientes/${cliente}?aba=cronograma&mes=${mes}${r ? "" : "&erro=drive"}#p-${id}`);
+}
+
+/** Gera os posts da grade semanal para um mês e já cria as pastas no Drive (se estiver conectado). */
+export async function gerarMesCronograma(fd: FormData) {
+  await requireAdmin();
+  const cliente = s(fd, "cliente_id")!;
+  const mes = s(fd, "mes") || mesAtual();
+  const n = await gerarMes(cliente, mes, true);
+  revalidatePath("/painel/producao");
+  redirect(`/painel/clientes/${cliente}?aba=cronograma&mes=${mes}&gerou=${n}`);
 }

@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/session";
 import { brl, dataBR, hojeISO, limitesMes, mesAtual, nomeMes } from "@/lib/format";
 import { listaCores } from "@/components/IdentidadeMarca";
+import { Palette, FolderInput } from "lucide-react";
 import IdentidadeMarca from "@/components/IdentidadeMarca";
 import AtivarNotificacoes from "@/components/Notificacoes";
 import { CampoData } from "@/components/Campos";
@@ -32,7 +33,7 @@ export default async function Editor({ searchParams }: { searchParams: Promise<{
   const { ini, prox } = limitesMes(mes);
   const [{ data: ed }, { data: todas }, { data: valores }] = await Promise.all([
     d.from("perfis").select("id,nome,email").eq("id", editorId).maybeSingle(),
-    d.from("tarefas").select("id,titulo,formato,tipo_edicao,etapa,prazo,data_publicacao,drive_url,arquivo_url,briefing,editado_em,valor_editor,cliente_id,cliente:clientes(nome),marca:marcas(nome,cores,logo_url,drive_url,ficha,fonte_titulo,fonte_texto)").eq(previa ? "cliente_id" : "editor_id", previa || editorId).or(`and(prazo.gte.${ini},prazo.lt.${prox}),and(prazo.is.null,data_publicacao.gte.${ini},data_publicacao.lt.${prox}),and(editado_em.is.null,prazo.lt.${ini})`),
+    d.from("tarefas").select("*,cliente:clientes(nome),marca:marcas(nome,cores,logo_url,drive_url,ficha,fonte_titulo,fonte_texto)").eq(previa ? "cliente_id" : "editor_id", previa || editorId).or(`and(prazo.gte.${ini},prazo.lt.${prox}),and(prazo.is.null,data_publicacao.gte.${ini},data_publicacao.lt.${prox}),and(editado_em.is.null,prazo.lt.${ini})`),
     d.from("valores_editor").select("*").eq("editor_id", editorId),
   ]);
   const valoresUsados = previa && !(valores || []).length ? [{ editor_id: editorId, formato: "padrao", valor: 30 }, { editor_id: editorId, formato: "podcast", valor: 70 }, { editor_id: editorId, formato: "corte", valor: 20 }] : valores || [];
@@ -50,7 +51,6 @@ export default async function Editor({ searchParams }: { searchParams: Promise<{
 
   const Cartao = ({ t }: { t: any }) => {
     const cor = listaCores(t.marca?.cores)[0] || "#a78bfa";
-    const pasta = t.drive_url || t.marca?.drive_url;
     const ok = feita(t);
     return (
       <div className={`ed-card ${ok ? "ok" : t.etapa === "ajuste" ? "ajuste" : dia(t) < hoje ? "atraso" : ""}`}>
@@ -62,8 +62,12 @@ export default async function Editor({ searchParams }: { searchParams: Promise<{
         <span className="ed-meta">{nomeTipo(tipoEdicao(t))} · {brl(valor(t))}</span>
         <span className="ed-meta">Entrega {dataBR(dia(t), { day: "2-digit", month: "2-digit" })}{t.data_publicacao && t.data_publicacao !== dia(t) ? ` · Pub ${dataBR(t.data_publicacao, { day: "2-digit", month: "2-digit" })}` : ""}</span>
         {t.briefing && <details><summary className="ed-meta" style={{ cursor: "pointer" }}>Briefing</summary><p style={{ whiteSpace: "pre-wrap", fontSize: 12 }}>{t.briefing}</p></details>}
-        {t.marca && (t.marca.cores || t.marca.fonte_titulo || t.marca.ficha) && <details><summary className="ed-meta" style={{ cursor: "pointer" }}>Identidade da marca</summary><IdentidadeMarca m={t.marca} compacta /></details>}
-        {pasta ? <a className="ed-link" href={pasta} target="_blank"><FolderOpen size={14} />Pasta do vídeo no Drive</a> : <span className="ed-meta">Sem pasta do Drive ainda</span>}
+        <div className="ed-pastas">
+          {t.drive_url ? <a className="ed-link" href={t.drive_url} target="_blank"><FolderOpen size={14} />1 · Material para editar</a> : <span className="ed-meta falta">1 · Material ainda não foi colocado</span>}
+          {t.marca?.drive_url ? <a className="ed-link" href={t.marca.drive_url} target="_blank"><Palette size={14} />2 · Identidade da marca</a> : <span className="ed-meta">2 · Sem link da identidade</span>}
+          {t.pasta_exportar ? <a className="ed-link verde" href={t.pasta_exportar} target="_blank"><FolderInput size={14} />3 · Exportar aqui</a> : <span className="ed-meta falta">3 · Pasta de exportação não definida</span>}
+        </div>
+        {t.marca && (t.marca.cores || t.marca.fonte_titulo || t.marca.ficha) && <details><summary className="ed-meta" style={{ cursor: "pointer" }}>Cores e fontes</summary><IdentidadeMarca m={t.marca} compacta /></details>}
         {ok ? (
           <>
             {t.arquivo_url && <a className="ed-link verde" href={t.arquivo_url} target="_blank"><CheckCircle2 size={14} />Vídeo final no Drive</a>}

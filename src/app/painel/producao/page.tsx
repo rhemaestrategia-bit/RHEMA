@@ -76,7 +76,8 @@ export default async function Producao({ searchParams }: { searchParams: Promise
         <h1>Produção</h1>
         <div className="row">
         <a className="btn sec" href="/painel/producao/programados"><CalendarClock />Programados</a>
-        <Janela titulo="Nova peça" abrir={!!sp.nova} aoFechar={sp.nova ? "/painel/producao" : undefined} botao={<><Plus />Nova peça</>}>
+        <Janela titulo="Novo post avulso" abrir={!!sp.nova} aoFechar={sp.nova ? "/painel/producao" : undefined} botao={<><Plus />Novo post</>}>
+          <p className="muted" style={{ marginTop: 0 }}>Para montar o mês inteiro com as pastas de cada post, use <b>Clientes → cliente → Cronograma</b>. Aqui é só para um post solto.</p>
           <form action={criarTarefa} className="form">
             <label>Cliente
               <select name="cliente_id" required defaultValue={sp.cliente || ""}>
