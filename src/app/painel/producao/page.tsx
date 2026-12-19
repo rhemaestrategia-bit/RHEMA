@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { ETAPAS, hojeISO, corCliente, iniciais } from "@/lib/format";
 import Quadro, { type Card } from "@/components/Quadro";
 import Janela from "@/components/Janela";
-import Avatar from "@/components/Avatar";
+import Seletor from "@/components/Seletor";
 import { Plus } from "lucide-react";
 import { criarTarefa, moverEtapa } from "../actions";
 
@@ -90,17 +90,12 @@ export default async function Producao({ searchParams }: { searchParams: Promise
       </div>
 
       <div className="stack" style={{ gap: 10 }}>
-        <nav className="chips" aria-label="Filtrar por cliente">
-          <a href={url({ cliente: undefined })} className={`chip sem-av ${!sp.cliente ? "on" : ""}`}>Todos</a>
-          {(clientes || []).map((c) => (
-            <a key={c.id} href={url({ cliente: c.id })} className={`chip ${sp.cliente === c.id ? "on" : ""}`} style={{ ["--c" as any]: corCliente(c) }}>
-              <Avatar c={c} size={24} />{c.nome}
-            </a>
-          ))}
-        </nav>
-        <nav className="subtabs">
-          {FILTROS.map(([k, nome]) => <a key={k} href={url({ f: k || undefined })} className={(sp.f || "") === k ? "on" : ""}>{nome}</a>)}
-        </nav>
+        <div className="row" style={{ gap: 10 }}>
+          <Seletor clientes={clientes || []} atual={sp.cliente} href={(id) => url({ cliente: id })} />
+          <nav className="subtabs">
+            {FILTROS.map(([k, nome]) => <a key={k} href={url({ f: k || undefined })} className={(sp.f || "") === k ? "on" : ""}>{nome}</a>)}
+          </nav>
+        </div>
       </div>
 
       <Quadro cards={cards} etapas={ETAPAS} mover={moverEtapa} />

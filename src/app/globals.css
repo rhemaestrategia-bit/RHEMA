@@ -325,3 +325,30 @@ dialog.janela .jb { padding: 20px; }
 .feed .post .st { position: absolute; right: 6px; bottom: 6px; width: 10px; height: 10px; border-radius: 99px; z-index: 1; box-shadow: 0 0 0 2px rgba(0,0,0,.4); }
 .feed .post svg { width: 26px; height: 26px; opacity: .8; }
 .feed .post .fmt { font-size: 11px; color: var(--suave); }
+
+/* Seletor de cliente */
+.seletor { position: relative; }
+.seletor > summary { list-style: none; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; min-height: 40px; border-radius: 999px; background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1px var(--linha-forte); color: #fff; font-weight: 600; font-size: 14px; cursor: pointer; user-select: none; }
+.seletor > summary::-webkit-details-marker { display: none; }
+.seletor > summary > span:only-of-type { padding-left: 6px; }
+.seletor[open] > summary { box-shadow: inset 0 0 0 1px var(--lavanda); }
+.seletor .menu { position: absolute; z-index: 40; top: calc(100% + 6px); left: 0; min-width: 260px; max-height: 60vh; overflow-y: auto; background: var(--ameixa); border: 1px solid var(--linha-forte); border-radius: var(--r-md); padding: 6px; box-shadow: 0 20px 50px rgba(0,0,0,.5); display: flex; flex-direction: column; }
+.seletor .menu a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; color: var(--suave); font-size: 14px; font-weight: 600; }
+.seletor .menu a:hover { background: rgba(255,255,255,.06); color: #fff; }
+.seletor .menu a.on { color: #fff; background: rgba(139, 92, 246, .18); }
+.seletor .menu a svg { margin-left: auto; color: var(--lavanda); }
+
+/* Campanhas */
+.camp-status { width: 9px; height: 9px; border-radius: 99px; display: inline-block; flex: none; }
+.destaque-camp { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.destaque-camp > div { border-radius: var(--r-md); padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.destaque-camp .bom { background: var(--menta-fundo); border: 1px solid rgba(126,226,184,.3); }
+.destaque-camp .alerta { background: var(--ambar-fundo); border: 1px solid rgba(255,200,87,.3); }
+.anuncios { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.anuncios .ad { background: rgba(0,0,0,.22); border: 1px solid var(--linha); border-radius: var(--r-md); overflow: hidden; display: flex; flex-direction: column; }
+.anuncios .ad .img { aspect-ratio: 1; background: var(--ameixa-2); display: grid; place-items: center; color: var(--apagado); }
+.anuncios .ad img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.anuncios .ad .info { padding: 10px; display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+.dias { display: flex; align-items: flex-end; gap: 2px; height: 110px; }
+.dias div { flex: 1; background: linear-gradient(180deg, #5ecbff, rgba(94,203,255,.35)); border-radius: 3px 3px 0 0; min-height: 2px; position: relative; }
+.dias div.sem { background: rgba(255,255,255,.06); }

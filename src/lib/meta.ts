@@ -91,3 +91,82 @@ export async function sincronizarMes(mes: string) {
   await d.from("config").update({ meta_sincronizado_em: new Date().toISOString() }).eq("id", 1);
   return resultado;
 }
+
+const OBJETIVOS: Record<string, string> = {
+  OUTCOME_LEADS: "Leads", OUTCOME_ENGAGEMENT: "Engajamento", OUTCOME_TRAFFIC: "Tráfego", OUTCOME_AWARENESS: "Reconhecimento",
+  OUTCOME_SALES: "Vendas", OUTCOME_APP_PROMOTION: "App", LEAD_GENERATION: "Leads", MESSAGES: "Mensagens", LINK_CLICKS: "Tráfego",
+  POST_ENGAGEMENT: "Engajamento", REACH: "Alcance", BRAND_AWARENESS: "Reconhecimento", CONVERSIONS: "Conversões", VIDEO_VIEWS: "Visualizações",
+};
+export const nomeObjetivo = (o?: string) => (o ? OBJETIVOS[o] || o.replace("OUTCOME_", "").toLowerCase() : "—");
+
+export type Campanha = {
+  id: string; nome: string; status: string; objetivo: string; orcamento: number | null; tipoOrcamento: "dia" | "total" | null;
+  gasto: number; impressoes: number; alcance: number; cliques: number; ctr: number; cpc: number; cpm: number; frequencia: number;
+  leads: number; conversas: number; resultados: number; custoResultado: number; rotuloResultado: string;
+};
+
+/** Campanhas de uma conta no período, com os números de cada uma. */
+export async function campanhasDoPeriodo(contaId: string, desde: string, ate: string): Promise<Campanha[]> {
+  const act = `act_${contaId.replace(/^act_/, "")}`;
+  const [lista, ins] = await Promise.all([
+    todas(`${act}/campaigns`, { fields: "name,effective_status,objective,daily_budget,lifetime_budget", limit: "200" }),
+    todas(`${act}/insights`, {
+      level: "campaign",
+      fields: "campaign_id,campaign_name,objective,spend,impressions,reach,inline_link_clicks,ctr,cpc,cpm,frequency,actions",
+      time_range: JSON.stringify({ since: desde, until: ate }),
+    }),
+  ]);
+  const porId = new Map(lista.map((c: any) => [c.id, c]));
+  const vistos = new Set<string>();
+  const out: Campanha[] = ins.map((i: any) => {
+    vistos.add(i.campaign_id);
+    const c: any = porId.get(i.campaign_id) || {};
+    const leads = somaAcao(i.actions, ["lead", "onsite_conversion.lead_grouped", "offsite_conversion.fb_pixel_lead"]);
+    const conversas = somaAcao(i.actions, ["onsite_conversion.messaging_conversation_started_7d"]);
+    const obj = c.objective || i.objective;
+    const cliques = Number(i.inline_link_clicks || 0);
+    const engaj = somaAcao(i.actions, ["post_engagement"]);
+    let resultados = leads + conversas, rotulo = conversas > leads ? "conversas" : "leads";
+    if (!resultados) {
+      if (/TRAFFIC|LINK_CLICKS/.test(obj || "")) { resultados = cliques; rotulo = "cliques"; }
+      else if (/ENGAGEMENT/.test(obj || "")) { resultados = engaj; rotulo = "engajamentos"; }
+      else if (/AWARENESS|REACH/.test(obj || "")) { resultados = Number(i.reach || 0); rotulo = "pessoas"; }
+    }
+    const gasto = Number(i.spend || 0);
+    return {
+      id: i.campaign_id, nome: i.campaign_name, status: c.effective_status || "—", objetivo: nomeObjetivo(obj),
+      orcamento: c.daily_budget ? Number(c.daily_budget) / 100 : c.lifetime_budget ? Number(c.lifetime_budget) / 100 : null,
+      tipoOrcamento: c.daily_budget ? "dia" : c.lifetime_budget ? "total" : null,
+      gasto, impressoes: Number(i.impressions || 0), alcance: Number(i.reach || 0), cliques, ctr: Number(i.ctr || 0), cpc: Number(i.cpc || 0),
+      cpm: Number(i.cpm || 0), frequencia: Number(i.frequency || 0), leads, conversas, resultados,
+      custoResultado: resultados ? gasto / resultados : 0, rotuloResultado: rotulo,
+    };
+  });
+  // Ativas que ainda não gastaram no período também aparecem
+  for (const c of lista as any[]) {
+    if (vistos.has(c.id) || c.effective_status !== "ACTIVE") continue;
+    out.push({ id: c.id, nome: c.name, status: c.effective_status, objetivo: nomeObjetivo(c.objective), orcamento: c.daily_budget ? Number(c.daily_budget) / 100 : c.lifetime_budget ? Number(c.lifetime_budget) / 100 : null, tipoOrcamento: c.daily_budget ? "dia" : c.lifetime_budget ? "total" : null, gasto: 0, impressoes: 0, alcance: 0, cliques: 0, ctr: 0, cpc: 0, cpm: 0, frequencia: 0, leads: 0, conversas: 0, resultados: 0, custoResultado: 0, rotuloResultado: "resultados" });
+  }
+  return out.sort((a, b) => (a.status === "ACTIVE" ? 0 : 1) - (b.status === "ACTIVE" ? 0 : 1) || b.gasto - a.gasto);
+}
+
+/** Gasto e resultados por dia no período (para o gráfico). */
+export async function gastoPorDia(contaId: string, desde: string, ate: string) {
+  const j = await todas(`act_${contaId.replace(/^act_/, "")}/insights`, { fields: "spend,actions", time_increment: "1", time_range: JSON.stringify({ since: desde, until: ate }) });
+  return j.map((d: any) => ({ dia: d.date_start as string, gasto: Number(d.spend || 0), resultados: somaAcao(d.actions, ["lead", "onsite_conversion.lead_grouped", "onsite_conversion.messaging_conversation_started_7d"]) }));
+}
+
+/** Melhores anúncios do período (com miniatura). */
+export async function melhoresAnuncios(contaId: string, desde: string, ate: string) {
+  const act = `act_${contaId.replace(/^act_/, "")}`;
+  const ins = await todas(`${act}/insights`, { level: "ad", fields: "ad_id,ad_name,campaign_name,spend,inline_link_clicks,ctr,actions", time_range: JSON.stringify({ since: desde, until: ate }), sort: "spend_descending", limit: "30" });
+  const lista = ins.map((i: any) => {
+    const res = somaAcao(i.actions, ["lead", "onsite_conversion.lead_grouped", "onsite_conversion.messaging_conversation_started_7d"]);
+    return { id: i.ad_id, nome: i.ad_name, campanha: i.campaign_name, gasto: Number(i.spend || 0), cliques: Number(i.inline_link_clicks || 0), ctr: Number(i.ctr || 0), resultados: res, custo: res ? Number(i.spend || 0) / res : 0, thumb: null as string | null };
+  }).filter((a: any) => a.gasto > 0);
+  const top = lista.sort((a: any, b: any) => (a.custo || 1e9) - (b.custo || 1e9) || b.ctr - a.ctr).slice(0, 6);
+  await Promise.all(top.map(async (a: any) => {
+    try { const r = await graph(a.id, { fields: "creative{thumbnail_url,image_url}" }); a.thumb = r.creative?.image_url || r.creative?.thumbnail_url || null; } catch { /* sem miniatura */ }
+  }));
+  return top;
+}
