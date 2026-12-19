@@ -167,7 +167,22 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
                           return (
                             <div key={dia} className={`ag-dia ${dia === hoje ? "hoje" : ""}`}>
                               <span className="apagado">{dataBR(dia, { weekday: "short" }).replace(".", "")} {dia.slice(8, 10)}</span>
-                              {ps.map((t: any) => { const I = icone(t.formato); return <a key={t.id} href={`/painel/tarefas/${t.id}`} className={`item-ag st-${situacao([t])}`} title={`${t.titulo} · ${nomeSit[situacao([t])]}`}><I size={12} />{t.formato || "Post"}{numeros.get(t.id) && <b style={{ marginLeft: 4 }}>{numeros.get(t.id)}</b>}</a>; })}
+                              {(() => {
+                                // Um cartão por formato no dia: "Criativo · 17" em vez de 17 linhas
+                                const grupos = new Map<string, any[]>();
+                                for (const t of ps as any[]) grupos.set(t.formato || "Post", [...(grupos.get(t.formato || "Post") || []), t]);
+                                return [...grupos.entries()].map(([f, lista]) => {
+                                  const I = icone(f); const st = situacao(lista);
+                                  const nums = lista.map((t) => numeros.get(t.id)).filter(Boolean) as string[];
+                                  const rot = lista.length === 1 ? (nums[0] || "") : `${lista.length} peças`;
+                                  return (
+                                    <a key={f} href={lista.length === 1 ? `/painel/tarefas/${lista[0].id}` : `/painel/producao?cliente=${c.id}`} className={`dia-peca st-${st}`} title={lista.map((t) => `${numeros.get(t.id) || ""} ${t.titulo}`).join("\n")}>
+                                      <span className="dp-f"><I size={13} />{f.replace(" (anúncio)", "")}</span>
+                                      {rot && <span className="dp-n">{rot}</span>}
+                                    </a>
+                                  );
+                                });
+                              })()}
                             </div>
                           );
                         })}
@@ -175,7 +190,7 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
                       {futuros.length > 0 && (
                         <div className="stack" style={{ gap: 4 }}>
                           <span className="apagado" style={{ fontSize: 12 }}>Até {dataBR(em30d, { day: "2-digit", month: "2-digit" })} · {futuros.length} post{futuros.length === 1 ? "" : "s"}</span>
-                          {futuros.slice(0, 40).map((t: any) => { const I = icone(t.formato); return (
+                          {[...futuros].sort((a: any, b: any) => a.data_publicacao.localeCompare(b.data_publicacao) || Number((numeros.get(a.id) || "0/").split("/")[0]) - Number((numeros.get(b.id) || "0/").split("/")[0])).slice(0, 40).map((t: any) => { const I = icone(t.formato); return (
                             <a key={t.id} href={`/painel/tarefas/${t.id}`} className="ag-item">
                               <b style={{ width: 52 }}>{dataBR(t.data_publicacao, { day: "2-digit", month: "2-digit" })}</b>
                               <I size={14} className="apagado" />

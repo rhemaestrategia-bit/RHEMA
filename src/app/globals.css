@@ -527,3 +527,10 @@ dialog.janela .jb { padding: 20px; }
 .pt-st.aprovar { color: #ffc857; } .pt-st.aprovar::before { background: #ffc857; }
 .pt-st.pronto { color: #7ee2b8; } .pt-st.pronto::before { background: #7ee2b8; }
 .num-mes { font-size: 11px; font-weight: 700; color: #c9a6f5; background: rgba(139,92,246,.16); border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
+.dia-peca { --e: rgba(255,255,255,.35); display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 8px; background: color-mix(in srgb, var(--e) 14%, transparent); border-left: 3px solid var(--e); color: #fff; min-width: 0; }
+.dia-peca:hover { color: #fff; filter: brightness(1.2); }
+.dia-peca.st-aprovar { --e: #ffc857; }
+.dia-peca.st-pronto { --e: #7ee2b8; }
+.dp-f { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dp-f svg { flex: none; }
+.dp-n { font-size: 11px; color: var(--suave); font-weight: 700; }
