@@ -134,3 +134,69 @@ export async function salvarIaPadrao(fd: FormData) {
   await db().from("config").update({ ia_padrao: String(fd.get("ia_padrao") || "claude") }).eq("id", 1);
   revalidatePath("/painel/config");
 }
+
+/** Resumo dos dados da Rhema para o assistente responder perguntas. */
+async function retratoRhema() {
+  const d = db();
+  const hoje = new Date().toISOString().slice(0, 10);
+  const mesHoje = hoje.slice(0, 7);
+  const mes = mesHoje < "2027-01" ? "2027-01" : mesHoje;
+  const { ini, prox } = limitesMes(mes);
+  const ano = mes.slice(0, 4);
+  const em14 = new Date(Date.now() + 14 * 864e5).toISOString();
+  const [{ data: cls }, { data: ts }, { data: comps }, { data: cobs }, { data: leads }, { data: conf }, { data: equipe }] = await Promise.all([
+    d.from("clientes").select("id,nome,tipo,status,valor_mensal,modalidade").neq("status", "encerrado").order("nome"),
+    d.from("tarefas").select("cliente_id,titulo,formato,etapa,data_publicacao,editor_id,drive_url,pasta_exportar").gte("data_publicacao", ini).lt("data_publicacao", prox),
+    d.from("compromissos").select("titulo,tipo,inicio,cliente:clientes(nome)").gte("inicio", new Date().toISOString()).lt("inicio", em14).order("inicio"),
+    d.from("cobrancas").select("valor,status,vencimento,competencia,descricao,cliente:clientes(nome)").gte("competencia", `${ano}-01-01`),
+    d.from("leads").select("nome,empresa,etapa,valor,proximo_contato,atualizado_em").not("etapa", "in", "(ganho,perdido)"),
+    d.from("config").select("*").eq("id", 1).single(),
+    d.from("perfis").select("id,nome,email").eq("ativo", true),
+  ]);
+  const nomeEd = (id: string | null) => (equipe || []).find((e) => e.id === id)?.nome || "sem editor";
+  const MAO: Record<string, string> = { roteiro: "equipe", gravacao: "equipe", edicao: "equipe", ajuste: "equipe", revisao: "Raphaela revisar", aprovacao: "cliente aprovar", agendado: "pronto", publicado: "pronto" };
+  const porCliente = (cls || []).map((c) => {
+    const lista = (ts || []).filter((t) => t.cliente_id === c.id);
+    if (!lista.length) return `- ${c.nome} (${c.tipo}, ${c.status}${c.valor_mensal ? `, ${brl(c.valor_mensal)}/mês` : ""}): sem posts em ${nomeMes(mes)}`;
+    const cont: Record<string, number> = {};
+    lista.forEach((t) => { const k = MAO[t.etapa] || t.etapa; cont[k] = (cont[k] || 0) + 1; });
+    const semPasta = lista.filter((t) => !t.drive_url).length;
+    const editores = [...new Set(lista.map((t) => nomeEd(t.editor_id)))].join(", ");
+    return `- ${c.nome} (${c.tipo}${c.valor_mensal ? `, ${brl(c.valor_mensal)}/mês` : ""}): ${lista.length} posts em ${nomeMes(mes)} → ${Object.entries(cont).map(([k, v]) => `${v} ${k}`).join(", ")}; ${semPasta} sem pasta de material; editores: ${editores}; próximos: ${lista.filter((t) => t.data_publicacao >= hoje).sort((a, b) => a.data_publicacao.localeCompare(b.data_publicacao)).slice(0, 3).map((t) => `${t.data_publicacao} ${t.titulo}`).join("; ") || "—"}`;
+  });
+  const recebido = (cobs || []).filter((c) => c.status === "pago").reduce((a, c) => a + Number(c.valor || 0), 0);
+  const aberto = (cobs || []).filter((c) => c.status === "aberto");
+  const metas = conf?.metas_ano || {};
+  return [
+    `Hoje: ${hoje}. Mês de trabalho: ${nomeMes(mes)}.`,
+    `Clientes e entregas:\n${porCliente.join("\n")}`,
+    `Agenda dos próximos 14 dias:\n${(comps || []).map((x: any) => `- ${x.inicio.slice(0, 16).replace("T", " ")} ${x.tipo}: ${x.titulo}${x.cliente?.nome ? ` (${x.cliente.nome})` : ""}`).join("\n") || "- nada marcado"}`,
+    `Financeiro ${ano}: recebido ${brl(recebido)}${metas[ano] ? ` de uma meta de ${brl(metas[ano])}` : ""}. Em aberto: ${aberto.map((c: any) => `${c.cliente?.nome || "?"} ${brl(c.valor)} vence ${c.vencimento}`).join("; ") || "nada"}.`,
+    `CRM (leads abertos): ${(leads || []).map((l) => `${l.nome}${l.empresa ? ` / ${l.empresa}` : ""} – ${l.etapa}${l.valor ? ` ${brl(l.valor)}` : ""}${l.proximo_contato ? `, próximo contato ${l.proximo_contato}` : ""}`).join("; ") || "nenhum"}.`,
+    `Equipe: ${(equipe || []).map((e) => e.nome || e.email).join(", ")}.`,
+  ].join("\n\n");
+}
+
+/** Assistente do painel: responde perguntas com os dados da Rhema. */
+export async function conversarIA(historico: { role: "user" | "assistant"; content: string }[], pergunta: string, provedor?: string): Promise<Res> {
+  await requireAdmin();
+  const dados = await retratoRhema();
+  try {
+    const r = await gerarTexto({
+      prompt: pergunta,
+      historico: historico.slice(-12),
+      provedor: await provedorPadrao(provedor),
+      maxTokens: 1500,
+      sistema: `Você é a assistente da plataforma da Rhema e conversa com a Raphaela, dona da agência.
+Responda curto e direto, em português, com listas quando ajudar. Use os dados abaixo (atualizados agora) para responder sobre clientes, entregas, agenda, financeiro e CRM. Se a informação não estiver nos dados, diga que não está na plataforma, sem inventar.
+Você também ajuda com ideias de conteúdo, legendas, roteiros, mensagens para clientes e estratégia.
+Você não altera nada na plataforma: quando ela pedir uma mudança, diga em qual tela fazer.
+
+DADOS DA RHEMA
+${dados}`,
+    });
+    return { ok: true, texto: r.texto, provedor: nomeProv[r.provedor] };
+  } catch (e: any) {
+    return { ok: false, erro: e?.message || "A IA não respondeu." };
+  }
+}

@@ -17,7 +17,11 @@ const PADRAO_SISTEMA = `Você trabalha na Rhema, agência de social media e prod
 Escreva sempre em português do Brasil, natural, sem clichês de IA, sem hashtags em excesso e sem inventar fatos, números, nomes ou promoções que não estejam no contexto.
 Responda só com o texto pedido, sem explicar o que fez.`;
 
-export async function gerarTexto({ prompt, sistema, provedor, maxTokens = 1200 }: { prompt: string; sistema?: string; provedor?: Provedor | null; maxTokens?: number }): Promise<{ texto: string; provedor: Provedor }> {
+export type Msg = { role: "user" | "assistant"; content: string };
+
+export async function gerarTexto({ prompt, sistema, provedor, maxTokens = 1200, historico }: { prompt: string; sistema?: string; provedor?: Provedor | null; maxTokens?: number; historico?: Msg[] }): Promise<{ texto: string; provedor: Provedor }> {
+  maxTokens = Math.max(maxTokens, 1500);
+  const msgs: Msg[] = [...(historico || []), { role: "user", content: prompt }];
   const ordem: Provedor[] = [provedor, "claude", "gemini", "muse"].filter((p, i, a): p is Provedor => !!p && a.indexOf(p) === i) as Provedor[];
   const p = ordem.find(iaLigada);
   if (!p) throw new Error("Nenhuma IA está ligada. Coloque a chave em Configurações → Integrações → Inteligência artificial.");
@@ -28,7 +32,7 @@ export async function gerarTexto({ prompt, sistema, provedor, maxTokens = 1200 }
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST", signal: sinal,
       headers: { "x-api-key": process.env.ANTHROPIC_API_KEY!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: modelo, max_tokens: maxTokens, system: sys, messages: [{ role: "user", content: prompt }] }),
+      body: JSON.stringify({ model: modelo, max_tokens: maxTokens, system: sys, messages: msgs }),
     });
     const j: any = await r.json();
     if (!r.ok) throw new Error(`Claude: ${j?.error?.message || r.status}`);
@@ -38,7 +42,7 @@ export async function gerarTexto({ prompt, sistema, provedor, maxTokens = 1200 }
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
       method: "POST", signal: sinal,
       headers: { "x-goog-api-key": process.env.GEMINI_API_KEY!, "content-type": "application/json" },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: maxTokens } }),
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: msgs.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })), generationConfig: { maxOutputTokens: maxTokens * 4 } }),
     });
     const j: any = await r.json();
     if (!r.ok) throw new Error(`Gemini: ${j?.error?.message || r.status}`);
@@ -47,7 +51,7 @@ export async function gerarTexto({ prompt, sistema, provedor, maxTokens = 1200 }
   const r = await fetch("https://api.meta.ai/v1/chat/completions", {
     method: "POST", signal: sinal,
     headers: { Authorization: `Bearer ${process.env.META_MODEL_API_KEY}`, "content-type": "application/json" },
-    body: JSON.stringify({ model: modelo, max_tokens: maxTokens, reasoning_effort: "low", messages: [{ role: "developer", content: sys }, { role: "user", content: prompt }] }),
+    body: JSON.stringify({ model: modelo, max_tokens: maxTokens * 3, reasoning_effort: "low", messages: [{ role: "developer", content: sys }, ...msgs] }),
   });
   const j: any = await r.json();
   if (!r.ok) throw new Error(`Muse: ${j?.error?.message || r.status}`);
