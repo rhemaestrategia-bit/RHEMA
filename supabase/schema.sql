@@ -544,5 +544,5 @@ update config set metas_ano = coalesce(metas_ano, '{}'::jsonb) || jsonb_build_ob
 alter table tarefas add column if not exists pasta_exportar text;
 
 -- IA: provedor padrão e análise do mês escrita pela IA
-alter table config add column if not exists ia_padrao text default 'claude';
+alter table config add column if not exists ia_padrao text default 'gemini';
 alter table metricas add column if not exists analise_ia text;

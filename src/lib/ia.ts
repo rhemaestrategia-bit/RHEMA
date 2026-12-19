@@ -6,11 +6,12 @@ import "server-only";
  */
 export type Provedor = "claude" | "gemini" | "muse";
 export const PROVEDORES: { id: Provedor; nome: string; env: string; modelo: string }[] = [
+  { id: "gemini", nome: "Gemini (grátis)", env: "GEMINI_API_KEY", modelo: process.env.GEMINI_MODEL || "gemini-flash-latest" },
   { id: "claude", nome: "Claude", env: "ANTHROPIC_API_KEY", modelo: process.env.CLAUDE_MODEL || "claude-sonnet-5-5" },
-  { id: "gemini", nome: "Gemini", env: "GEMINI_API_KEY", modelo: process.env.GEMINI_MODEL || "gemini-flash-latest" },
-  { id: "muse", nome: "Muse Spark (Meta)", env: "META_MODEL_API_KEY", modelo: process.env.MUSE_MODEL || "muse-spark-1.3" },
 ];
-export const iaLigada = (p: Provedor) => !!process.env[PROVEDORES.find((x) => x.id === p)!.env];
+// Muse (Meta) fica fora por enquanto: o código abaixo continua pronto se um dia voltar.
+const MUSE = { id: "muse" as Provedor, env: "META_MODEL_API_KEY", modelo: process.env.MUSE_MODEL || "muse-spark-1.3" };
+export const iaLigada = (p: Provedor) => { const x = PROVEDORES.find((y) => y.id === p); return !!x && !!process.env[x.env]; };
 export const iasLigadas = () => PROVEDORES.filter((p) => iaLigada(p.id));
 
 const PADRAO_SISTEMA = `Você trabalha na Rhema, agência de social media e produção de vídeo de São Paulo (Conteúdo e Estratégia).
@@ -22,11 +23,11 @@ export type Msg = { role: "user" | "assistant"; content: string };
 export async function gerarTexto({ prompt, sistema, provedor, maxTokens = 1200, historico }: { prompt: string; sistema?: string; provedor?: Provedor | null; maxTokens?: number; historico?: Msg[] }): Promise<{ texto: string; provedor: Provedor }> {
   maxTokens = Math.max(maxTokens, 1500);
   const msgs: Msg[] = [...(historico || []), { role: "user", content: prompt }];
-  const ordem: Provedor[] = [provedor, "claude", "gemini", "muse"].filter((p, i, a): p is Provedor => !!p && a.indexOf(p) === i) as Provedor[];
+  const ordem: Provedor[] = [provedor, "gemini", "claude"].filter((p, i, a): p is Provedor => !!p && a.indexOf(p) === i) as Provedor[];
   const p = ordem.find(iaLigada);
   if (!p) throw new Error("Nenhuma IA está ligada. Coloque a chave em Configurações → Integrações → Inteligência artificial.");
   const sys = `${PADRAO_SISTEMA}\n${sistema || ""}`.trim();
-  const modelo = PROVEDORES.find((x) => x.id === p)!.modelo;
+  const modelo = (PROVEDORES.find((x) => x.id === p) || MUSE).modelo;
   const sinal = AbortSignal.timeout(55_000);
   if (p === "claude") {
     const r = await fetch("https://api.anthropic.com/v1/messages", {

@@ -11,7 +11,7 @@ const nomeProv: Record<string, string> = { claude: "Claude", gemini: "Gemini", m
 async function provedorPadrao(escolhido?: string | null): Promise<Provedor | null> {
   if (escolhido) return escolhido as Provedor;
   const { data } = await db().from("config").select("*").eq("id", 1).single();
-  return (data?.ia_padrao as Provedor) || null;
+  return data?.ia_padrao === "claude" ? "claude" : "gemini";
 }
 async function rodar(prompt: string, sistema: string, provedor?: string | null, maxTokens?: number): Promise<Res> {
   try {
@@ -131,7 +131,7 @@ export async function iaTestar(provedor: string): Promise<Res> {
 
 export async function salvarIaPadrao(fd: FormData) {
   await requireAdmin();
-  await db().from("config").update({ ia_padrao: String(fd.get("ia_padrao") || "claude") }).eq("id", 1);
+  await db().from("config").update({ ia_padrao: String(fd.get("ia_padrao") || "gemini") }).eq("id", 1);
   revalidatePath("/painel/config");
 }
 

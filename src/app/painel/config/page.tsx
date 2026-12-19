@@ -42,7 +42,7 @@ export default async function Config({ searchParams }: { searchParams: Promise<{
           ))}
         </div>
         <form action={salvarIaPadrao} className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-          <label style={{ minWidth: 240 }}>IA padrão<select name="ia_padrao" defaultValue={c?.ia_padrao || "claude"}>{PROVEDORES.map((p) => <option key={p.id} value={p.id}>{p.nome}{iaLigada(p.id) ? "" : " (desligado)"}</option>)}</select></label>
+          <label style={{ minWidth: 240 }}>IA padrão<select name="ia_padrao" defaultValue={c?.ia_padrao === "claude" ? "claude" : "gemini"}>{PROVEDORES.map((p) => <option key={p.id} value={p.id}>{p.nome}{iaLigada(p.id) ? "" : " (desligado)"}</option>)}</select></label>
           <button className="btn sec sm" style={{ alignSelf: "flex-end" }}>Salvar</button>
         </form>
         <p className="apagado" style={{ margin: 0, fontSize: 12.5 }}>Se a IA padrão não responder, a plataforma usa a próxima que estiver ligada.</p>
