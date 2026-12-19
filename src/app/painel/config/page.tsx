@@ -23,7 +23,7 @@ export default async function Config({ searchParams }: { searchParams: Promise<{
   return (
     <>
       <h1>Configurações</h1>
-      <nav className="subtabs"><a href="/painel/config" className={aba === "geral" ? "on" : ""}>Geral</a><a href="/painel/config?aba=integracoes" className={aba === "integracoes" ? "on" : ""}>Integrações</a></nav>
+      <nav className="subtabs"><a href="/painel/config" className={aba === "geral" ? "on" : ""}>Geral</a><a href="/painel/config?aba=integracoes" className={aba === "integracoes" ? "on" : ""}>Integrações</a><a href="/painel/config/equipe">Equipe</a></nav>
       {aba === "integracoes" && <>
       <section className="card" id="meta">
         <div className="card-cab"><h2>Meta · Facebook e Instagram</h2>{c?.meta_token && <span className={`tag ${c.meta_expira_em && new Date(c.meta_expira_em).getTime() - Date.now() < 10 * 864e5 ? "warn" : "ok"}`}>{c.meta_expira_em ? `Conectado até ${new Date(c.meta_expira_em).toLocaleDateString("pt-BR")}` : "Conectado"}</span>}</div>

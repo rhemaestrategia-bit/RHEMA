@@ -557,7 +557,7 @@ export async function statusCobranca(fd: FormData) {
 export async function convidar(fd: FormData) {
   await requireAdmin();
   await db().from("convites").upsert({ email: s(fd, "email")!.toLowerCase(), nome: s(fd, "nome"), papel: s(fd, "papel") || "editor" });
-  revalidatePath("/painel/financeiro/equipe");
+  revalidatePath("/painel/config/equipe");
 }
 
 export async function gerarLinkSenha(fd: FormData) {
@@ -568,7 +568,7 @@ export async function gerarLinkSenha(fd: FormData) {
   crypto.getRandomValues(bytes);
   const token = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
   await db().from("links_senha").insert({ token, email });
-  redirect(`/painel/financeiro/equipe?link=${token}&para=${encodeURIComponent(nome || email)}&tel=${encodeURIComponent(s(fd, "whatsapp") || "")}`);
+  redirect(`/painel/config/equipe?link=${token}&para=${encodeURIComponent(nome || email)}&tel=${encodeURIComponent(s(fd, "whatsapp") || "")}`);
 }
 
 export async function salvarPerfil(fd: FormData) {
@@ -586,7 +586,7 @@ export async function salvarPerfil(fd: FormData) {
     upd.ativo = fd.get("ativo") === "on";
   }
   await db().from("perfis").update(upd).eq("id", id);
-  revalidatePath("/painel/financeiro/equipe");
+  revalidatePath("/painel/config/equipe");
 }
 
 export async function salvarValorEditor(fd: FormData) {
@@ -594,7 +594,7 @@ export async function salvarValorEditor(fd: FormData) {
   await db()
     .from("valores_editor")
     .upsert({ editor_id: s(fd, "editor_id"), formato: s(fd, "formato"), valor: n(fd, "valor") ?? 0 }, { onConflict: "editor_id,formato" });
-  revalidatePath("/painel/financeiro/equipe");
+  revalidatePath("/painel/config/equipe");
 }
 
 export async function criarServico(fd: FormData) {
@@ -650,7 +650,7 @@ export async function salvarValoresEditor(fd: FormData) {
     if (v == null) continue;
     await d.from("valores_editor").upsert({ editor_id, formato: tipo, valor: v }, { onConflict: "editor_id,formato" });
   }
-  revalidatePath("/painel/financeiro/equipe");
+  revalidatePath("/painel/config/equipe");
 }
 
 export async function salvarEditorPadrao(fd: FormData) {

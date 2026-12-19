@@ -66,7 +66,7 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
   const entradas = recebido + aberto;
   const fatias = [{ c: "Equipe", v: custoEquipe, cor: "#a78bfa" }, ...porCat, { c: "Fica para a Rhema", v: Math.max(0, fica), cor: "#7ee2b8" }].filter((x) => x.v);
   const totFatias = fatias.reduce((a, x) => a + x.v, 0) || 1;
-  const abas: [string, string][] = [["resumo", "Resumo"], ["cobrancas", "Cobranças"], ["saidas", "Saídas e caixinhas"], ["equipe", "Equipe"]];
+  const abas: [string, string][] = [["resumo", "Resumo"], ["cobrancas", "Cobranças"], ["saidas", "Saídas e caixinhas"], ["equipe", "Pagamento da equipe"]];
   return (
     <>
       <div className="titulo">
@@ -282,7 +282,7 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
         <>
       <section className="card">
         <h2>Pagamento da equipe</h2>
-        <div className="row between"><p className="muted">O vídeo conta no mês em que o editor marca como editado.</p><a className="btn sec sm" href="/painel/financeiro/equipe">Pessoas, convites e valores</a></div>
+        <div className="row between"><p className="muted">O vídeo conta no mês em que o editor marca como editado.</p><a className="btn sec sm" href="/painel/config/equipe">Pessoas e valores (Configurações)</a></div>
         {pagamentos.map(({ e, pecas, total, pago, falta }) => (
           <details key={e.id}>
             <summary className="row between" style={{ cursor: "pointer" }}>
