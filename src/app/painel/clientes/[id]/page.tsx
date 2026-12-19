@@ -235,20 +235,9 @@ export default async function Cliente({ params, searchParams }: { params: Promis
               </div>
               <span className="muted">{brl(ct.valor)}{ct.forma_pagamento ? ` · ${ct.forma_pagamento}` : ""} · {ct.inicio ? dataBR(ct.inicio) : "sem início"} — {ct.fim ? dataBR(ct.fim) : "sem término"}{ct.drive_url && <> · <a href={ct.drive_url} target="_blank">abrir no Drive</a></>}</span>
               {ct.combinados?.trim() && (aceitePendente(ct) ? <span className="tag warn" style={{ alignSelf: "flex-start" }}>Combinados: aguardando aceite do cliente</span> : <span className="tag ok" style={{ alignSelf: "flex-start" }}>Combinados aceitos por {ct.aceito_por || "cliente"} em {dataBR(ct.aceito_em)}</span>)}
-              {(ct.entregaveis || []).map((e: any) => {
-                const feitos = e.entregues_antes + contaEntregues(ct, e.formato);
-                const pct = e.quantidade ? Math.min(100, Math.round((feitos / e.quantidade) * 100)) : 0;
-                return (
-                  <div key={e.id} className="stack" style={{ gap: 4 }}>
-                    <div className="row between"><span>{e.formato}: <b>{feitos} de {e.quantidade}</b> entregues</span>
-                      <form action={apagarGestao}><input type="hidden" name="tabela" value="contrato_entregaveis" /><input type="hidden" name="id" value={e.id} /><input type="hidden" name="volta" value={volta} /><Confirm label="Remover" /></form>
-                    </div>
-                    <div className="bar"><div style={{ width: `${pct}%` }} /></div>
-                  </div>
-                );
-              })}
+              {ct.entregaveis_texto?.trim() && <ul className="ct-lista">{ct.entregaveis_texto.split("\n").map((l: string) => l.replace(/^[-•*\s]+/, "").trim()).filter(Boolean).map((l: string, i: number) => <li key={i}>{l}</li>)}</ul>}
               <details>
-                <summary className="muted" style={{ cursor: "pointer" }}>Editar contrato e entregáveis</summary>
+                <summary className="muted" style={{ cursor: "pointer" }}>Editar contrato, entregáveis e combinados</summary>
                 <form key={`${ct.id}-${ct.status}-${ct.fim}`} action={salvarContrato} className="form" style={{ marginTop: 10 }}>
                   <input type="hidden" name="id" value={ct.id} /><input type="hidden" name="cliente_id" value={c.id} />
                   <label>Título<input name="titulo" defaultValue={ct.titulo} /></label>
@@ -258,17 +247,12 @@ export default async function Cliente({ params, searchParams }: { params: Promis
                   <label>Fim<input type="date" name="fim" defaultValue={ct.fim || ""} /></label>
                   <label>Status<select name="status" defaultValue={ct.status}>{Object.entries(STATUS_CONTRATO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
                   <label className="wide">Link do contrato no Drive<input name="drive_url" defaultValue={ct.drive_url || ""} /></label>
+                  <label className="wide">Entregáveis (um por linha; aparece como lista no app)<textarea name="entregaveis_texto" rows={5} defaultValue={ct.entregaveis_texto || ""} placeholder={"8 Reels por mês\n1 gravação por mês\nRelatório mensal"} /></label>
                   <label className="wide">Combinados (o cliente lê no app e toca em “Li e estou de acordo”)<textarea name="combinados" rows={10} defaultValue={ct.combinados || COMBINADOS_MODELO} /></label>
                   {ct.aceito_em && <label className="wide row" style={{ gap: 8 }}><input type="checkbox" name="novo_aceite" style={{ width: 18, height: 18 }} />Mudei algo importante: pedir que o cliente aceite de novo</label>}
                   <button className="btn sec">Salvar contrato</button>
                 </form>
-                <form action={salvarEntregavel} className="form" style={{ marginTop: 10 }}>
-                  <input type="hidden" name="contrato_id" value={ct.id} /><input type="hidden" name="cliente_id" value={c.id} />
-                  <label>Formato (igual ao da grade)<input name="formato" placeholder="Vídeo" required /></label>
-                  <label>Quantidade no contrato<input name="quantidade" type="number" min={0} required /></label>
-                  <label>Já entregues antes da plataforma<input name="entregues_antes" type="number" min={0} defaultValue={0} /></label>
-                  <button className="btn sec">Adicionar entregável</button>
-                </form>
+
                 <form action={apagarGestao} style={{ marginTop: 10 }}><input type="hidden" name="tabela" value="contratos" /><input type="hidden" name="id" value={ct.id} /><input type="hidden" name="volta" value={volta} /><Confirm label="Apagar contrato" msg="Apagar este contrato?" /></form>
               </details>
             </div>
@@ -286,6 +270,7 @@ export default async function Cliente({ params, searchParams }: { params: Promis
             <label>Fim<input type="date" name="fim" /></label>
             <label>Status<select name="status" defaultValue="ativo">{Object.entries(STATUS_CONTRATO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
             <label className="wide">Link do contrato no Drive<input name="drive_url" /></label>
+            <label className="wide">Entregáveis (um por linha)<textarea name="entregaveis_texto" rows={5} placeholder={"8 Reels por mês\n1 gravação por mês\nRelatório mensal"} /></label>
             <label className="wide">Combinados (o cliente lê no app e aceita)<textarea name="combinados" rows={10} defaultValue={COMBINADOS_MODELO} /></label>
             <button className="btn">Criar contrato</button>
           </form>

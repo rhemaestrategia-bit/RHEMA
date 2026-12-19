@@ -28,7 +28,7 @@ export default async function EntregasClientes({ searchParams }: { searchParams:
   await requireAdmin();
   const d = db();
   const hoje = hojeISO();
-  const mes = /^\d{4}-\d{2}$/.test(sp.mes || "") ? sp.mes! : mesAtual();
+  const mes = /^\d{4}-\d{2}$/.test(sp.mes || "") ? sp.mes! : (mesAtual() < "2027-01" ? "2027-01" : mesAtual());
   const { ini, prox } = limitesMes(mes);
   const [y, m] = mes.split("-").map(Number);
   const mesDe = (n: number) => new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7);
@@ -87,7 +87,7 @@ export default async function EntregasClientes({ searchParams }: { searchParams:
           <a className="icone-btn" href={`/painel?mes=${mesDe(-1)}`} title="Mês anterior" aria-label="Mês anterior"><ChevronLeft /></a>
           <form className="row" style={{ gap: 6 }}><CampoMes name="mes" valor={mes} rotulo="Mês" /><button className="btn sec sm">Atualizar</button></form>
           <a className="icone-btn" href={`/painel?mes=${mesDe(1)}`} title="Próximo mês" aria-label="Próximo mês"><ChevronRight /></a>
-          {mes !== mesAtual() && <a className="btn sec sm" href="/painel">Este mês</a>}
+          
         </div>
       </div>
 

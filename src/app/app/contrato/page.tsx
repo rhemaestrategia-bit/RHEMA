@@ -12,7 +12,7 @@ export default async function ContratoCliente({ searchParams }: { searchParams: 
   const c = await requireCliente();
   const sp = await searchParams;
   const d = db();
-  const mes = /^\d{4}-\d{2}$/.test(sp.mes || "") ? sp.mes! : mesAtual();
+  const mes = /^\d{4}-\d{2}$/.test(sp.mes || "") ? sp.mes! : (mesAtual() < "2027-01" ? "2027-01" : mesAtual());
   const { ini, prox } = limitesMes(mes);
   const [y, m] = mes.split("-").map(Number);
   const mesDe = (n: number) => new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7);
@@ -41,10 +41,9 @@ export default async function ContratoCliente({ searchParams }: { searchParams: 
           <section className="card ct-resumo">
             <div className="row between" style={{ alignItems: "flex-start" }}>
               <span className="stack" style={{ gap: 2 }}><span className="apagado row" style={{ gap: 6, fontSize: 13 }}><FileText size={14} />Seu contrato</span><h2 style={{ margin: 0 }}>{ct.titulo}</h2></span>
-              {!pend && ct.aceito_em && <span className="tag ok"><CheckCircle2 size={12} /> aceito</span>}
+              <span className="tag ok">Ativo</span>
             </div>
             <div className="ct-dados">
-              <div><span>Vigência</span><b>{ct.inicio ? dataBR(ct.inicio) : "—"} a {ct.fim ? dataBR(ct.fim) : "sem término"}</b></div>
               {Number(ct.valor) > 0 && <div><span>Valor</span><b>{brl(ct.valor)}</b></div>}
               {ct.forma_pagamento && <div><span>Pagamento</span><b>{ct.forma_pagamento}</b></div>}
             </div>
@@ -54,15 +53,10 @@ export default async function ContratoCliente({ searchParams }: { searchParams: 
             </div>
           </section>
 
-          {ct.entregaveis.length > 0 && (
+          {ct.entregaveis_texto?.trim() && (
             <section className="card">
               <h2 className="row" style={{ gap: 8 }}><Package size={18} />Entregáveis do contrato</h2>
-              {ct.entregaveis.map((e: any) => (
-                <div key={e.id} className="stack" style={{ gap: 5 }}>
-                  <div className="row between"><span>{e.formato}</span><b>{e.feitos} de {e.quantidade}</b></div>
-                  <div className="barra"><i style={{ width: `${e.pct}%` }} /></div>
-                </div>
-              ))}
+              <ul className="ct-lista">{ct.entregaveis_texto.split("\n").map((l: string) => l.replace(/^[-•*\s]+/, "").trim()).filter(Boolean).map((l: string, i: number) => <li key={i}><CheckCircle2 size={15} />{l}</li>)}</ul>
             </section>
           )}
         </>

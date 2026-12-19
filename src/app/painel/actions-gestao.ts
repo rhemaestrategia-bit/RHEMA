@@ -32,6 +32,7 @@ export async function salvarContrato(fd: FormData) {
     status: s(fd, "status") || "ativo",
     drive_url: s(fd, "drive_url"),
   };
+  if (fd.has("entregaveis_texto")) (dados as any).entregaveis_texto = String(fd.get("entregaveis_texto") || "").trim() || null;
   // Combinados que o cliente aceita no app: mudou o texto → pede novo aceite (se marcado ou se ainda não tinha aceite)
   const comb = String(fd.get("combinados") ?? "").trim();
   if (fd.has("combinados")) {

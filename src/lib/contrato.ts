@@ -25,18 +25,10 @@ O cancelamento precisa ser avisado com 30 dias de antecedência.`;
 /** O contrato vigente (ou o mais recente) do cliente, com os entregáveis e o que já foi entregue. */
 export async function contratoDoCliente(clienteId: string) {
   const d = db();
-  const { data: cts } = await d.from("contratos").select("*,entregaveis:contrato_entregaveis(*)").eq("cliente_id", clienteId).in("status", ["ativo", "assinado", "rascunho"]).order("inicio", { ascending: false, nullsFirst: false });
+  const { data: cts } = await d.from("contratos").select("*").eq("cliente_id", clienteId).in("status", ["ativo", "assinado", "rascunho"]).order("inicio", { ascending: false, nullsFirst: false });
   const ct = (cts || []).find((x) => x.status !== "rascunho") || (cts || [])[0] || null;
   if (!ct) return null;
-  let q = d.from("tarefas").select("formato,data_publicacao").eq("cliente_id", clienteId).in("etapa", ["agendado", "publicado"]);
-  if (ct.inicio) q = q.gte("data_publicacao", ct.inicio);
-  if (ct.fim) q = q.lte("data_publicacao", ct.fim);
-  const { data: feitos } = await q;
-  const entregaveis = (ct.entregaveis || []).map((e: any) => {
-    const n = e.entregues_antes + (feitos || []).filter((t) => (t.formato || "").toLowerCase() === e.formato.toLowerCase()).length;
-    return { ...e, feitos: n, pct: e.quantidade ? Math.min(100, Math.round((n / e.quantidade) * 100)) : 0 };
-  });
-  return { ...ct, entregaveis };
+  return ct;
 }
 
 /** Falta o cliente aceitar os combinados (nunca aceitou, ou o texto mudou depois do aceite). */

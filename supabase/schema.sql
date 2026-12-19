@@ -526,3 +526,6 @@ begin
 end $$;
 drop trigger if exists tarefa_marca_entrega on tarefas;
 create trigger tarefa_marca_entrega before update of etapa on tarefas for each row execute function tarefa_marca_entrega();
+
+-- Entregáveis do contrato como lista escrita (sem contagem automática)
+alter table contratos add column if not exists entregaveis_texto text;
