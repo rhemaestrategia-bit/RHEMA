@@ -98,7 +98,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
         </div>
         <div className="legenda"><span><i style={{ background: COR.gravacao }} />Gravação</span><span><i style={{ background: COR.reuniao }} />Reunião</span><span><i style={{ background: COR.call }} />Call</span>{google && <span><i style={{ background: "#7ee2b8" }} />Google Agenda</span>}<span><i style={{ background: "rgba(255,255,255,.25)" }} />posts do dia (abre Entregas)</span></div>
       </section>
-      {!google && <a href="/painel/config#google" className="tag warn" style={{ alignSelf: "flex-start" }}>Google Agenda não conectada · conectar</a>}
+      {!google && <a href="/painel/config?aba=integracoes#google" className="tag warn" style={{ alignSelf: "flex-start" }}>Google Agenda não conectada · conectar</a>}
 
       <Dobra titulo="Links de agendamento" icone={<Link2 />} resumo={<span className="tag">{(tipos || []).length}</span>}>
         <p className="muted">Mande pelo WhatsApp. A pessoa escolhe um horário livre, e o evento entra na sua agenda e na dela. Para clientes, use o botão "Agendar" na ficha do cliente: o link já vai com o nome dele.</p>

@@ -6,8 +6,9 @@ import { contasDeAnuncio, paginas } from "@/lib/meta";
 import { salvarLigacoesMeta, desconectarMeta } from "../actions-meta";
 import Avatar from "@/components/Avatar";
 
-export default async function Config({ searchParams }: { searchParams: Promise<{ google?: string; meta?: string }> }) {
+export default async function Config({ searchParams }: { searchParams: Promise<{ google?: string; meta?: string; aba?: string }> }) {
   const sp = await searchParams;
+  const aba = sp.aba === "integracoes" || sp.google || sp.meta ? "integracoes" : "geral";
   const { data: c } = await db().from("config").select("*").eq("id", 1).maybeSingle();
   const chaves = googleConfigurado();
   let contas: any[] = [], pags: any[] = [], erroMeta = "";
@@ -18,7 +19,8 @@ export default async function Config({ searchParams }: { searchParams: Promise<{
   return (
     <>
       <h1>Configurações</h1>
-      <nav className="subtabs"><a href="/painel/config" className="on">Geral</a><a href="/painel/catalogo" className="">Catálogo de serviços</a></nav>
+      <nav className="subtabs"><a href="/painel/config" className={aba === "geral" ? "on" : ""}>Geral</a><a href="/painel/config?aba=integracoes" className={aba === "integracoes" ? "on" : ""}>Integrações</a><a href="/painel/catalogo" className="">Catálogo de serviços</a></nav>
+      {aba === "integracoes" && <>
       <section className="card" id="meta">
         <div className="card-cab"><h2>Meta · Facebook e Instagram</h2>{c?.meta_token && <span className={`tag ${c.meta_expira_em && new Date(c.meta_expira_em).getTime() - Date.now() < 10 * 864e5 ? "warn" : "ok"}`}>{c.meta_expira_em ? `Conectado até ${new Date(c.meta_expira_em).toLocaleDateString("pt-BR")}` : "Conectado"}</span>}</div>
         {sp.meta === "ok" && <p className="tag ok" style={{ alignSelf: "flex-start" }}>Meta conectado.</p>}
@@ -62,7 +64,7 @@ export default async function Config({ searchParams }: { searchParams: Promise<{
         )}
       </section>
 
-      <section className="card">
+      <section className="card" id="google">
         <h2>Google Agenda e Drive</h2>
         {sp.google === "ok" && <p className="tag ok" style={{ alignSelf: "flex-start" }}>Conta Google conectada.</p>}
         {sp.google === "erro" && <p className="erro">Não deu para conectar. Tente de novo; se repetir, confira as chaves do Google na Vercel.</p>}
@@ -85,7 +87,9 @@ export default async function Config({ searchParams }: { searchParams: Promise<{
         )}
       </section>
 
-      <section className="card">
+      </>}
+
+      {aba === "geral" && <section className="card">
         <h2>Pix e WhatsApp da Rhema</h2>
         <p className="muted">O cliente vê o QR Code e o "copia e cola" já com o valor da mensalidade, e manda o comprovante para este WhatsApp.</p>
         <form action={salvarConfig} className="form">
@@ -106,7 +110,7 @@ export default async function Config({ searchParams }: { searchParams: Promise<{
           <label>Meta de faturamento do ano (R$)<input name="meta_anual" inputMode="decimal" defaultValue={c?.meta_anual ?? ""} /></label>
           <button className="btn">Salvar</button>
         </form>
-      </section>
+      </section>}
     </>
   );
 }
