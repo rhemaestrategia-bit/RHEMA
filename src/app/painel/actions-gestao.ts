@@ -32,9 +32,13 @@ export async function salvarContrato(fd: FormData) {
     status: s(fd, "status") || "ativo",
     drive_url: s(fd, "drive_url"),
   };
-  if (id) await db().from("contratos").update(dados).eq("id", id);
-  else await db().from("contratos").insert(dados);
+  const { error } = id ? await db().from("contratos").update(dados).eq("id", id) : await db().from("contratos").insert(dados);
+  if (error) throw new Error(`Não foi possível salvar o contrato: ${error.message}`);
+  // contrato encerrado não precisa mais de decisão de renovação
+  if (id && ["concluido", "cancelado"].includes(dados.status)) await db().from("contratos").update({ renovacao: "finalizar" }).eq("id", id);
   revalidatePath(`/painel/clientes/${cliente_id}`);
+  revalidatePath("/painel/geral");
+  redirect(`/painel/clientes/${cliente_id}?aba=contratos`);
 }
 
 export async function decidirRenovacao(fd: FormData) {

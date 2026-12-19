@@ -246,7 +246,7 @@ export default async function Cliente({ params, searchParams }: { params: Promis
               })}
               <details>
                 <summary className="muted" style={{ cursor: "pointer" }}>Editar contrato e entregáveis</summary>
-                <form action={salvarContrato} className="form" style={{ marginTop: 10 }}>
+                <form key={`${ct.id}-${ct.status}-${ct.fim}`} action={salvarContrato} className="form" style={{ marginTop: 10 }}>
                   <input type="hidden" name="id" value={ct.id} /><input type="hidden" name="cliente_id" value={c.id} />
                   <label>Título<input name="titulo" defaultValue={ct.titulo} /></label>
                   <label>Valor (R$)<input name="valor" inputMode="decimal" defaultValue={ct.valor ?? ""} /></label>
