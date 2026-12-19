@@ -345,6 +345,7 @@ export async function salvarTarefa(fd: FormData) {
       data_publicacao: s(fd, "data_publicacao"),
       prazo: s(fd, "prazo"),
       editor_id: s(fd, "editor_id"),
+      tipo_edicao: s(fd, "tipo_edicao"),
       etapa,
       briefing: s(fd, "briefing"),
       legenda: s(fd, "legenda"),
@@ -620,4 +621,44 @@ export async function salvarCobrancaDetalhada(fd: FormData) {
   await db().from("cobrancas").upsert({ chave: `fechamento:${cliente_id}:${mes}`, tipo: "fechamento", cliente_id, competencia: `${mes}-01`, descricao: "Cobrança detalhada (diárias + edições)", valor: n(fd, "valor") ?? 0, vencimento: venc }, { onConflict: "chave" });
   revalidatePath("/painel/financeiro");
   redirect(`/painel/financeiro?aba=cobrancas&mes=${mes}`);
+}
+
+/** "Paguei": registra a saída do editor no mês e marca os vídeos dele como pagos. */
+export async function pagarEditor(fd: FormData) {
+  await requireAdmin();
+  const editor_id = s(fd, "editor_id")!;
+  const mes = s(fd, "mes") || mesAtual();
+  const { ini, prox } = limitesMes(mes);
+  const d = db();
+  const { data: ed } = await d.from("perfis").select("nome,email").eq("id", editor_id).single();
+  const valor = n(fd, "valor") ?? 0;
+  const [a, m] = mes.split("-").map(Number);
+  const fimMes = new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10);
+  const hoje = new Date().toISOString().slice(0, 10);
+  await d.from("despesas").insert({ descricao: `${ed?.nome || ed?.email} · edição de vídeos de ${nomeMes(mes)}`, categoria: "Parceiros/Freelancers", valor, data: hoje < fimMes ? hoje : fimMes, fixa: false, pago: true });
+  await d.from("tarefas").update({ editor_pago_em: hoje }).eq("editor_id", editor_id).gte("editado_em", ini).lt("editado_em", prox).is("editor_pago_em", null);
+  revalidatePath("/painel/financeiro");
+}
+
+export async function salvarValoresEditor(fd: FormData) {
+  await requireAdmin();
+  const editor_id = s(fd, "editor_id")!;
+  const d = db();
+  for (const tipo of ["padrao", "podcast", "corte"]) {
+    const v = n(fd, `v_${tipo}`);
+    if (v == null) continue;
+    await d.from("valores_editor").upsert({ editor_id, formato: tipo, valor: v }, { onConflict: "editor_id,formato" });
+  }
+  revalidatePath("/painel/financeiro/equipe");
+}
+
+export async function salvarEditorPadrao(fd: FormData) {
+  await requireAdmin();
+  const id = s(fd, "id")!;
+  const editor = s(fd, "editor_padrao_id");
+  const d = db();
+  await d.from("clientes").update({ editor_padrao_id: editor }).eq("id", id);
+  if (editor && fd.get("aplicar") === "on") await d.from("tarefas").update({ editor_id: editor }).eq("cliente_id", id).is("editado_em", null).in("etapa", ["roteiro", "gravacao", "edicao"]);
+  revalidatePath(`/painel/clientes/${id}`);
+  redirect(`/painel/clientes/${id}?aba=conteudo`);
 }

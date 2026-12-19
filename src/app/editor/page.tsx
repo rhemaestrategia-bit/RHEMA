@@ -1,29 +1,81 @@
-import IdentidadeMarca from "@/components/IdentidadeMarca";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/session";
-import { dataBR, etapaNome, hojeISO, limitesMes, mesAtual, nomeMes } from "@/lib/format";
+import { brl, dataBR, hojeISO, limitesMes, mesAtual, nomeMes } from "@/lib/format";
+import { listaCores } from "@/components/IdentidadeMarca";
+import IdentidadeMarca from "@/components/IdentidadeMarca";
 import AtivarNotificacoes from "@/components/Notificacoes";
-import Avisos from "@/components/Avisos";
-import { entregarEdicao } from "./actions";
+import { CampoData } from "@/components/Campos";
+import { nomeTipo, tipoEdicao, valorEdicao } from "@/lib/editor";
+import Entregar from "./Entregar";
+import { ChevronLeft, ChevronRight, FolderOpen, CheckCircle2, Clock, Wallet, Film, AlertTriangle } from "lucide-react";
 
 export const dynamic = "force-dynamic";
+const FEITAS = ["revisao", "aprovacao", "ajuste", "agendado", "publicado"];
 
-export default async function Editor() {
+export default async function Editor({ searchParams }: { searchParams: Promise<{ de?: string; editor?: string }> }) {
   const p = await requireStaff();
+  const sp = await searchParams;
   const d = db();
+  const editorId = p.papel === "admin" && sp.editor ? sp.editor : p.id;
   const hoje = hojeISO();
-  const mes = mesAtual();
+  // semana de segunda a sexta
+  const ref = /^\d{4}-\d{2}-\d{2}$/.test(sp.de || "") ? sp.de! : hoje;
+  const r0 = new Date(ref + "T12:00:00Z");
+  const seg = new Date(r0); seg.setUTCDate(r0.getUTCDate() - ((r0.getUTCDay() + 6) % 7));
+  const dias = Array.from({ length: 5 }, (_, i) => { const x = new Date(seg); x.setUTCDate(seg.getUTCDate() + i); return x.toISOString().slice(0, 10); });
+  const desloca = (n: number) => { const x = new Date(seg); x.setUTCDate(seg.getUTCDate() + n * 7); return x.toISOString().slice(0, 10); };
+  const mes = dias[2].slice(0, 7);
   const { ini, prox } = limitesMes(mes);
-  const [{ data: tarefas }, { data: aprovadas }, { data: eventos }] = await Promise.all([
-    d.from("tarefas").select("*,cliente:clientes(nome),marca:marcas(nome,ficha,drive_url,cores,fonte_titulo,fonte_texto,logo_url)").eq("editor_id", p.id).in("etapa", ["roteiro", "gravacao", "edicao", "ajuste", "revisao"]).order("prazo", { ascending: true, nullsFirst: false }),
-    d.from("tarefas").select("id").eq("editor_id", p.id).gte("aprovado_em", ini).lt("aprovado_em", prox),
-    d.from("tarefa_eventos").select("tarefa_id,autor,mensagem,criado_em").eq("tipo", "comentario").order("criado_em", { ascending: false }).limit(200),
+  const [{ data: ed }, { data: todas }, { data: valores }] = await Promise.all([
+    d.from("perfis").select("id,nome,email").eq("id", editorId).maybeSingle(),
+    d.from("tarefas").select("id,titulo,formato,tipo_edicao,etapa,prazo,data_publicacao,drive_url,arquivo_url,briefing,editado_em,valor_editor,cliente_id,cliente:clientes(nome),marca:marcas(nome,cores,logo_url,drive_url,ficha,fonte_titulo,fonte_texto)").eq("editor_id", editorId).or(`and(prazo.gte.${ini},prazo.lt.${prox}),and(prazo.is.null,data_publicacao.gte.${ini},data_publicacao.lt.${prox}),and(editado_em.is.null,prazo.lt.${ini})`),
+    d.from("valores_editor").select("*").eq("editor_id", editorId),
   ]);
-  const fila = (tarefas || []).filter((t) => t.etapa !== "revisao");
-  const enviadas = (tarefas || []).filter((t) => t.etapa === "revisao");
+  const dia = (t: any) => t.prazo || t.data_publicacao;
+  const feita = (t: any) => FEITAS.includes(t.etapa) || !!t.editado_em;
+  const valor = (t: any) => t.valor_editor != null ? Number(t.valor_editor) : valorEdicao(t, editorId, valores || []);
+  const doMes = (todas || []).filter((t: any) => dia(t) >= ini && dia(t) < prox);
+  const editadas = doMes.filter(feita);
+  const pendentes = doMes.filter((t) => !feita(t));
+  const atrasadas = (todas || []).filter((t: any) => !feita(t) && dia(t) && dia(t) < hoje).sort((a: any, b: any) => dia(a).localeCompare(dia(b)));
+  const aReceber = editadas.reduce((s, t) => s + valor(t), 0);
+  const pct = doMes.length ? Math.round((editadas.length / doMes.length) * 100) : 0;
+  const porTipo = new Map<string, { n: number; v: number }>();
+  for (const t of editadas) { const k = nomeTipo(tipoEdicao(t)); const x = porTipo.get(k) || { n: 0, v: 0 }; x.n++; x.v += valor(t); porTipo.set(k, x); }
+
+  const Cartao = ({ t }: { t: any }) => {
+    const cor = listaCores(t.marca?.cores)[0] || "#a78bfa";
+    const pasta = t.drive_url || t.marca?.drive_url;
+    const ok = feita(t);
+    return (
+      <div className={`ed-card ${ok ? "ok" : t.etapa === "ajuste" ? "ajuste" : dia(t) < hoje ? "atraso" : ""}`}>
+        <div className="ed-escola" style={{ ["--c" as any]: cor }}>
+          {t.marca?.logo_url ? <img src={t.marca.logo_url} alt="" /> : <i />}
+          <span>{t.marca?.nome || t.cliente?.nome}</span>
+        </div>
+        <b className="ed-tit">{t.titulo}</b>
+        <span className="ed-meta">{nomeTipo(tipoEdicao(t))} · {brl(valor(t))}</span>
+        <span className="ed-meta">Entrega {dataBR(dia(t), { day: "2-digit", month: "2-digit" })}{t.data_publicacao && t.data_publicacao !== dia(t) ? ` · Pub ${dataBR(t.data_publicacao, { day: "2-digit", month: "2-digit" })}` : ""}</span>
+        {t.briefing && <details><summary className="ed-meta" style={{ cursor: "pointer" }}>Briefing</summary><p style={{ whiteSpace: "pre-wrap", fontSize: 12 }}>{t.briefing}</p></details>}
+        {t.marca && (t.marca.cores || t.marca.fonte_titulo || t.marca.ficha) && <details><summary className="ed-meta" style={{ cursor: "pointer" }}>Identidade da marca</summary><IdentidadeMarca m={t.marca} compacta /></details>}
+        {pasta ? <a className="ed-link" href={pasta} target="_blank"><FolderOpen size={14} />Pasta do vídeo no Drive</a> : <span className="ed-meta">Sem pasta do Drive ainda</span>}
+        {ok ? (
+          <>
+            {t.arquivo_url && <a className="ed-link verde" href={t.arquivo_url} target="_blank"><CheckCircle2 size={14} />Vídeo final no Drive</a>}
+            <span className="tag ok" style={{ alignSelf: "flex-start" }}>{t.etapa === "revisao" ? "Editado · em revisão" : t.etapa === "ajuste" ? "Ajuste pedido" : "Editado"}</span>
+          </>
+        ) : (
+          <>
+            {t.etapa === "ajuste" && <span className="tag warn" style={{ alignSelf: "flex-start" }}>Ajuste pedido</span>}
+            <Entregar id={t.id} link={t.arquivo_url} />
+          </>
+        )}
+      </div>
+    );
+  };
 
   return (
-    <div className="phone" style={{ maxWidth: 760 }}>
+    <div className="ed-pagina">
       <div className="row between">
         <div className="brandmark" style={{ fontSize: 22 }}>Rhema</div>
         <div className="row">
@@ -31,51 +83,54 @@ export default async function Editor() {
           <a href="/sair" className="btn sec sm">Sair</a>
         </div>
       </div>
-      <h1>Minhas tarefas</h1>
-      <div className="grid" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
-        <div className="card"><span className="muted">Na fila</span><span className="big">{fila.length}</span></div>
-        <div className="card"><span className="muted">Em revisão</span><span className="big">{enviadas.length}</span></div>
-        <div className="card"><span className="muted">Aprovadas em {nomeMes(mes).split(" ")[0]}</span><span className="big">{aprovadas?.length || 0}</span></div>
+      <div className="titulo">
+        <div><p className="data">Editor: {ed?.nome || ed?.email} · {nomeMes(mes)}</p><h1>Controle de edições</h1></div>
+        <div className="row">
+          <a className="icone-btn" href={`/editor?de=${desloca(-1)}${sp.editor ? `&editor=${sp.editor}` : ""}`} aria-label="Semana anterior"><ChevronLeft /></a>
+          <form className="row" style={{ gap: 6 }}>{sp.editor && <input type="hidden" name="editor" value={sp.editor} />}<CampoData name="de" valor={dias[0]} rotulo="Semana de" /><button className="btn sec sm">Atualizar</button></form>
+          <a className="icone-btn" href={`/editor?de=${desloca(1)}${sp.editor ? `&editor=${sp.editor}` : ""}`} aria-label="Próxima semana"><ChevronRight /></a>
+        </div>
       </div>
-      <AtivarNotificacoes />
-      <Avisos perfilId={p.id} limite={5} />
 
-      {fila.length === 0 && <div className="card"><p>Nenhuma tarefa na sua fila agora. 🎉</p></div>}
-      {fila.map((t: any) => {
-        const atrasada = t.prazo && t.prazo < hoje;
-        const coms = (eventos || []).filter((e) => e.tarefa_id === t.id).slice(0, 3);
-        const pasta = t.drive_url || t.marca?.drive_url;
-        return (
-          <section key={t.id} className="card">
-            <div className="row between">
-              <span className="muted">{t.cliente?.nome}{t.marca && t.marca.nome !== t.cliente?.nome ? ` › ${t.marca.nome}` : ""}</span>
-              <span className={`tag ${t.etapa === "ajuste" ? "warn" : atrasada ? "erro" : "brand"}`}>{t.etapa === "ajuste" ? "Ajuste pedido" : atrasada ? "Atrasada" : etapaNome(t.etapa)}</span>
-            </div>
-            <h2>{t.titulo}</h2>
-            <p className="muted">{t.formato}{t.redes ? ` · ${t.redes}` : ""}{t.prazo ? ` · prazo ${dataBR(t.prazo, { weekday: "short", day: "2-digit", month: "2-digit" })}` : ""}</p>
-            {t.briefing && <p style={{ whiteSpace: "pre-wrap" }}><b>Briefing:</b> {t.briefing}</p>}
-            {coms.map((c, i) => <p key={i} className="aviso"><b>{c.autor}:</b> {c.mensagem}</p>)}
-            {t.marca && (t.marca.ficha || t.marca.cores || t.marca.fonte_titulo) && <details><summary style={{ cursor: "pointer" }}><b>Identidade de {t.marca.nome}</b></summary><IdentidadeMarca m={t.marca} /></details>}
-            <div className="row">
-              {pasta ? <a className="btn sec" href={pasta} target="_blank">📁 Abrir pasta no Drive</a> : <span className="muted">Pasta do Drive ainda não cadastrada.</span>}
-            </div>
-            <form action={entregarEdicao} className="stack" style={{ gap: 10 }}>
-              <input type="hidden" name="id" value={t.id} />
-              <label>Link do arquivo editado (no Drive)<input name="arquivo_url" defaultValue={t.arquivo_url || ""} placeholder="https://drive.google.com/..." /></label>
-              <label>Comentário (opcional)<input name="nota" /></label>
-              <div className="row">
-                <button className="btn" name="pronto" value="1">✓ Marcar como pronto</button>
-                <button className="btn sec" name="pronto" value="0">Salvar sem entregar</button>
-              </div>
-            </form>
-          </section>
-        );
-      })}
+      <div className="kpis">
+        <div className="kpi"><span className="rot"><Film />Vídeos no mês</span><span className="big">{doMes.length}</span><span className="sub">planejados</span></div>
+        <div className="kpi menta"><span className="rot"><CheckCircle2 />Editados</span><span className="big">{editadas.length}</span><span className="sub">{pct}% concluído</span></div>
+        <div className="kpi ambar"><span className="rot"><Clock />Pendentes</span><span className="big">{pendentes.length}</span><span className="sub">{atrasadas.length ? `${atrasadas.length} atrasado(s)` : "em dia"}</span></div>
+        <div className="kpi ceu"><span className="rot"><Wallet />A receber</span><span className="big">{brl(aReceber)}</span><span className="sub">{[...porTipo.entries()].map(([k, x]) => `${x.n} ${k.toLowerCase()}`).join(" · ") || "—"}</span></div>
+      </div>
+      <AtivarNotificacoes compacto />
 
-      {enviadas.length > 0 && (
+      {atrasadas.length > 0 && (
         <section className="card">
-          <h2>Aguardando revisão</h2>
-          {enviadas.map((t: any) => <div key={t.id} className="row between"><span>{t.cliente?.nome} · {t.titulo}</span><span className="tag">Em revisão</span></div>)}
+          <h2 className="row" style={{ gap: 8 }}><AlertTriangle size={18} color="#ff7a9c" />Atrasados</h2>
+          <div className="ed-semana" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))" }}>{atrasadas.map((t) => <Cartao key={t.id} t={t} />)}</div>
+        </section>
+      )}
+
+      <div className="ed-semana">
+        {dias.map((dd) => {
+          const ts = (todas || []).filter((t: any) => dia(t) === dd);
+          return (
+            <div key={dd} className={`ed-dia ${dd === hoje ? "hoje" : ""}`}>
+              <div className="ed-dia-cab"><b>{dataBR(dd, { weekday: "long" }).replace("-feira", "")}</b><span>{dd.slice(8, 10)}/{dd.slice(5, 7)}</span></div>
+              {ts.map((t) => <Cartao key={t.id} t={t} />)}
+              {!ts.length && <span className="vazio">Sem vídeos</span>}
+              {ts.length > 0 && <span className="ed-meta" style={{ textAlign: "center" }}>{ts.filter(feita).length} de {ts.length} editados</span>}
+            </div>
+          );
+        })}
+      </div>
+
+      {editadas.length > 0 && (
+        <section className="card">
+          <h2>Fechamento de {nomeMes(mes)}</h2>
+          <div className="tablebox"><table>
+            <thead><tr><th>Tipo</th><th>Vídeos</th><th>Total</th></tr></thead>
+            <tbody>
+              {[...porTipo.entries()].map(([k, x]) => <tr key={k}><td>{k}</td><td>{x.n}</td><td>{brl(x.v)}</td></tr>)}
+              <tr><td><b>Total</b></td><td><b>{editadas.length}</b></td><td><b>{brl(aReceber)}</b></td></tr>
+            </tbody>
+          </table></div>
         </section>
       )}
     </div>

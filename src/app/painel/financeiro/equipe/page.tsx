@@ -2,7 +2,8 @@ import { db } from "@/lib/db";
 import { brl, baseUrl, waLink } from "@/lib/format";
 import CopyButton from "@/components/CopyButton";
 import Confirm from "@/components/Confirm";
-import { convidar, gerarLinkSenha, salvarPerfil, salvarValorEditor, apagar } from "../../actions";
+import { convidar, gerarLinkSenha, salvarPerfil, salvarValorEditor, salvarValoresEditor, apagar } from "../../actions";
+import { TIPOS_EDICAO } from "@/lib/editor";
 
 export default async function Equipe({ searchParams }: { searchParams: Promise<{ link?: string; para?: string; tel?: string }> }) {
   const sp = await searchParams;
@@ -15,6 +16,7 @@ export default async function Equipe({ searchParams }: { searchParams: Promise<{
     d.from("convites").select("*"),
     d.from("valores_editor").select("*"),
   ]);
+  const { data: clientes } = await d.from("clientes").select("id,nome").neq("status", "encerrado").order("nome");
 
   return (
     <>
@@ -70,18 +72,28 @@ export default async function Equipe({ searchParams }: { searchParams: Promise<{
             </form>
             {p.tipo_pagamento === "peca" && (
               <>
-                <h3>Valor por formato</h3>
-                {vs.map((v) => (
-                  <div key={v.id} className="row between"><span>{v.formato}: <b>{brl(v.valor)}</b></span>
+                <h3>Valor por entrega</h3>
+                <form action={salvarValoresEditor} className="form">
+                  <input type="hidden" name="editor_id" value={p.id} />
+                  {TIPOS_EDICAO.map((t) => (
+                    <label key={t.id}>{t.nome} (R$)<input name={`v_${t.id}`} inputMode="decimal" defaultValue={vs.find((v) => v.formato === t.id)?.valor ?? ""} placeholder="0,00" /></label>
+                  ))}
+                  <button className="btn sec">Salvar valores</button>
+                </form>
+                <h3>Valor especial por cliente</h3>
+                <p className="muted" style={{ marginTop: -6 }}>Quando o cliente tem um valor próprio (ex.: Hora Advogados R$ 25), ele vale para todos os vídeos desse cliente.</p>
+                {vs.filter((v) => v.formato.startsWith("cliente:")).map((v) => (
+                  <div key={v.id} className="row between"><span>{(clientes || []).find((c) => `cliente:${c.id}` === v.formato)?.nome || "Cliente"}: <b>{brl(v.valor)}</b></span>
                     <form action={apagar}><input type="hidden" name="tabela" value="valores_editor" /><input type="hidden" name="id" value={v.id} /><input type="hidden" name="volta" value="/painel/financeiro/equipe" /><Confirm /></form>
                   </div>
                 ))}
                 <form action={salvarValorEditor} className="form">
                   <input type="hidden" name="editor_id" value={p.id} />
-                  <label>Formato (igual ao da grade)<input name="formato" placeholder="Vídeo" required /></label>
-                  <label>Valor (R$)<input name="valor" inputMode="decimal" required /></label>
-                  <button className="btn sec">Salvar valor</button>
+                  <label>Cliente<select name="formato" required defaultValue=""><option value="" disabled>Escolha</option>{(clientes || []).map((c) => <option key={c.id} value={`cliente:${c.id}`}>{c.nome}</option>)}</select></label>
+                  <label>Valor por vídeo (R$)<input name="valor" inputMode="decimal" required /></label>
+                  <button className="btn sec">Salvar valor especial</button>
                 </form>
+                <p className="muted"><a href={`/editor?editor=${p.id}`} target="_blank">Ver o painel dessa pessoa →</a></p>
               </>
             )}
           </section>

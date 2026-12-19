@@ -1,7 +1,8 @@
 import { db } from "@/lib/db";
+import { nomeTipo, tipoEdicao, valorEdicao } from "@/lib/editor";
 import { CampoMes, CampoData } from "@/components/Campos";
 import { brl, dataBR, hojeISO, limitesMes, mesAtual, nomeMes, waLink } from "@/lib/format";
-import { gerarCobrancasMes, cobrarFechamento, statusCobranca, salvarNF } from "../actions";
+import { gerarCobrancasMes, cobrarFechamento, statusCobranca, salvarNF, pagarEditor } from "../actions";
 import CopyButton from "@/components/CopyButton";
 import { salvarDespesa, repetirFixas, pagarDespesa, movimentarCaixinha, apagarGestao } from "../actions-gestao";
 import Confirm from "@/components/Confirm";
@@ -17,6 +18,7 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
   const { ini, prox } = limitesMes(mes);
   const hoje = hojeISO();
   const d = db();
+  const { data: editadasMes } = await d.from("tarefas").select("id,titulo,formato,tipo_edicao,editor_id,cliente_id,editado_em,valor_editor,editor_pago_em,cliente:clientes(nome),marca:marcas(nome)").not("editor_id", "is", null).gte("editado_em", ini).lt("editado_em", prox).order("editado_em");
   const [{ data: cobr }, { data: parceiras }, { data: aprovadas }, { data: gravs }, { data: editores }, { data: valores }] = await Promise.all([
     d.from("cobrancas").select("*,cliente:clientes(nome,whatsapp,documento,razao_social,email)").gte("competencia", ini).lt("competencia", prox).order("vencimento"),
     d.from("clientes").select("id,nome,dia_vencimento").eq("tipo", "parceira").neq("status", "encerrado"),
@@ -48,14 +50,15 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
   const recebido = (cobr || []).filter((c) => c.status === "pago").reduce((a, c) => a + Number(c.valor), 0);
   const aberto = (cobr || []).filter((c) => c.status === "aberto").reduce((a, c) => a + Number(c.valor), 0);
 
-  // Pagamento da equipe: peça conta quando foi aprovada no mês
+  // Pagamento da equipe: a peça conta no mês em que o editor entregou (marcou como editado)
   const pagamentos = (editores || []).map((e) => {
-    const pecas = (aprovadas || []).filter((t) => t.editor_id === e.id);
-    const valorPeca = (f: string | null) => Number((valores || []).find((v) => v.editor_id === e.id && v.formato?.toLowerCase() === (f || "").toLowerCase())?.valor || 0);
-    const total = e.tipo_pagamento === "fixo" ? Number(e.valor_fixo) : pecas.reduce((a, t) => a + valorPeca(t.formato), 0);
-    return { e, pecas, total };
+    const pecas = (editadasMes || []).filter((t: any) => t.editor_id === e.id).map((t: any) => ({ ...t, valor: t.valor_editor != null ? Number(t.valor_editor) : valorEdicao(t, e.id, valores || []) }));
+    const total = e.tipo_pagamento === "fixo" ? Number(e.valor_fixo) : pecas.reduce((a: number, t: any) => a + t.valor, 0);
+    const pago = pecas.filter((t: any) => t.editor_pago_em).reduce((a: number, t: any) => a + t.valor, 0);
+    return { e, pecas, total, pago, falta: e.tipo_pagamento === "fixo" ? total : total - pago };
   }).filter((x) => x.pecas.length || x.e.tipo_pagamento === "fixo" && Number(x.e.valor_fixo) > 0);
-  const custoEquipe = pagamentos.reduce((a, x) => a + x.total, 0);
+  // o que já foi pago virou despesa; aqui entra só o que falta pagar
+  const custoEquipe = pagamentos.reduce((a, x) => a + x.falta, 0);
 
   const aba = sp.aba || "resumo";
   const fica = recebido + aberto - custoEquipe - saidas;
@@ -279,17 +282,30 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
         <>
       <section className="card">
         <h2>Pagamento da equipe</h2>
-        <div className="row between"><p className="muted">A peça conta no mês em que o cliente aprova.</p><a className="btn sec sm" href="/painel/financeiro/equipe">Pessoas, convites e valores</a></div>
-        {pagamentos.map(({ e, pecas, total }) => (
+        <div className="row between"><p className="muted">O vídeo conta no mês em que o editor marca como editado.</p><a className="btn sec sm" href="/painel/financeiro/equipe">Pessoas, convites e valores</a></div>
+        {pagamentos.map(({ e, pecas, total, pago, falta }) => (
           <details key={e.id}>
             <summary className="row between" style={{ cursor: "pointer" }}>
-              <span><b>{e.nome || e.email}</b> · {e.tipo_pagamento === "fixo" ? "fixo mensal" : `${pecas.length} peça(s) aprovada(s)`}</span>
-              <b>{brl(total)}</b>
+              <span><b>{e.nome || e.email}</b> · {e.tipo_pagamento === "fixo" ? "fixo mensal" : `${pecas.length} vídeo(s) editado(s)`}</span>
+              <span className="row" style={{ gap: 8 }}>
+                {pago > 0 && <span className="tag ok">{brl(pago)} pago</span>}
+                <b>{brl(total)}</b>
+              </span>
             </summary>
-            {pecas.map((t: any) => <div key={t.id} className="muted">{dataBR(t.aprovado_em, { day: "2-digit", month: "2-digit" })} · {t.formato || "—"} · {t.titulo}{t.marca ? ` (${t.marca.nome})` : ""}</div>)}
+            <div className="row" style={{ gap: 8, margin: "8px 0" }}>
+              <a className="btn sec sm" href={`/editor?editor=${e.id}`} target="_blank">Ver painel dele</a>
+              {e.tipo_pagamento !== "fixo" && falta > 0 && (
+                <form action={pagarEditor} className="row" style={{ gap: 6 }}>
+                  <input type="hidden" name="editor_id" value={e.id} /><input type="hidden" name="mes" value={mes} />
+                  <input name="valor" defaultValue={falta.toFixed(2)} inputMode="decimal" style={{ width: 110 }} aria-label="Valor pago" />
+                  <button className="btn sm">Paguei</button>
+                </form>
+              )}
+            </div>
+            {pecas.map((t: any) => <div key={t.id} className="muted">{dataBR(t.editado_em, { day: "2-digit", month: "2-digit" })} · {nomeTipo(tipoEdicao(t))} · {brl(t.valor)} · {t.titulo}{t.marca ? ` (${t.marca.nome})` : ""}{t.editor_pago_em ? " · pago" : ""}</div>)}
           </details>
         ))}
-        {!pagamentos.length && <p className="muted">Nenhuma peça aprovada neste mês.</p>}
+        {!pagamentos.length && <p className="muted">Nenhum vídeo editado neste mês.</p>}
       </section>
         </>
       )}

@@ -481,3 +481,17 @@ alter table marcas add column if not exists fonte_texto text;
 alter table marcas add column if not exists cores text;
 alter table marcas add column if not exists logo_url text;
 alter table marcas add column if not exists instagram text;
+
+-- Editor por demanda (painel do Kauê)
+alter table tarefas add column if not exists tipo_edicao text;          -- padrao | podcast | corte
+alter table tarefas add column if not exists editado_em timestamptz;     -- quando o editor entregou
+alter table tarefas add column if not exists valor_editor numeric(10,2); -- valor da entrega para o editor
+alter table tarefas add column if not exists editor_pago_em date;        -- quando a Rhema pagou essa entrega
+alter table clientes add column if not exists editor_padrao_id uuid references perfis(id) on delete set null;
+create or replace function tarefa_editor_padrao() returns trigger language plpgsql as $f$
+begin
+  if new.editor_id is null then select editor_padrao_id into new.editor_id from clientes where id = new.cliente_id; end if;
+  return new;
+end $f$;
+drop trigger if exists tarefa_editor_padrao on tarefas;
+create trigger tarefa_editor_padrao before insert on tarefas for each row execute function tarefa_editor_padrao();

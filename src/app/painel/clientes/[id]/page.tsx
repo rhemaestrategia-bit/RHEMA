@@ -11,6 +11,7 @@ import HistoricoParceira from "@/components/HistoricoParceira";
 import IdentidadeMarca, { listaCores } from "@/components/IdentidadeMarca";
 import { Plus, Pencil, FolderOpen } from "lucide-react";
 import { salvarCliente, novoCodigo, enviarLogo, removerLogo, apagarCliente, gerarCronograma, criarMarca, salvarMarca, criarGrade, gerarTarefasMes, apagar } from "../../actions";
+import { salvarEditorPadrao } from "../../actions";
 import { salvarContrato, salvarEntregavel, apagarGestao } from "../../actions-gestao";
 import { ETAPAS } from "@/lib/format";
 
@@ -23,6 +24,7 @@ export default async function Cliente({ params, searchParams }: { params: Promis
   const d = db();
   const mes = mesAtual();
   const { ini, prox } = limitesMes(mes);
+  const { data: editoresC } = await db().from("perfis").select("id,nome,email").eq("ativo", true).order("nome");
   const [{ data: c }, { data: marcas }, { data: grade }, { data: itens }, { data: servicos }, { data: tarefas }, { data: comps }, { data: cobr }] = await Promise.all([
     d.from("clientes").select("*").eq("id", id).maybeSingle(),
     d.from("marcas").select("*").eq("cliente_id", id).order("nome"),
@@ -121,6 +123,16 @@ export default async function Cliente({ params, searchParams }: { params: Promis
 
       {aba === "conteudo" && (
         <>
+      <section className="card">
+        <form action={salvarEditorPadrao} className="row" style={{ gap: 10, flexWrap: "wrap" }}>
+          <input type="hidden" name="id" value={c.id} />
+          <b>Editor deste cliente</b>
+          <select name="editor_padrao_id" defaultValue={c.editor_padrao_id || ""} style={{ maxWidth: 240 }}><option value="">Escolher em cada peça</option>{(editoresC || []).map((e) => <option key={e.id} value={e.id}>{e.nome || e.email}</option>)}</select>
+          <label className="row" style={{ gap: 6, fontSize: 13 }}><input type="checkbox" name="aplicar" style={{ width: "auto" }} /> aplicar também nas peças que ainda não foram editadas</label>
+          <button className="btn sec sm">Salvar</button>
+        </form>
+        <p className="muted" style={{ margin: 0 }}>Toda peça nova deste cliente já vai para esse editor e aparece no painel dele.</p>
+      </section>
       <section className="card">
         <div className="card-cab">
           <h2>Cronograma do ano</h2>
