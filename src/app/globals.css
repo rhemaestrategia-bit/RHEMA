@@ -512,3 +512,17 @@ dialog.janela .jb { padding: 20px; }
 .cob-link { align-self: center; color: #4b1fa0 !important; text-decoration: underline; font-size: 12px; }
 .campo-txt { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--suave); }
 .campo-txt input[aria-invalid="true"] { border-color: #ff7a9c; }
+
+/* Entregas mais limpas: só logo do cliente + 3 situações */
+.dia-av { display: flex; flex-wrap: wrap; gap: 6px; }
+.av-st { position: relative; display: inline-flex; border-radius: 50%; box-shadow: 0 0 0 2px transparent; }
+.av-st.aprovar { box-shadow: 0 0 0 2px #ffc857; }
+.av-st.pronto { box-shadow: 0 0 0 2px #7ee2b8; }
+.av-st em { position: absolute; right: -5px; bottom: -4px; font-style: normal; font-size: 9px; font-weight: 800; background: #fff; color: #2a0f5c; border-radius: 999px; padding: 0 4px; line-height: 13px; }
+.item-ag.st-fazer { --e: rgba(255,255,255,.35); }
+.item-ag.st-aprovar { --e: #ffc857; }
+.item-ag.st-pronto { --e: #7ee2b8; }
+.pt-st { font-size: 11px; font-weight: 600; color: var(--suave); white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }
+.pt-st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.35); }
+.pt-st.aprovar { color: #ffc857; } .pt-st.aprovar::before { background: #ffc857; }
+.pt-st.pronto { color: #7ee2b8; } .pt-st.pronto::before { background: #7ee2b8; }

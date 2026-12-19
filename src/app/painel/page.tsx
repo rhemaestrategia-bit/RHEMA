@@ -69,6 +69,10 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
   const porEditor = new Map<string, number>();
   ts.filter((t) => ["edicao", "ajuste"].includes(t.etapa)).forEach((t) => porEditor.set(t.editor_id || "", (porEditor.get(t.editor_id || "") || 0) + 1));
 
+  /** Três situações só: a fazer (sem cor), para aprovar (amarelo) e pronto (verde). */
+  const situacao = (lista: any[]) => lista.some((t) => t.etapa === "aprovacao" || t.etapa === "ajuste") ? "aprovar" : lista.every((t) => ["agendado", "publicado"].includes(t.etapa)) ? "pronto" : "fazer";
+  const nomeSit: Record<string, string> = { fazer: "A fazer", aprovar: "Para aprovar", pronto: "Pronto" };
+
   return (
     <>
       <div className="titulo">
@@ -87,18 +91,23 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
       <section className="semana" aria-label="Entregas da semana">
         {diasSemana.map((dia) => {
           const ps = (posts || []).filter((t: any) => t.data_publicacao === dia);
-          const pend = ps.filter((t: any) => t.etapa === "aprovacao").length;
+          const porCli = new Map<string, any[]>();
+          for (const t of ps as any[]) porCli.set(t.cliente?.id, [...(porCli.get(t.cliente?.id) || []), t]);
           return (
             <div key={dia} className={`dia ${dia === hoje ? "hoje" : ""}`}>
               <div className="cab"><span>{dataBR(dia, { weekday: "short" }).replace(".", "")}</span><b>{dia.slice(8, 10)}</b></div>
-              {ps.slice(0, 4).map((t: any) => (
-                <a key={t.id} href={`/painel/tarefas/${t.id}`} className="ev" style={{ opacity: t.etapa === "publicado" ? 0.55 : 1, ["--c" as any]: corCliente(t.cliente) }} title={`${t.titulo} · ${t.cliente?.nome}`}>
-                  <Avatar c={t.cliente} size={16} />{t.cliente?.nome}
-                </a>
-              ))}
-              {ps.length > 4 && <span className="muted">+{ps.length - 4}</span>}
-              {pend > 0 && <span className="tag warn" style={{ alignSelf: "flex-start", fontSize: 10 }}>{pend} p/ aprovar</span>}
-              {!ps.length && <span className="vazio">Sem entregas</span>}
+              {ps.length > 0 ? (
+                <div className="dia-av">
+                  {[...porCli.values()].map((lista) => {
+                    const c = lista[0].cliente; const st = situacao(lista);
+                    return (
+                      <a key={c?.id} href={`/painel/producao?cliente=${c?.id}`} className={`av-st ${st}`} title={`${c?.nome}: ${lista.length} post${lista.length > 1 ? "s" : ""}`}>
+                        <Avatar c={c} size={28} />{lista.length > 1 && <em>{lista.length}</em>}
+                      </a>
+                    );
+                  })}
+                </div>
+              ) : <span className="vazio">—</span>}
             </div>
           );
         })}
@@ -128,7 +137,7 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
           <section className="card">
             <div className="card-cab">
               <h2>Cronograma de posts</h2>
-              <span className="row" style={{ gap: 6 }}>{urgTot > 0 && <span className="tag erro">{urgTot} urgente{urgTot > 1 ? "s" : ""}</span>}<span className={`tag ${totAg ? "warn" : "ok"}`}>{totAg ? `${totAg} p/ aprovar` : "aprovações em dia"}</span></span>
+              <span className="row" style={{ gap: 6 }}>{urgTot > 0 && <span className="tag erro">{urgTot} urgente{urgTot > 1 ? "s" : ""}</span>}{totAg > 0 && <span className="tag warn">{totAg} para aprovar</span>}</span>
             </div>
             <div className="agendinha">
               {linhas.map(({ c, aguardando, urg, programados, producao, futuros, semana }) => {
@@ -141,10 +150,8 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
                     <summary className="ag-linha">
                       <span className="cli"><Avatar c={c} size={30} /><b>{c.nome}</b></span>
                       <span className="ag-info">
-                        {(n > 0 || futuros.length > 0) && <span className={`tag ${urg.length ? "erro" : n ? "warn" : "ok"}`}><Hourglass size={12} />{n ? `${n} p/ aprovar` : "tudo aprovado"}</span>}
-                        {programados > 0 && <span className="tag" style={{ background: "rgba(45,212,191,.14)", color: "#2dd4bf" }}><CalendarClock size={12} />{programados} programado{programados > 1 ? "s" : ""}</span>}
-                        {producao > 0 && <span className="tag brand"><Film size={12} />{producao} em produção</span>}
-                        {prox ? <span className="apagado" style={{ fontSize: 12 }}>próximo {dataBR(prox.data_publicacao, { day: "2-digit", month: "2-digit" })} · {quando(em(prox.data_publicacao))}</span> : <span className="tag warn">nada nos próximos 30 dias</span>}
+                        {n > 0 && <span className={`tag ${urg.length ? "erro" : "warn"}`}>{n} para aprovar</span>}
+                        {prox ? <span className="apagado" style={{ fontSize: 13 }}>próximo post {dataBR(prox.data_publicacao, { day: "2-digit", month: "2-digit" })} · {quando(em(prox.data_publicacao))}</span> : <span className="apagado" style={{ fontSize: 13 }}>sem posts nos próximos 30 dias</span>}
                       </span>
                       <span className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
                         {n > 0 && <a className="btn zap sm" target="_blank" href={waLink(c.whatsapp, msg)}>Cobrar</a>}
@@ -158,7 +165,7 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
                           return (
                             <div key={dia} className={`ag-dia ${dia === hoje ? "hoje" : ""}`}>
                               <span className="apagado">{dataBR(dia, { weekday: "short" }).replace(".", "")} {dia.slice(8, 10)}</span>
-                              {ps.map((t: any) => { const I = icone(t.formato); return <a key={t.id} href={`/painel/tarefas/${t.id}`} className="item-ag" style={{ ["--e" as any]: corEtapa[t.etapa] || "#a78bfa" }} title={t.titulo}><I size={12} />{t.formato || "Post"}</a>; })}
+                              {ps.map((t: any) => { const I = icone(t.formato); return <a key={t.id} href={`/painel/tarefas/${t.id}`} className={`item-ag st-${situacao([t])}`} title={`${t.titulo} · ${nomeSit[situacao([t])]}`}><I size={12} />{t.formato || "Post"}</a>; })}
                             </div>
                           );
                         })}
@@ -169,9 +176,9 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
                           {futuros.slice(0, 12).map((t: any) => { const I = icone(t.formato); return (
                             <a key={t.id} href={`/painel/tarefas/${t.id}`} className="ag-item">
                               <b style={{ width: 52 }}>{dataBR(t.data_publicacao, { day: "2-digit", month: "2-digit" })}</b>
-                              <I size={14} style={{ color: corEtapa[t.etapa] }} />
+                              <I size={14} className="apagado" />
                               <span className="ag-tit">{t.titulo}</span>
-                              <span className="tag" style={{ background: "rgba(255,255,255,.06)", color: corEtapa[t.etapa] }}>{nomeEt[t.etapa] || t.etapa}</span>
+                              <span className={`pt-st ${situacao([t])}`}>{nomeSit[situacao([t])]}</span>
                             </a>
                           ); })}
                         </div>
@@ -186,7 +193,7 @@ export default async function MinhaSemana({ searchParams }: { searchParams: Prom
                 );
               })}
             </div>
-            <div className="legenda"><span><i style={{ background: "#ffc857" }} />p/ aprovar</span><span><i style={{ background: "#2dd4bf" }} />programado</span><span><i style={{ background: "#7ee2b8" }} />publicado</span><span><i style={{ background: "#a78bfa" }} />em produção</span></div>
+            <div className="legenda"><span><i style={{ background: "rgba(255,255,255,.3)" }} />a fazer</span><span><i style={{ background: "#ffc857" }} />para aprovar</span><span><i style={{ background: "#7ee2b8" }} />pronto (programado ou publicado)</span></div>
           </section>
         );
       })()}
