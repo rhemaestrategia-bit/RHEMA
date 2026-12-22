@@ -33,14 +33,16 @@ export default async function Editor({ searchParams }: { searchParams: Promise<{
   const { ini, prox } = limitesMes(mes);
   const [{ data: ed }, { data: todas }, { data: valores }] = await Promise.all([
     d.from("perfis").select("id,nome,email").eq("id", editorId).maybeSingle(),
-    d.from("tarefas").select("*,cliente:clientes(nome),marca:marcas(nome,cores,logo_url,drive_url,ficha,fonte_titulo,fonte_texto)").eq(previa ? "cliente_id" : "editor_id", previa || editorId).or(`and(prazo.gte.${ini},prazo.lt.${prox}),and(prazo.is.null,data_publicacao.gte.${ini},data_publicacao.lt.${prox}),and(editado_em.is.null,prazo.lt.${ini})`),
+    d.from("tarefas").select("*,cliente:clientes(nome),marca:marcas(nome,cores,logo_url,drive_url,ficha,fonte_titulo,fonte_texto)").eq(previa ? "cliente_id" : "editor_id", previa || editorId).or(`and(prazo.gte.${ini},prazo.lt.${prox}),and(prazo.is.null,data_publicacao.gte.${ini},data_publicacao.lt.${prox}),and(editado_em.is.null,prazo.lt.${ini}),and(editado_em.gte.${ini},editado_em.lt.${prox})`),
     d.from("valores_editor").select("*").eq("editor_id", editorId),
   ]);
   const valoresUsados = previa && !(valores || []).length ? [{ editor_id: editorId, formato: "padrao", valor: 30 }, { editor_id: editorId, formato: "podcast", valor: 70 }, { editor_id: editorId, formato: "corte", valor: 20 }] : valores || [];
   const dia = (t: any) => t.prazo || t.data_publicacao;
   const feita = (t: any) => FEITAS.includes(t.etapa) || !!t.editado_em;
   const valor = (t: any) => t.valor_editor != null ? Number(t.valor_editor) : valorEdicao(t, editorId, valoresUsados);
-  const doMes = (todas || []).filter((t: any) => dia(t) >= ini && dia(t) < prox);
+  // O que já foi editado conta no mês da entrega (é quando o editor recebe); o resto, pelo dia previsto.
+  const entregueNoMes = (t: any) => !!t.editado_em && t.editado_em.slice(0, 10) >= ini && t.editado_em.slice(0, 10) < prox;
+  const doMes = (todas || []).filter((t: any) => (t.editado_em ? entregueNoMes(t) : dia(t) >= ini && dia(t) < prox));
   const editadas = doMes.filter(feita);
   const pendentes = doMes.filter((t) => !feita(t));
   const atrasadas = (todas || []).filter((t: any) => !feita(t) && dia(t) && dia(t) < hoje).sort((a: any, b: any) => dia(a).localeCompare(dia(b)));
@@ -138,6 +140,21 @@ export default async function Editor({ searchParams }: { searchParams: Promise<{
             <tbody>
               {[...porTipo.entries()].map(([k, x]) => <tr key={k}><td>{k}</td><td>{x.n}</td><td>{brl(x.v)}</td></tr>)}
               <tr><td><b>Total</b></td><td><b>{editadas.length}</b></td><td><b>{brl(aReceber)}</b></td></tr>
+            </tbody>
+          </table></div>
+          <h3 style={{ marginTop: 16 }}>Vídeos entregues</h3>
+          <div className="tablebox"><table>
+            <thead><tr><th>Entregue</th><th>Cliente</th><th>Vídeo</th><th>Valor</th><th></th></tr></thead>
+            <tbody>
+              {[...editadas].sort((a: any, b: any) => String(dia(a)).localeCompare(String(dia(b)))).map((t: any) => (
+                <tr key={t.id}>
+                  <td>{t.editado_em ? dataBR(t.editado_em.slice(0, 10), { day: "2-digit", month: "2-digit" }) : "—"}</td>
+                  <td>{t.marca?.nome || t.cliente?.nome}</td>
+                  <td>{t.titulo}{t.data_publicacao ? <span className="apagado"> · pub {dataBR(t.data_publicacao, { day: "2-digit", month: "2-digit" })}</span> : null}</td>
+                  <td>{brl(valor(t))}</td>
+                  <td>{t.arquivo_url ? <a className="ed-link verde" href={t.arquivo_url} target="_blank">Ver vídeo</a> : null}</td>
+                </tr>
+              ))}
             </tbody>
           </table></div>
         </section>
