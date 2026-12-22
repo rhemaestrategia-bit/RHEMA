@@ -9,6 +9,7 @@ export const ESCOPOS = [
   "https://www.googleapis.com/auth/calendar.events",
   "https://www.googleapis.com/auth/calendar.freebusy",
   "https://www.googleapis.com/auth/drive.file",
+  "https://www.googleapis.com/auth/drive.readonly",
 ].join(" ");
 
 export const googleConfigurado = () => !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
@@ -224,4 +225,29 @@ export async function pastaDaTarefa(t: { id?: string; cliente_id: string; titulo
 function limitesMesSimples(mes: string) {
   const [a, m] = mes.split("-").map(Number);
   return { ini: `${mes}-01`, prox: new Date(Date.UTC(a, m, 1)).toISOString().slice(0, 10) };
+}
+
+
+/** Lista o que está dentro de uma pasta do Drive (precisa do escopo de leitura). */
+export async function filhosDaPasta(pastaId: string): Promise<{ id: string; name: string; mimeType: string }[]> {
+  const tk = await tokenAcesso();
+  if (!tk) throw new Error("Google não conectado");
+  const out: any[] = [];
+  let pageToken = "";
+  do {
+    const q = new URLSearchParams({ q: `'${pastaId}' in parents and trashed=false`, fields: "nextPageToken,files(id,name,mimeType)", pageSize: "200", supportsAllDrives: "true", includeItemsFromAllDrives: "true", ...(pageToken ? { pageToken } : {}) });
+    const r = await fetch(`https://www.googleapis.com/drive/v3/files?${q}`, { headers: { Authorization: `Bearer ${tk}` } });
+    const j = await r.json();
+    if (j.error) throw new Error(j.error.status === "PERMISSION_DENIED" || j.error.code === 403 || j.error.code === 404 ? "Sem permissão de leitura no Drive: reconecte o Google em Configurações → Integrações." : j.error.message);
+    out.push(...(j.files || []));
+    pageToken = j.nextPageToken || "";
+  } while (pageToken);
+  return out;
+}
+
+export async function baixarArquivo(id: string): Promise<Buffer> {
+  const tk = await tokenAcesso();
+  const r = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media&supportsAllDrives=true`, { headers: { Authorization: `Bearer ${tk}` } });
+  if (!r.ok) throw new Error(`Não deu para baixar o arquivo do Drive (${r.status})`);
+  return Buffer.from(await r.arrayBuffer());
 }
