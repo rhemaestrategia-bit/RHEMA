@@ -32,8 +32,15 @@ export default async function CriarSenha({ params, searchParams }: { params: Pro
       ) : (
         <div className="card login">
           <div className="brandmark"><MarcaRhema tamanho={26} icone={34} /></div>
-          <p className="erro">{erros.invalido}</p>
-          <a className="btn full" href="/login">Ir para o login</a>
+          {link?.usado_em ? (
+            <>
+              <h2 style={{ fontSize: 22 }}>Sua senha já está criada</h2>
+              <p className="muted">Este link já foi usado. Entre com o seu e-mail ({link.email}) e a senha que você criou. Se esqueceu a senha, peça um link novo para quem administra a Rhema.</p>
+            </>
+          ) : (
+            <p className="erro">{erros.invalido}</p>
+          )}
+          <a className="btn full" href="/login">Entrar com e-mail e senha</a>
         </div>
       )}
     </div>

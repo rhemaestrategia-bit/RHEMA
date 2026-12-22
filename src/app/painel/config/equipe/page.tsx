@@ -47,7 +47,7 @@ export default async function Equipe({ searchParams }: { searchParams: Promise<{
           <label>Papel<select name="papel"><option value="editor">Editor</option><option value="admin">Admin</option></select></label>
           <button className="btn">Convidar</button>
         </form>
-        {(convites || []).map((c) => (
+        {(convites || []).filter((c) => !(perfis || []).some((p) => (p.email || "").toLowerCase() === (c.email || "").toLowerCase())).map((c) => (
           <div key={c.email} className="row between">
             <span>{c.nome || c.email} · {c.email} <span className="tag warn">Convite pendente</span></span>
             <div className="row" style={{ gap: 8 }}><form action={gerarLinkSenha}><input type="hidden" name="email" value={c.email} /><input type="hidden" name="nome" value={c.nome || ""} /><button className="btn sec sm">Gerar link de senha</button></form>
