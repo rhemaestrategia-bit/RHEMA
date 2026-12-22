@@ -41,6 +41,20 @@ export async function agendarPublicacao(fd: FormData) {
     ? midias.map((m: any, i: number) => ({ tarefa_id, cliente_id: t!.cliente_id, tipo, midias: [m], legenda: "", agendado_para: new Date(quando.getTime() + i * 5 * 60000).toISOString(), criado_por: p.nome || p.email }))
     : [{ tarefa_id, cliente_id: t!.cliente_id, tipo, midias, legenda, agendado_para: quando.toISOString(), criado_por: p.nome || p.email }];
   await d.from("publicacoes").insert(linhas);
+  // A capa escolhida também vira a capa do post no app do cliente
+  const capa = midias.find((m: any) => m.capa);
+  if (capa) {
+    try {
+      const r = await fetch(capa.url);
+      if (r.ok) {
+        const { data: buckets } = await d.storage.listBuckets();
+        if (!(buckets || []).some((b) => b.name === "capas")) await d.storage.createBucket("capas", { public: true });
+        const caminho = `${tarefa_id}-${Date.now()}.jpg`;
+        await d.storage.from("capas").upload(caminho, Buffer.from(await r.arrayBuffer()), { contentType: "image/jpeg", upsert: true });
+        await d.from("tarefas").update({ capa_url: d.storage.from("capas").getPublicUrl(caminho).data.publicUrl }).eq("id", tarefa_id);
+      }
+    } catch { /* capa no app é opcional */ }
+  }
   if (legenda && legenda !== t?.legenda) await d.from("tarefas").update({ legenda }).eq("id", tarefa_id);
   await d.from("tarefas").update({ etapa: "agendado", data_publicacao: data }).eq("id", tarefa_id).neq("etapa", "publicado");
   revalidatePath(`/painel/tarefas/${tarefa_id}`);

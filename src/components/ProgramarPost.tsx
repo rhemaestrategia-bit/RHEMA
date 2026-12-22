@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { enderecoDeEnvio, agendarPublicacao } from "@/app/painel/actions-publicar";
 import { Upload, CalendarClock, FolderInput } from "lucide-react";
 
-type Midia = { url: string; caminho: string; video: boolean };
+type Midia = { url: string; caminho: string; video: boolean; capa?: boolean };
 
 function enviar(url: string, arq: File, progresso: (p: number) => void) {
   return new Promise<void>((ok, falha) => {
@@ -48,6 +48,8 @@ export default function ProgramarPost({ tarefaId, legenda, dataSugerida, formato
   const f = (formato || "").toLowerCase();
   const [tipo, setTipo] = useState(f.includes("carrossel") ? "carrossel" : f.includes("story") ? "story" : f.includes("foto") ? "foto" : "reels");
   const [arquivos, setArquivos] = useState<File[]>([]);
+  const [capa, setCapa] = useState<File | null>(null);
+  const [texto, setTexto] = useState(legenda);
   const [progresso, setProgresso] = useState<number | null>(null);
   const [erro, setErro] = useState("");
   const [midias, setMidias] = useState<Midia[]>([]);
@@ -68,7 +70,7 @@ export default function ProgramarPost({ tarefaId, legenda, dataSugerida, formato
       const vista = new picker.DocsView(picker.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(false).setMode(picker.DocsViewMode.LIST);
       const pasta = idDaPasta(pastaExportar);
       if (pasta) vista.setParent(pasta);
-      const b = new picker.PickerBuilder().addView(vista).setOAuthToken(j.token).setAppId(j.app).setLocale("pt-BR").setTitle(tipo === "story" ? "Escolha os stories do dia (na ordem)" : "Escolha o arquivo final")
+      const b = new picker.PickerBuilder().addView(vista).setOAuthToken(j.token).setAppId(j.app).setLocale("pt-BR").setTitle(tipo === "story" ? "Escolha os stories do dia (na ordem)" : tipo === "reels" ? "Escolha o vídeo (e, se quiser, a capa e a descrição .txt)" : "Escolha o arquivo final")
         .setCallback(async (dados: any) => {
           if (dados.action !== picker.Action.PICKED) return;
           const docs = [...(dados.docs || [])].sort((a: any, b: any) => (tipo === "story" ? String(a.name).localeCompare(String(b.name), "pt-BR", { numeric: true }) : 0));
@@ -82,10 +84,19 @@ export default function ProgramarPost({ tarefaId, legenda, dataSugerida, formato
             out.push(new File([blob], doc.name, { type: doc.mimeType || blob.type }));
           }
           setBaixando(null);
-          if (out.length) setArquivos(out);
+          // .txt vira a legenda; no Reels, a imagem junto do vídeo vira a capa
+          const txt = out.find((f) => f.name.toLowerCase().endsWith(".txt") || f.type === "text/plain");
+          if (txt) setTexto((await txt.text()).trim().slice(0, 2200));
+          let resto = out.filter((f) => f !== txt && !f.name.startsWith("."));
+          if (tipo === "reels" && resto.some((f) => f.type.startsWith("video"))) {
+            const img = resto.find((f) => f.type.startsWith("image"));
+            setCapa(img || null);
+            resto = resto.filter((f) => f.type.startsWith("video"));
+          }
+          if (resto.length) setArquivos(resto);
         });
       if (j.chave) b.setDeveloperKey(j.chave);
-      if (tipo === "carrossel" || tipo === "story") b.enableFeature(picker.Feature.MULTISELECT_ENABLED);
+      b.enableFeature(picker.Feature.MULTISELECT_ENABLED);
       b.build().setVisible(true);
     } catch (e: any) {
       setBaixando(null);
@@ -111,6 +122,12 @@ export default function ProgramarPost({ tarefaId, legenda, dataSugerida, formato
         await enviar(dest.url, a, (p) => setProgresso((i + p) / lista.length));
         out.push({ url: dest.publica, caminho: dest.caminho, video: a.type.startsWith("video") });
       }
+      if (tipo === "reels" && capa) {
+        const c = await paraJpeg(capa);
+        const dest = await enderecoDeEnvio(tarefaId, c.name, c.type, c.size);
+        await enviar(dest.url, c, () => {});
+        out.push({ url: dest.publica, caminho: dest.caminho, video: false, capa: true } as Midia);
+      }
       setMidias(out);
       setProgresso(1);
       pronto.current = true;
@@ -135,12 +152,12 @@ export default function ProgramarPost({ tarefaId, legenda, dataSugerida, formato
       <div className="wide stack" style={{ gap: 6 }}>
         <button type="button" className="btn sec" onClick={escolherDoDrive}><FolderInput size={16} />Escolher da pasta Exportação (Drive)</button>
         {baixando && <span className="apagado">{baixando}</span>}
-        {!baixando && arquivos.length > 0 && <span className="apagado">Pronto para programar: {arquivos.map((a) => a.name).join(", ")}</span>}
+        {!baixando && arquivos.length > 0 && <span className="apagado">Pronto para programar: {arquivos.map((a) => a.name).join(", ")}{capa ? ` · capa: ${capa.name}` : ""}</span>}
       </div>
       <label className="wide">Ou envie do computador{tipo === "carrossel" ? " (até 10, na ordem)" : tipo === "story" ? " (vários stories saem em sequência, 5 min um do outro)" : ""}
         <input type="file" multiple={tipo === "carrossel" || tipo === "story"} accept={tipo === "foto" ? "image/jpeg,image/png" : tipo === "reels" ? "video/mp4,video/quicktime" : "image/*,video/mp4,video/quicktime"} onChange={(e) => setArquivos([...(e.target.files || [])])} />
       </label>
-      {tipo !== "story" && <label className="wide">Legenda<textarea name="legenda" rows={5} defaultValue={legenda} maxLength={2200} /></label>}
+      {tipo !== "story" && <label className="wide">Legenda<textarea name="legenda" rows={5} value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={2200} /></label>}
       {progresso != null && <div className="wide stack" style={{ gap: 4 }}><div className="bar"><div style={{ width: `${Math.round(progresso * 100)}%` }} /></div><span className="apagado">{progresso < 1 ? `Enviando ${Math.round(progresso * 100)}%` : "Arquivo enviado, salvando..."}</span></div>}
       {erro && <p className="erro wide">{erro}</p>}
       <button className="btn wide" disabled={progresso != null && progresso < 1}>{progresso != null && progresso < 1 ? <><Upload />Enviando...</> : <><CalendarClock />Programar publicação</>}</button>

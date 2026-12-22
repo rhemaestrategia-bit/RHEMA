@@ -5,7 +5,7 @@ import { notificar } from "@/lib/notify";
 import { apagarR2 } from "@/lib/r2";
 
 const V = "v21.0";
-type Midia = { url: string; caminho: string; video: boolean };
+type Midia = { url: string; caminho: string; video: boolean; capa?: boolean };
 
 async function post(caminho: string, params: Record<string, string>, token: string) {
   const r = await fetch(`https://graph.facebook.com/${V}/${caminho}`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ ...params, access_token: token }), cache: "no-store" });
@@ -15,10 +15,12 @@ async function post(caminho: string, params: Record<string, string>, token: stri
 }
 
 async function criarContainer(igId: string, p: any, token: string): Promise<string> {
-  const midias: Midia[] = p.midias || [];
+  const todas: Midia[] = p.midias || [];
+  const capa = todas.find((m) => m.capa);
+  const midias = todas.filter((m) => !m.capa);
   if (!midias.length) throw new Error("Nenhum arquivo enviado");
   const legenda = p.legenda || "";
-  if (p.tipo === "reels") return (await post(`${igId}/media`, { media_type: "REELS", video_url: midias[0].url, caption: legenda, share_to_feed: "true" }, token)).id;
+  if (p.tipo === "reels") return (await post(`${igId}/media`, { media_type: "REELS", video_url: midias[0].url, caption: legenda, share_to_feed: "true", ...(capa ? { cover_url: capa.url } : {}) }, token)).id;
   if (p.tipo === "story") return (await post(`${igId}/media`, midias[0].video ? { media_type: "STORIES", video_url: midias[0].url } : { media_type: "STORIES", image_url: midias[0].url }, token)).id;
   if (p.tipo === "foto") return (await post(`${igId}/media`, { image_url: midias[0].url, caption: legenda }, token)).id;
   // carrossel
