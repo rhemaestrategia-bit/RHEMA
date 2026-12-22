@@ -547,3 +547,4 @@ alter table tarefas add column if not exists pasta_exportar text;
 alter table config add column if not exists ia_padrao text default 'gemini';
 alter table metricas add column if not exists analise_ia text;
 alter table perfis add column if not exists foto_url text;
+alter table clientes add column if not exists aprovacao_interna_ate date;

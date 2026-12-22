@@ -383,7 +383,17 @@ export async function moverTarefa(fd: FormData) {
   const id = s(fd, "id")!;
   const etapa = s(fd, "etapa")!;
   const upd: any = { etapa };
-  if (etapa === "publicado" || etapa === "agendado") {
+  // Cliente em período sem aprovação (férias): a Rhema aprova e o post segue direto para agendado.
+  if (etapa === "aprovacao") {
+    const { data: tt } = await db().from("tarefas").select("data_publicacao,cliente:clientes(aprovacao_interna_ate)").eq("id", id).single();
+    const ate = (tt as any)?.cliente?.aprovacao_interna_ate;
+    if (ate && tt?.data_publicacao && tt.data_publicacao <= ate) {
+      upd.etapa = "agendado";
+      upd.aprovado_em = new Date().toISOString();
+      upd.aprovado_por = "Rhema (cliente de férias)";
+    }
+  }
+  if (upd.etapa === "publicado" || upd.etapa === "agendado") {
     const { data } = await db().from("tarefas").select("aprovado_em").eq("id", id).single();
     if (!data?.aprovado_em) {
       upd.aprovado_em = new Date().toISOString();
@@ -391,8 +401,8 @@ export async function moverTarefa(fd: FormData) {
     }
   }
   await db().from("tarefas").update(upd).eq("id", id);
-  await evento(id, p.nome || p.email, "etapa", `→ ${etapa}`);
-  await avisarTarefa(id, etapa);
+  await evento(id, p.nome || p.email, "etapa", upd.etapa !== etapa ? `→ ${upd.etapa} (aprovado pela Rhema)` : `→ ${etapa}`);
+  await avisarTarefa(id, upd.etapa);
   revalidatePath("/painel/producao");
   revalidatePath("/painel");
   revalidatePath(`/painel/tarefas/${id}`);

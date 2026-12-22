@@ -18,6 +18,18 @@ function enviar(url: string, arq: File, progresso: (p: number) => void) {
   });
 }
 
+/** O Instagram só aceita foto em JPG: PNG e outros viram JPG aqui no navegador. */
+async function paraJpeg(a: File): Promise<File> {
+  if (!a.type.startsWith("image/") || a.type === "image/jpeg") return a;
+  const img = await createImageBitmap(a);
+  const c = document.createElement("canvas");
+  c.width = img.width; c.height = img.height;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0);
+  const blob: Blob = await new Promise((ok) => c.toBlob((b) => ok(b!), "image/jpeg", 0.95));
+  return new File([blob], a.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
+}
+
 const idDaPasta = (u?: string | null) => (u || "").match(/folders\/([\w-]+)/)?.[1] || null;
 
 function carregarPicker(): Promise<any> {
@@ -56,10 +68,10 @@ export default function ProgramarPost({ tarefaId, legenda, dataSugerida, formato
       const vista = new picker.DocsView(picker.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(false).setMode(picker.DocsViewMode.LIST);
       const pasta = idDaPasta(pastaExportar);
       if (pasta) vista.setParent(pasta);
-      const b = new picker.PickerBuilder().addView(vista).setOAuthToken(j.token).setAppId(j.app).setLocale("pt-BR").setTitle("Escolha o arquivo final")
+      const b = new picker.PickerBuilder().addView(vista).setOAuthToken(j.token).setAppId(j.app).setLocale("pt-BR").setTitle(tipo === "story" ? "Escolha os stories do dia (na ordem)" : "Escolha o arquivo final")
         .setCallback(async (dados: any) => {
           if (dados.action !== picker.Action.PICKED) return;
-          const docs = dados.docs || [];
+          const docs = [...(dados.docs || [])].sort((a: any, b: any) => (tipo === "story" ? String(a.name).localeCompare(String(b.name), "pt-BR", { numeric: true }) : 0));
           const out: File[] = [];
           for (let i = 0; i < docs.length; i++) {
             const doc = docs[i];
@@ -73,7 +85,7 @@ export default function ProgramarPost({ tarefaId, legenda, dataSugerida, formato
           if (out.length) setArquivos(out);
         });
       if (j.chave) b.setDeveloperKey(j.chave);
-      if (tipo === "carrossel") b.enableFeature(picker.Feature.MULTISELECT_ENABLED);
+      if (tipo === "carrossel" || tipo === "story") b.enableFeature(picker.Feature.MULTISELECT_ENABLED);
       b.build().setVisible(true);
     } catch (e: any) {
       setBaixando(null);
@@ -86,15 +98,17 @@ export default function ProgramarPost({ tarefaId, legenda, dataSugerida, formato
     e.preventDefault();
     setErro("");
     if (!arquivos.length) return setErro("Escolha o arquivo final do post.");
-    if (tipo !== "carrossel" && arquivos.length > 1) return setErro("Para mais de um arquivo, escolha Carrossel.");
+    if (tipo !== "carrossel" && tipo !== "story" && arquivos.length > 1) return setErro("Para mais de um arquivo, escolha Carrossel ou Story.");
     const grande = arquivos.find((a) => a.size > 1024 * 1024 * 1024);
     if (grande) return setErro(`"${grande.name}" passa de 1 GB. Exporte o vídeo em 1080p para ficar mais leve.`);
     try {
+      const lista: File[] = [];
+      for (const a of arquivos) lista.push(tipo === "reels" ? a : await paraJpeg(a));
       const out: Midia[] = [];
-      for (let i = 0; i < arquivos.length; i++) {
-        const a = arquivos[i];
+      for (let i = 0; i < lista.length; i++) {
+        const a = lista[i];
         const dest = await enderecoDeEnvio(tarefaId, a.name, a.type || "application/octet-stream", a.size);
-        await enviar(dest.url, a, (p) => setProgresso((i + p) / arquivos.length));
+        await enviar(dest.url, a, (p) => setProgresso((i + p) / lista.length));
         out.push({ url: dest.publica, caminho: dest.caminho, video: a.type.startsWith("video") });
       }
       setMidias(out);
@@ -123,8 +137,8 @@ export default function ProgramarPost({ tarefaId, legenda, dataSugerida, formato
         {baixando && <span className="apagado">{baixando}</span>}
         {!baixando && arquivos.length > 0 && <span className="apagado">Pronto para programar: {arquivos.map((a) => a.name).join(", ")}</span>}
       </div>
-      <label className="wide">Ou envie do computador{tipo === "carrossel" ? " (até 10, na ordem)" : ""}
-        <input type="file" multiple={tipo === "carrossel"} accept={tipo === "foto" ? "image/jpeg,image/png" : tipo === "reels" ? "video/mp4,video/quicktime" : "image/*,video/mp4,video/quicktime"} onChange={(e) => setArquivos([...(e.target.files || [])])} />
+      <label className="wide">Ou envie do computador{tipo === "carrossel" ? " (até 10, na ordem)" : tipo === "story" ? " (vários stories saem em sequência, 5 min um do outro)" : ""}
+        <input type="file" multiple={tipo === "carrossel" || tipo === "story"} accept={tipo === "foto" ? "image/jpeg,image/png" : tipo === "reels" ? "video/mp4,video/quicktime" : "image/*,video/mp4,video/quicktime"} onChange={(e) => setArquivos([...(e.target.files || [])])} />
       </label>
       {tipo !== "story" && <label className="wide">Legenda<textarea name="legenda" rows={5} defaultValue={legenda} maxLength={2200} /></label>}
       {progresso != null && <div className="wide stack" style={{ gap: 4 }}><div className="bar"><div style={{ width: `${Math.round(progresso * 100)}%` }} /></div><span className="apagado">{progresso < 1 ? `Enviando ${Math.round(progresso * 100)}%` : "Arquivo enviado, salvando..."}</span></div>}

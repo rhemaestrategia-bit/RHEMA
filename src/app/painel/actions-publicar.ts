@@ -35,7 +35,12 @@ export async function agendarPublicacao(fd: FormData) {
   const quando = new Date(`${data}T${hora}:00-03:00`);
   const legenda = String(fd.get("legenda") ?? t?.legenda ?? "");
   if (!midias.length) redirect(`/painel/tarefas/${tarefa_id}?pub=sem-arquivo#publicar`);
-  await d.from("publicacoes").insert({ tarefa_id, cliente_id: t!.cliente_id, tipo: String(fd.get("tipo")), midias, legenda, agendado_para: quando.toISOString(), criado_por: p.nome || p.email });
+  const tipo = String(fd.get("tipo"));
+  // Vários stories: cada arquivo vira uma publicação, 5 minutos depois da anterior, na ordem escolhida.
+  const linhas = tipo === "story" && midias.length > 1
+    ? midias.map((m: any, i: number) => ({ tarefa_id, cliente_id: t!.cliente_id, tipo, midias: [m], legenda: "", agendado_para: new Date(quando.getTime() + i * 5 * 60000).toISOString(), criado_por: p.nome || p.email }))
+    : [{ tarefa_id, cliente_id: t!.cliente_id, tipo, midias, legenda, agendado_para: quando.toISOString(), criado_por: p.nome || p.email }];
+  await d.from("publicacoes").insert(linhas);
   if (legenda && legenda !== t?.legenda) await d.from("tarefas").update({ legenda }).eq("id", tarefa_id);
   await d.from("tarefas").update({ etapa: "agendado", data_publicacao: data }).eq("id", tarefa_id).neq("etapa", "publicado");
   revalidatePath(`/painel/tarefas/${tarefa_id}`);

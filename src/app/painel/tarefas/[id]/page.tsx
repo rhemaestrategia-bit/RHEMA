@@ -17,7 +17,7 @@ export default async function Tarefa({ params, searchParams }: { params: Promise
   const { id } = await params;
   const sp = await searchParams;
   const d = db();
-  const { data: t } = await d.from("tarefas").select("*,cliente:clientes(id,nome,whatsapp,cor,logo_url,instagram_id)").eq("id", id).maybeSingle();
+  const { data: t } = await d.from("tarefas").select("*,cliente:clientes(id,nome,whatsapp,cor,logo_url,instagram_id,aprovacao_interna_ate)").eq("id", id).maybeSingle();
   if (!t) notFound();
   const [{ data: eventos }, { data: editores }, { data: marcas }, { data: servicos }] = await Promise.all([
     d.from("tarefa_eventos").select("*").eq("tarefa_id", id).order("criado_em", { ascending: false }),
@@ -138,7 +138,9 @@ export default async function Tarefa({ params, searchParams }: { params: Promise
           <div className="vazio-box">Este cliente ainda não tem Instagram ligado. Ligue em Configurações → Meta para programar posts.</div>
         ) : (
           <>
-            {!t.aprovado_em && <p className="muted">⚠️ Esta peça ainda não foi aprovada pelo cliente.</p>}
+            {!t.aprovado_em && (t.cliente?.aprovacao_interna_ate && t.data_publicacao && t.data_publicacao <= t.cliente.aprovacao_interna_ate
+              ? <p className="muted">Aprovação pela Rhema neste período (cliente sem aprovar até {dataBR(t.cliente.aprovacao_interna_ate)}).</p>
+              : <p className="muted">⚠️ Esta peça ainda não foi aprovada pelo cliente.</p>)}
             <ProgramarPost tarefaId={t.id} legenda={t.legenda || ""} dataSugerida={t.data_publicacao} formato={t.formato} pastaExportar={t.pasta_exportar} />
             <p className="apagado">Vídeo em MP4 (até 50 MB, ou até 1 GB com o R2 ligado), vertical 9:16 para Reels e Story. Foto em JPG. A publicação sai em até 5 minutos depois do horário marcado.</p>
           </>

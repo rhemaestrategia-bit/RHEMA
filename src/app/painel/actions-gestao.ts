@@ -196,3 +196,12 @@ export async function salvarGrupoWhatsapp(fd: FormData) {
   revalidatePath(`/painel/clientes/${id}`);
   redirect(`/painel/clientes/${id}?aba=acesso`);
 }
+
+export async function salvarAprovacaoInterna(fd: FormData) {
+  await requireAdmin();
+  const id = String(fd.get("id"));
+  const ate = String(fd.get("aprovacao_interna_ate") || "").trim();
+  await db().from("clientes").update({ aprovacao_interna_ate: ate || null }).eq("id", id);
+  revalidatePath(`/painel/clientes/${id}`);
+  redirect(`/painel/clientes/${id}?aba=acesso`);
+}
