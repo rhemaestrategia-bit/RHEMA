@@ -97,6 +97,7 @@ export default async function Tarefa({ params, searchParams }: { params: Promise
           <section className="card">
             <h2>Detalhes</h2>
             <label>Editor<select name="editor_id" defaultValue={t.editor_id || ""}><option value="">Sem editor</option>{(editores || []).map((e) => <option key={e.id} value={e.id}>{e.nome || e.email}</option>)}</select></label>
+            {t.editor_id && <a className="btn sec sm" style={{ alignSelf: "flex-start" }} href={`/editor?editor=${t.editor_id}&de=${t.prazo || t.data_publicacao || ""}`}>Ver como o editor vê</a>}
             <label>Tipo de edição (valor do editor)<select name="tipo_edicao" defaultValue={t.tipo_edicao || tipoEdicao(t)}>{TIPOS_EDICAO.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}</select></label>
             <label>Publica em<input type="date" name="data_publicacao" defaultValue={t.data_publicacao || ""} /></label>
             <label>Prazo da edição<input type="date" name="prazo" defaultValue={t.prazo || ""} /></label>

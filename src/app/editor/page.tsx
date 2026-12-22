@@ -94,6 +94,13 @@ export default async function Editor({ searchParams }: { searchParams: Promise<{
           <a href="/sair" className="btn sec sm">Sair</a>
         </div>
       </div>
+      {p.papel === "admin" && sp.editor && sp.editor !== p.id && (
+        <div className="card" style={{ borderColor: "#a78bfa", padding: "10px 14px" }}>
+          <b>Prévia: é exatamente assim que {ed?.nome || ed?.email} vê o painel.</b>{" "}
+          <span className="muted">Os botões funcionam de verdade: "Marcar como editado" aqui conta como entrega dele.</span>{" "}
+          <a href="/painel/config/equipe" className="ed-link">Voltar para a equipe</a>
+        </div>
+      )}
       <div className="titulo">
         <div><p className="data">{previa ? "Prévia do painel do editor" : `Editor: ${ed?.nome || ed?.email}`} · {nomeMes(mes)}</p><h1>Controle de edições</h1></div>
         <div className="row">
