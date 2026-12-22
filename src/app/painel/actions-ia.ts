@@ -144,9 +144,14 @@ async function retratoRhema() {
   const { ini, prox } = limitesMes(mes);
   const ano = mes.slice(0, 4);
   const em14 = new Date(Date.now() + 14 * 864e5).toISOString();
+  const ha3 = new Date(Date.now() - 3 * 864e5).toISOString();
+  const { data: pubs } = await d.from("publicacoes").select("tipo,status,agendado_para,publicado_em,erro,cliente:clientes(nome),tarefa:tarefas(titulo)").gte("agendado_para", ha3).lt("agendado_para", em14).order("agendado_para");
+  const hojeBR = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+  const quando = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const ST: Record<string, string> = { agendado: "programado", processando: "publicando agora", publicado: "publicado", erro: "deu erro", cancelado: "cancelado" };
   const [{ data: cls }, { data: ts }, { data: comps }, { data: cobs }, { data: leads }, { data: conf }, { data: equipe }] = await Promise.all([
     d.from("clientes").select("id,nome,tipo,status,valor_mensal,modalidade").neq("status", "encerrado").order("nome"),
-    d.from("tarefas").select("cliente_id,titulo,formato,etapa,data_publicacao,editor_id,drive_url,pasta_exportar").gte("data_publicacao", ini).lt("data_publicacao", prox),
+    d.from("tarefas").select("cliente_id,titulo,formato,etapa,data_publicacao,editor_id,drive_url,pasta_exportar").gte("data_publicacao", hoje < ini ? hoje : ini).lt("data_publicacao", prox),
     d.from("compromissos").select("titulo,tipo,inicio,cliente:clientes(nome)").gte("inicio", new Date().toISOString()).lt("inicio", em14).order("inicio"),
     d.from("cobrancas").select("valor,status,vencimento,competencia,descricao,cliente:clientes(nome)").gte("competencia", `${ano}-01-01`),
     d.from("leads").select("nome,empresa,etapa,valor,proximo_contato,atualizado_em").not("etapa", "in", "(ganho,perdido)"),
@@ -170,6 +175,7 @@ async function retratoRhema() {
   return [
     `Hoje: ${hoje}. Mês de trabalho: ${nomeMes(mes)}.`,
     `Clientes e entregas:\n${porCliente.join("\n")}`,
+    `Publicações no Instagram (programadas pela plataforma, dos últimos 3 dias até daqui a 14 dias; horário de Brasília; hoje é ${hojeBR}):\n${(pubs || []).filter((x: any) => x.status !== "cancelado").map((x: any) => `- ${quando(x.agendado_para)} · ${x.cliente?.nome || "?"} · ${x.tipo} · ${x.tarefa?.titulo || ""} → ${ST[x.status] || x.status}${x.erro ? ` (${x.erro})` : ""}`).join("\n") || "- nada programado"}`,
     `Agenda dos próximos 14 dias:\n${(comps || []).map((x: any) => `- ${x.inicio.slice(0, 16).replace("T", " ")} ${x.tipo}: ${x.titulo}${x.cliente?.nome ? ` (${x.cliente.nome})` : ""}`).join("\n") || "- nada marcado"}`,
     `Financeiro ${ano}: recebido ${brl(recebido)}${metas[ano] ? ` de uma meta de ${brl(metas[ano])}` : ""}. Em aberto: ${aberto.map((c: any) => `${c.cliente?.nome || "?"} ${brl(c.valor)} vence ${c.vencimento}`).join("; ") || "nada"}.`,
     `CRM (leads abertos): ${(leads || []).map((l) => `${l.nome}${l.empresa ? ` / ${l.empresa}` : ""} – ${l.etapa}${l.valor ? ` ${brl(l.valor)}` : ""}${l.proximo_contato ? `, próximo contato ${l.proximo_contato}` : ""}`).join("; ") || "nenhum"}.`,
@@ -188,7 +194,7 @@ export async function conversarIA(historico: { role: "user" | "assistant"; conte
       provedor: await provedorPadrao(provedor),
       maxTokens: 1500,
       sistema: `Você é a Lilás, a IA da Rhema: uma assistente simpática, organizada e direta, que conversa com a Raphaela, dona da agência. Quando perguntarem seu nome, você é a Lilás.
-Responda curto e direto, em português, com listas quando ajudar. Use os dados abaixo (atualizados agora) para responder sobre clientes, entregas, agenda, financeiro e CRM. Se a informação não estiver nos dados, diga que não está na plataforma, sem inventar.
+Responda curto e direto, em português, com listas quando ajudar. Use os dados abaixo (atualizados agora) para responder sobre clientes, entregas, posts programados e publicados, agenda, financeiro e CRM. Para saber se um post está programado ou já saiu, olhe a lista "Publicações no Instagram". Se a informação não estiver nos dados, diga que não está na plataforma, sem inventar.
 Você também ajuda com ideias de conteúdo, legendas, roteiros, mensagens para clientes e estratégia.
 Você não altera nada na plataforma: quando ela pedir uma mudança, diga em qual tela fazer.
 
