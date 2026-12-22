@@ -30,11 +30,15 @@ export async function GET(req: Request) {
       const video = arqs.find((f) => f.mimeType.startsWith("video/"));
       const capa = arqs.find((f) => f.mimeType.startsWith("image/"));
       const txt = arqs.find((f) => f.mimeType === "text/plain" || /\.txt$/i.test(f.name));
-      const legenda = txt ? (await baixarArquivo(txt.id)).toString("utf8").trim().slice(0, 2200) : "";
+      const bruto = txt ? (await baixarArquivo(txt.id)).toString("utf8").replace(/\r/g, "").trim() : "";
+      // Formato "HEADLINE (...) / OUTRAS IDEIAS / DESCRIÇÃO": a legenda é só a descrição; a headline vira o tema.
+      const iDesc = bruto.search(/^\s*DESCRI[ÇC][ÃA]O\s*:?\s*$/im);
+      const legenda = (iDesc >= 0 ? bruto.slice(iDesc).replace(/^\s*DESCRI[ÇC][ÃA]O\s*:?\s*\n/i, "") : bruto).trim().slice(0, 2200);
+      const headline = (bruto.match(/HEADLINE[^\n]*\n+([^\n]+)/i) || [])[1]?.trim() || "";
       const nome = video?.name.replace(/\.[^.]+$/, "") || "";
       const link = `https://drive.google.com/drive/folders/${pasta}`;
       let { data: t } = await d.from("tarefas").select("id").eq("cliente_id", cliente).eq("formato", "Post").eq("data_publicacao", data).maybeSingle();
-      const dados: any = { titulo: `Post · ${data.slice(8, 10)}/${data.slice(5, 7)}${nome ? ` · ${nome}` : ""}`, legenda, pasta_exportar: link, arquivo_url: video ? `https://drive.google.com/file/d/${video.id}/view` : null, etapa: "revisao" };
+      const dados: any = { titulo: `Post · ${data.slice(8, 10)}/${data.slice(5, 7)}${headline ? ` · ${headline}` : nome ? ` · ${nome}` : ""}`, detalhe: headline || null, legenda, pasta_exportar: link, arquivo_url: video ? `https://drive.google.com/file/d/${video.id}/view` : null, etapa: "revisao" };
       if (editor) Object.assign(dados, { editor_id: editor, editado_em: new Date().toISOString(), valor_editor: 0 });
       if (t) await d.from("tarefas").update(dados).eq("id", t.id);
       else t = (await d.from("tarefas").insert({ cliente_id: cliente, marca_id: modelo?.marca_id || null, formato: "Post", redes: "Instagram", data_publicacao: data, ...dados }).select("id").single()).data;
