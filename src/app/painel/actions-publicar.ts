@@ -9,7 +9,8 @@ import { r2Ligado, urlEnvioR2, urlPublicaR2, apagarR2 } from "@/lib/r2";
 export async function enderecoDeEnvio(tarefaId: string, nome: string, tipo = "application/octet-stream", tamanho = 0) {
   await requireAdmin();
   const d = db();
-  if (r2Ligado()) {
+  // Até 45 MB vai para o Supabase (aceita envio de qualquer endereço); o R2 fica para vídeos grandes.
+  if (r2Ligado() && tamanho > 45 * 1024 * 1024) {
     const ext = (nome.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
     const caminho = `${tarefaId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
     return { caminho: `r2:${caminho}`, url: await urlEnvioR2(caminho, tipo), publica: urlPublicaR2(caminho), limite: 4 * 1024 ** 3 };
