@@ -97,8 +97,7 @@ export default async function Editor({ searchParams }: { searchParams: Promise<{
       {p.papel === "admin" && sp.editor && sp.editor !== p.id && (
         <div className="card" style={{ borderColor: "#a78bfa", padding: "10px 14px" }}>
           <b>Prévia: é exatamente assim que {ed?.nome || ed?.email} vê o painel.</b>{" "}
-          <span className="muted">Os botões funcionam de verdade: "Marcar como editado" aqui conta como entrega dele.</span>{" "}
-          <a href="/painel/config/equipe" className="ed-link">Voltar para a equipe</a>
+          <span className="muted">Os botões funcionam de verdade: "Marcar como editado" aqui conta como entrega dele.</span>
         </div>
       )}
       <div className="titulo">
