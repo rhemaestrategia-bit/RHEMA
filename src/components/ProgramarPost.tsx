@@ -85,7 +85,7 @@ export default function ProgramarPost({ tarefaId, legenda, dataSugerida, formato
           }
           setBaixando(null);
           // .txt vira a legenda; no Reels, a imagem junto do vídeo vira a capa
-          const txt = out.find((f) => f.name.toLowerCase().endsWith(".txt") || f.type === "text/plain");
+          const txt = out.find((f) => !f.name.startsWith(".") && (f.name.toLowerCase().endsWith(".txt") || f.type === "text/plain"));
           if (txt) setTexto((await txt.text()).trim().slice(0, 2200));
           let resto = out.filter((f) => f !== txt && !f.name.startsWith("."));
           if (tipo === "reels" && resto.some((f) => f.type.startsWith("video"))) {

@@ -229,13 +229,13 @@ function limitesMesSimples(mes: string) {
 
 
 /** Lista o que está dentro de uma pasta do Drive (precisa do escopo de leitura). */
-export async function filhosDaPasta(pastaId: string): Promise<{ id: string; name: string; mimeType: string }[]> {
+export async function filhosDaPasta(pastaId: string): Promise<{ id: string; name: string; mimeType: string; size?: string }[]> {
   const tk = await tokenAcesso();
   if (!tk) throw new Error("Google não conectado");
   const out: any[] = [];
   let pageToken = "";
   do {
-    const q = new URLSearchParams({ q: `'${pastaId}' in parents and trashed=false`, fields: "nextPageToken,files(id,name,mimeType)", pageSize: "200", supportsAllDrives: "true", includeItemsFromAllDrives: "true", ...(pageToken ? { pageToken } : {}) });
+    const q = new URLSearchParams({ q: `'${pastaId}' in parents and trashed=false`, fields: "nextPageToken,files(id,name,mimeType,size)", pageSize: "200", supportsAllDrives: "true", includeItemsFromAllDrives: "true", ...(pageToken ? { pageToken } : {}) });
     const r = await fetch(`https://www.googleapis.com/drive/v3/files?${q}`, { headers: { Authorization: `Bearer ${tk}` } });
     const j = await r.json();
     if (j.error) throw new Error(j.error.status === "PERMISSION_DENIED" || j.error.code === 403 || j.error.code === 404 ? "Sem permissão de leitura no Drive: reconecte o Google em Configurações → Integrações." : j.error.message);
