@@ -36,6 +36,7 @@ export async function GET(req: Request) {
   const resumo: any[] = [];
   try {
     const semanas = (await filhosDaPasta(pasta)).filter((f) => f.mimeType === PASTA && /semana/i.test(f.name)).sort((x, y) => num(x.name) - num(y.name));
+    if (!semanas.length) throw new Error("Não achei as pastas semana-1, semana-2... Se elas existem, reconecte o Google em Configurações → Integrações para liberar a leitura do Drive.");
     for (const s of semanas) {
       const dias = (await filhosDaPasta(s.id)).filter((f) => f.mimeType === PASTA && /dia/i.test(f.name)).sort((x, y) => num(x.name) - num(y.name));
       const datas = diasDaSemana(mes, num(s.name));
